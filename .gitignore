@@ -12,3 +12,31 @@ local.properties
 captures/
 external/
 dist/
+
+# Local credentials, signing material and machine settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.idsig
+keystore.properties
+signing.properties
+secrets.properties
+google-services.json
+service-account*.json
+
+# Local app data and Android build outputs
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.aab
+*.log
+*.hprof
+*.csv
+*.tsv
+!app/src/androidTest/assets/Drive.csv
