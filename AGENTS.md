@@ -31,9 +31,13 @@ build both packages, then push a new `desktop-v<version>` tag at the tested
 commit. Never move or replace a published tag. The desktop workflow publishes
 the archives and checksums with `--latest=false` to preserve the Android link.
 
-Wait for the release workflow, download both public archives and check them
-against the published SHA-256 values. Update and push the download links in
-`README.md` after verification. Include both direct links in the final response.
+Update desktop/release-notes.txt before packaging. Wait for the release workflow
+and download both public archives, Freeofy-Setup.exe, Freeofy.AppImage and
+Freeofy-Desktop-SHA256SUMS.txt to one folder. Check all four SHA-256 values.
+Run `tools/desktop-feed.ps1 -Directory <folder>` with the existing release key.
+Commit and push desktop/updates.json with the README links after verification.
+Verify the public feed with desktop/updates.cjs. Include installer and archive
+links in the final response. Never regenerate the key for routine releases.
 
 ## Android releases
 

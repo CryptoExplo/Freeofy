@@ -247,6 +247,7 @@ function render() {
   const settings = view === 'Settings' || view === 'Appearance & layout'
   $('settings').classList.toggle('on', settings)
   $('preferences').hidden = !settings
+  if (typeof paintUpdate === 'function') paintUpdate($('updateBanner'), true)
   $('home').classList.toggle('on', view === 'Home' || view === 'Library')
   $('library').disabled = !key
   $('batch').hidden = view !== 'Downloads'

@@ -1,5 +1,9 @@
 # Freeofy privacy
 
+## App updates
+
+The desktop app and the official GitHub Android build check GitHub for new versions at most once per day while open, plus manual checks. Disable **Check GitHub daily** under **Settings → Updates**. GitHub receives normal network request details including your IP address. Version comparisons happen locally. No library data, device identifier or pairing details are sent. Choosing **Update now** downloads a release from GitHub. Desktop checks the signed release information and file hash. Android checks the package identity, signing certificate, version and hash before requesting system confirmation. Temporary files stay in app storage or beside the Linux AppImage. Old portable folders are left alone.
+
 ## Windows and Linux
 
 Freeofy Desktop scans a folder you select and keeps the folder location, playlists, favorites and imported metadata in your local application profile. An Android backup import matches relative paths and can compare SHA-256 hashes locally when files have moved. Playback, library search and import work offline. Opening **View source** launches GitHub in your default browser. The app has no analytics or account service. See the [desktop guide](desktop/README.md) for profile locations.

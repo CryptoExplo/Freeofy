@@ -1,6 +1,23 @@
 # Freeofy Desktop
 
-Freeofy plays local music and videos on 64-bit Windows and Linux. Both downloads are portable and unsigned. Extract the whole archive before opening Freeofy. Keep the files together.
+Freeofy plays local music and videos on 64-bit Windows and Linux.
+
+## Install once
+
+- On Windows 10 or 11, run **Freeofy-Setup.exe**. Open Freeofy from the Start menu or desktop shortcut.
+- On Linux x86-64, put **Freeofy.AppImage** in a permanent writable folder in your home directory. Allow execution in file properties or run `chmod +x Freeofy.AppImage`, then launch that file. Use a regular account with Chromium sandbox support.
+
+Existing portable users can switch once. Close the old player and launch the new one as the same user. Check your library and favorites before retiring old shortcuts or extracted copies. Never remove a folder containing media or backups. Windows may warn about an unknown publisher. These downloads have no OS code signature.
+
+## Updates
+
+Freeofy checks GitHub once a day while open. In **Settings → Updates**, disable **Check GitHub daily** or choose **Check for updates** at any time. Read **What’s new**, choose **Update now**, and keep listening until you choose **Restart and update**. **Remind me later** hides the banner until the next check. Finish active transfers before restarting. Wi-Fi only applies to the download.
+
+The installed version verifies an Ed25519 signature over the release information and checks the file size and SHA-256 before installation. Retry a failed download in Settings. Windows retains the previous installer in `%LOCALAPPDATA%\freeofy-desktop-updater\recovery.exe` during replacement. Linux needs a filesystem that supports hard links and keeps the previous file beside the AppImage with the suffix `.freeofy-previous`. If Freeofy fails to open, run the recovery installer or rename the previous AppImage back into place. The new player cleans up recovery files after opening successfully.
+
+### Optional portable copies
+
+Portable archives offer a link to the new installer when an update is available. Extract the whole archive before opening Freeofy. Keep its files together.
 
 - On Windows 10 or 11, choose Extract All, open the Freeofy folder and double-click Freeofy.exe.
 - On a recent x86-64 Linux desktop with GTK 3, NSS, ALSA and support for Chromium's sandbox, extract Freeofy-Linux-x64.tar.gz and run ./Freeofy/Freeofy from the extraction directory. Use a regular user account. Systems that restrict unprivileged user namespaces may need an administrator to configure sandbox support.
@@ -55,7 +72,7 @@ Synced copies get new safe filenames. Folder paths, artwork overrides and later 
 
 ## Privacy and updates
 
-The app starts empty. Folder selection, favorites, playlists and imported metadata stay in the current user's Freeofy application profile, normally %APPDATA%\Freeofy on Windows or ~/.config/Freeofy on Linux. Each folder has separate lists. Extract updates into a new directory and start the new copy. Keep your original media and backups separately.
+The app starts empty. Folder selection, favorites, playlists and imported metadata stay in the current user's Freeofy application profile, normally %APPDATA%\Freeofy on Windows or ~/.config/Freeofy on Linux. Each folder has separate lists. Keep your original media and backups separately.
 
 ## Source and notices
 
@@ -72,5 +89,8 @@ From desktop/ with Python 3.11+ and Node.js 24, run
     npm ci --ignore-scripts
     npm test
     python build.py
+    python installers.py
+
+The last step uses electron-builder on Windows for the per-user NSIS installer and Linux for the AppImage. It packages the previously checked archive contents. The desktop release workflow runs both jobs. After verifying all public downloads, the release owner runs `tools/desktop-feed.ps1 -Directory <download-folder>` from the repository root and commits the signed desktop/updates.json with the README links. The private signing key stays outside the repository in the release owner's Windows account. Preserve that account's encrypted key and recovery credentials for future releases.
 
 The script verifies the official Electron archives, assembles both x64 packages in ../dist, checks their contents and writes Freeofy-Desktop-SHA256SUMS.txt. Python may be called python3 on Linux. For the launch test, extract the verified archive from ../.tools and run its electron executable with test/smoke.cjs as the argument from desktop/. The test uses an isolated profile and temporary generated audio. No test fixtures are packaged.

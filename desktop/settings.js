@@ -133,6 +133,7 @@ function drawSettings() {
   downloads.append(switchRow('Wi-Fi only for downloads', wifiOnly, enabled => {
     wifiOnly = enabled
     freeofy.wifiOnly(enabled)
+    freeofy.update({ wifi: enabled })
     try { localStorage.setItem('wifiOnly', enabled) } catch { notice('Storage full. Setting applies this session only.') }
   }), el('p', 'If Wi-Fi can’t be confirmed, downloads stop. You can still search and sync your phone.'))
   const about = panel('About Freeofy', 'info')
@@ -159,7 +160,7 @@ function drawSettings() {
       action('phone', 'Phone sync', () => $('phone').click(), 'syncSettings'))
     container.append(sync)
   }
-  container.append(downloads, about)
+  container.append(downloads, updatePanel(), about)
 }
 
 async function exportLibrary() {

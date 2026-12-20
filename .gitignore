@@ -13,6 +13,7 @@ captures/
 external/
 dist/
 desktop/node_modules/
+desktop/__pycache__/
 
 # Local credentials, signing material and machine settings
 .env

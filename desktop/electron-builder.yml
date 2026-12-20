@@ -1,0 +1,23 @@
+appId: org.freeofy.desktop
+electronVersion: 45.8.2
+directories:
+  output: ../dist
+publish: null
+toolsets:
+  appimage: 1.0.3
+win:
+  target: nsis
+  executableName: Freeofy
+  signAndEditExecutable: false
+nsis:
+  artifactName: Freeofy-Setup.exe
+  oneClick: true
+  perMachine: false
+  differentialPackage: false
+  include: recovery.nsh
+linux:
+  target: AppImage
+  executableName: Freeofy
+  category: AudioVideo
+  icon: mark.svg
+  artifactName: Freeofy.AppImage

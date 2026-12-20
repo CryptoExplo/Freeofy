@@ -9,6 +9,7 @@
   <script defer src="settings.js"></script>
   <script defer src="migration.js"></script>
   <script defer src="player.js"></script>
+  <script defer src="updates.js"></script>
 </head>
 <body>
   <aside>
@@ -37,6 +38,7 @@
       <button id="rescan" title="Rescan folder" data-icon="refresh"></button>
       <button id="folder" data-icon="folder"><span id="folderName">Choose folder</span></button>
     </header>
+    <div id="updateBanner" role="status" hidden></div>
     <div id="transfer" hidden><span id="progress" role="status"></span><button id="cancel">Cancel</button></div>
     <div id="scroll">
       <section id="welcome" hidden>

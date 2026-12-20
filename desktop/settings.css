@@ -12,6 +12,12 @@
 :root[data-theme=oled] { --rail: black; --bg: black; --panel: #131316 }
 body { grid-template-rows: 1fr var(--footer) }
 main { background: linear-gradient(165deg,var(--tint),transparent 55%) }
+#updateBanner, #updateStatus { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px }
+#updateBanner { border-radius: 14px; margin: 0 5% 8px; padding: 12px 16px; background: var(--tint) }
+#updateBanner > div, #updateStatus > div { flex: 1 1 190px; min-width: 0; overflow-wrap: anywhere }
+#updateBanner summary, #updateStatus summary { cursor: pointer; color: var(--blue); margin-top: 4px }
+#updateBanner details p, #updateStatus details p { max-height: 100px; overflow: auto; white-space: pre-line }
+#updateBanner progress, #updateStatus progress { display: block; width: 100%; margin-top: 6px }
 [data-theme=oled] main { background: black }
 aside { background: var(--rail); padding: 16px 12px 10px }
 .brand { margin-bottom: 12px }

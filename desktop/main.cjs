@@ -14,7 +14,7 @@ protocol.registerSchemesAsPrivileged([{
   scheme: 'freeofy', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true }
 }])
 let win, root, tracks = [], generation
-const assets = new Set(['/index.html', '/style.css', '/settings.css', '/settings.js', '/migration.js', '/player.js', '/mark.svg'])
+const assets = new Set(['/index.html', '/style.css', '/settings.css', '/settings.js', '/migration.js', '/player.js', '/updates.js', '/mark.svg'])
 async function serve(request) {
   const url = new URL(request.url)
   if (url.host !== 'app') return new Response(null, { status: 403 })
@@ -143,8 +143,10 @@ app.whenReady().then(async () => {
     try { return await loadFolder(choose) } finally { loading = false }
   }
   const { version } = require('./package.json')
+  const updater = require('./updates.cjs').createUpdater(app, win, () => loading || jobs.busy())
   const actions = {
     ...jobs.actions,
+    update: updater.run,
     choose: () => load(true), scan: () => load(false), restore, exportBackup, migrate,
     version: () => version,
     source: () => shell.openExternal('https://github.com/CryptoExplo/Freeofy/tree/desktop-v' + version),
@@ -161,5 +163,6 @@ app.whenReady().then(async () => {
   }
   await win.loadURL('freeofy://app/index.html')
   win.show()
+  updater.cleanup().catch(() => {})
 })
 app.on('window-all-closed', () => app.quit())

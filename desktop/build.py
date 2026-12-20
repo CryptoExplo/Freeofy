@@ -21,7 +21,8 @@ RUNTIMES = {
 APP = ["index.html", "style.css", "mark.svg", "player.js", "main.cjs",
        "preload.cjs", "library.cjs", "package.json", "media-files.cjs",
        "pairing.cjs", "youtube.cjs", "sync.cjs", "transfers.cjs", "backup.cjs",
-       "wifi.cjs", "imports.cjs", "settings.js", "settings.css", "migration.js"]
+       "wifi.cjs", "imports.cjs", "settings.js", "settings.css", "migration.js",
+       "updates.cjs", "updates.js"]
 
 
 def digest(file):
@@ -55,7 +56,7 @@ def app_files():
         yield prefix + name, HERE / name
     packages = json.loads((HERE / "package-lock.json").read_text())["packages"]
     for name, info in sorted(packages.items()):
-        if not name:
+        if not name or info.get("dev"):
             continue
         directory = HERE / name
         manifest = json.loads((directory / "package.json").read_text(encoding="utf8"))
