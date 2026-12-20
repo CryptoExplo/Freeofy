@@ -73,6 +73,15 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     val scope = rememberCoroutineScope()
     val look = LocalLook.current
     val root = prefs[folderKey]
+    val largeImport = prefs[largeImportKey] == true
+    LaunchedEffect(largeImport, root) {
+        // On return after Android reclaimed the process, pick up interrupted
+        // imports only. User pauses, verification and storage errors stay paused.
+        if (largeImport && root != null && withContext(Dispatchers.IO) {
+                dao.restoreInterrupted(root)
+                dao.hasQueuedImport(root)
+            }) ctx.startTransfers()
+    }
     val tracks by remember { dao.tracks() }.collectAsStateWithLifecycle(emptyList())
     val assets by remember { dao.assets() }.collectAsStateWithLifecycle(emptyList())
     val lists by remember { dao.lists() }.collectAsStateWithLifecycle(emptyList())
@@ -348,10 +357,15 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                     }
                 }
                 2 -> Downloads(dao, root, songLimit(prefs[slotsKey] ?: MAX_SONGS, true),
+                    largeImport = largeImport,
+                    setLargeImport = { enabled -> work { ctx.settings.edit { it[largeImportKey] = enabled } } },
                     setSlots = { n -> work { ctx.settings.edit { it[slotsKey] = n } } },
                     control = { batch, resume -> work {
                         if (resume && root != null) {
-                            dao.resumeBatch(batch, root)
+                            db.runInTransaction {
+                                dao.resumeBatch(batch, root)
+                                if (largeImport) dao.retryFailed(batch, root)
+                            }
                             ctx.startTransfers()
                         } else if (!resume) dao.pauseBatch(batch)
                     } },

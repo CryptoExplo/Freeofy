@@ -7,6 +7,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -106,6 +107,7 @@ import java.io.File
 }
 
 @Composable fun Downloads(dao: Catalog, root: String?, slots: Int, setSlots: (Int) -> Unit,
+                          largeImport: Boolean, setLargeImport: (Boolean) -> Unit,
                           control: (String, Boolean) -> Unit, retryFailed: (String?) -> Unit, change: (Transfer,String) -> Unit,
                           manual: (Transfer) -> Unit) {
     val jobs by remember(dao) { dao.jobs() }.collectAsStateWithLifecycle(emptyList())
@@ -137,7 +139,15 @@ import java.io.File
                     Button({ retryFailed(null) }) { Text("Retry all failed ($failedCount)") }
                 }
             }
-            if (batches.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp).toggleable(
+                value = largeImport, role = Role.Switch, onValueChange = setLargeImport
+            ), verticalAlignment = Alignment.CenterVertically) {
+                Text("Large import mode", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Switch(largeImport, null)
+            }
+            if (largeImport) {
+                Text("One song at a time with automatic breaks and retries. Manual saves get priority.", color = Muted)
+            } else if (batches.isNotEmpty()) {
                 Text("Songs at once on unmetered Wi-Fi", Modifier.padding(top = 12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (n in 1..MAX_SONGS) FilterChip(slots == n, { setSlots(n) }, { Text(n.toString()) })
@@ -159,9 +169,12 @@ import java.io.File
                 else if (active == 0 && reason != null) Text(reason, color = Muted)
                 Text(batch.last().title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (failed > 0 && batches.size > 1) Button({ retryFailed(id) }) { Text("Retry failed ($failed)") }
-                    if (paused > 0 || (active == 0 && batch.any { it.state == "Queued" }))
-                        Button({ control(id, true) }) { Text("Resume import") }
+                    val resumable = paused > 0 || (active == 0 && batch.any { it.state == "Queued" })
+                    if (resumable) Button({ control(id, true) }) {
+                        Text(if (largeImport && failed > 0) "Resume and retry failed" else "Resume import")
+                    }
+                    if (failed > 0 && batches.size > 1 && !(largeImport && resumable))
+                        Button({ retryFailed(id) }) { Text("Retry failed ($failed)") }
                     if (active > 0 || batch.any { it.state == "Queued" })
                         OutlinedButton({ control(id, false) }) { Text("Pause import") }
                 }

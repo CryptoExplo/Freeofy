@@ -5,6 +5,8 @@ import android.app.*
 import android.content.*
 import android.net.*
 import android.os.IBinder
+import androidx.datastore.preferences.core.edit
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.update
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.*
@@ -26,7 +28,7 @@ internal inline fun <T> optionalArtwork(read: () -> T): T? = try {
 } catch (e: CancellationException) {
     throw e
 } catch (e: Failure) {
-    if (e.problem == Problem.LIMIT || e.problem == Problem.INTERRUPTED) throw e
+    if (e.retryAfterMs != null || e.problem in setOf(Problem.LIMIT, Problem.VERIFICATION, Problem.INTERRUPTED)) throw e
     null
 } catch (_: Exception) {
     null
@@ -52,6 +54,11 @@ class DownloadService : Service() {
     private val dao by lazy { db.catalog() }
     private val library by lazy { Library(this) }
     private val recovery = ImportRecovery(android.os.SystemClock::elapsedRealtime)
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    private var largeMode = false // read only by the queue coordinator
+    private val matches = object : LinkedHashMap<String, String>(128, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>) = size > 256
+    }
     private var worker: Job? = null
     @Volatile private var lastStart = 0
     private val lastNotice = AtomicLong(0)
@@ -69,11 +76,14 @@ class DownloadService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("transfers", "Downloads", NotificationManager.IMPORTANCE_LOW))
         startForeground(42, notice("Preparing files"))
+        wake.trySend(Unit)
         if (worker?.isActive != true) {
             worker = scope.launch {
+                val deadline = settings.data.first()[cooldownKey] ?: 0L
+                if (deadline > 0) recovery.defer(deadline - System.currentTimeMillis())
                 library.recover()
                 while (isActive && !stop.get()) {
-                    drainQueue(::capacity, ::claim, ::runJob)
+                    drainQueue(::capacity, ::claim, wake, ::runJob)
                     val observed = lastStart
                     if (dao.next() != null) continue
                     if (withContext(Dispatchers.Main) {
@@ -89,19 +99,26 @@ class DownloadService : Service() {
     }
 
     private suspend fun capacity(): Int {
-        val requested = settings.data.first()[slotsKey] ?: MAX_SONGS
+        val prefs = settings.data.first()
+        largeMode = prefs[largeImportKey] == true
+        val requested = prefs[slotsKey] ?: MAX_SONGS
         val manager = getSystemService(ConnectivityManager::class.java)
         val caps = manager.getNetworkCapabilities(manager.activeNetwork)
         val unmetered = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true &&
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
         val fixture = BuildConfig.DEBUG && testProvider != null
-        return songLimit(requested, unmetered || fixture)
+        // Reserve the second slot for a manual request only.
+        return songLimit(if (largeMode) 2 else requested, unmetered || fixture)
     }
 
     private fun claim(active: List<Transfer>): Transfer? = db.runInTransaction<Transfer?> {
         if (stop.get()) return@runInTransaction null
-        val next = if (active.isEmpty()) dao.next()
-            else dao.nextSong(requireNotNull(active.first().batch), active.map { it.id })
+        val next = when {
+            largeMode && active.isEmpty() -> dao.nextManual() ?: dao.next()
+            largeMode -> dao.nextManual()
+            active.isEmpty() -> dao.next()
+            else -> dao.nextSong(requireNotNull(active.first().batch), active.map { it.id })
+        }
         next?.also { dao.status(it.id, "Running") }
     }
 
@@ -119,14 +136,32 @@ class DownloadService : Service() {
             if (message != null) {
                 transferProgress.update { it - job.id }
                 if (previous == null) getSystemService(NotificationManager::class.java).notify(42,
-                    notice(if (message.startsWith("Server")) "Server cooldown · import will resume automatically" else message))
+                    notice(when {
+                        message.startsWith("Server") -> "Server cooldown · downloads will resume automatically"
+                        message.startsWith("Batch") -> "Batch break · import will resume automatically"
+                        message.startsWith("Next") -> "Preparing the next import"
+                        else -> message
+                    }))
             }
         }
+        var paced = false
         try {
-            if (!importing) download(job)
-            else recovery.run(networkWait = {
+            recovery.run(networkWait = {
                 current()
+                if (!importing) return@run null
                 val prefs = settings.data.first()
+                paced = prefs[largeImportKey] == true
+                // On single-slot networks release a waiting job to let a manual
+                // request go first. Never interrupt a transfer already in progress.
+                if (paced && importWaits.value.containsKey(job.id) && recovery.remaining() == 0L &&
+                    dao.nextManual() != null) {
+                    db.runInTransaction {
+                        if (dao.job(job.id)?.state == "Running" && dao.nextManual() != null) {
+                            dao.status(job.id, "Queued")
+                        }
+                    }
+                    current()
+                }
                 if (job.root != prefs[folderKey]) throw Failure(Problem.FOLDER)
                 val manager = getSystemService(ConnectivityManager::class.java)
                 val caps = manager.getNetworkCapabilities(manager.activeNetwork)
@@ -139,7 +174,11 @@ class DownloadService : Service() {
                         "Waiting for internet · import will resume automatically"
                     else -> null
                 }
-            }, waiting = ::waiting) {
+            }, waiting = ::waiting, large = { paced }, manual = !importing, saveCooldown = { delay ->
+                val wall = System.currentTimeMillis()
+                val until = wall + minOf(delay, Long.MAX_VALUE - wall)
+                settings.edit { it[cooldownKey] = maxOf(it[cooldownKey] ?: 0L, until) }
+            }) {
                 // Reload the match saved by a previous attempt. Never repeat a
                 // search that succeeded or use the stale Queued snapshot.
                 download(current())
@@ -148,12 +187,15 @@ class DownloadService : Service() {
             val failure = classify(e, Problem.INTERNAL)
             db.runInTransaction {
                 if (dao.job(job.id)?.state == "Running") {
-                    val blocked = failure in setOf(Problem.FOLDER, Problem.LIMIT, Problem.SPACE)
-                    val pause = blocked || failure == Problem.INTERRUPTED || (!importing && failure == Problem.NETWORK)
+                    val blocked = failure in setOf(Problem.FOLDER, Problem.VERIFICATION, Problem.SPACE) ||
+                        (importing && failure == Problem.LIMIT)
+                    val pause = blocked || failure == Problem.INTERRUPTED ||
+                        (!importing && failure in setOf(Problem.NETWORK, Problem.LIMIT))
                     dao.status(job.id, if (pause) "Paused" else "Failed", failure.label)
                     if (blocked) {
                         dao.pauseAll(failure.label)
-                        job.batch?.let { dao.pauseBatch(it, failure.label) }
+                        if (failure == Problem.VERIFICATION) dao.pauseForVerification(failure.label)
+                        else job.batch?.let { dao.pauseBatch(it, failure.label) }
                     }
                 }
             }
@@ -182,16 +224,21 @@ class DownloadService : Service() {
         }
         check(true)
         val previous = job.target?.let { dao.track(it) }
+        val large = job.batch != null && !job.video && prefs[largeImportKey] == true
         val id = job.youtube ?: run {
-            during(Problem.SEARCH) {
-                timed("search") { provider.search(requireNotNull(previous?.query)).firstOrNull()?.id }
-            }
+            val phrase = requireNotNull(previous?.query)
+            val cached = if (large) synchronized(matches) { matches[phrase] } else null
+            cached ?: during(Problem.SEARCH) {
+                timed("search") { provider.search(phrase).firstOrNull()?.id }
+            }?.also { match -> if (large) synchronized(matches) { matches[phrase] = match } }
         }
             ?: throw Failure(Problem.NO_RESULT)
         db.runInTransaction {
             check(true)
             if (job.youtube == null) dao.resolved(job.id, id)
         }
+        if (large && previous != null && previous.asset == null &&
+            library.reuseAudio(job, id, previous, ::check)) return@coroutineScope
         val scratch = File(cacheDir, job.id).apply { mkdirs() }
         val audio = File(scratch, "a.mp4")
         val video = File(scratch, "v.mp4")

@@ -1,16 +1,26 @@
-# Freeofy 0.1.7 for Android
+# Freeofy 0.1.8 for Android
 
 Freeofy opens on a local audio and video library. It runs without the Play Store, Google Play Services, an account, or a Freeofy server. The YouTube features require internet access. This is a development build. See [device evidence and open gates](verification/REPORT.md), [privacy](PRIVACY.md), and [source and license notes](NOTICE.md).
 
-## Update from 0.1.0 through 0.1.6
+## Update from 0.1.0 through 0.1.7
 
-Open **Freeofy-0.1.7-debug.apk** (build 9) in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. The database schema is unchanged since 0.1.1. Upgrading from 0.1.0 adds a Spotify identity table. No new permissions are required.
+Open **Freeofy-0.1.8-debug.apk** (build 10) in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. The database schema is unchanged since 0.1.1. Upgrading from 0.1.0 adds a Spotify identity table. No new permissions are required.
 
-After updating, open **Downloads** and use **Retry all failed**. This retries failed imports and individual downloads in the currently selected library folder. Completed files stay in place, canceled songs stay canceled and queued or paused items are skipped. Use **Resume import** for paused imports. No CSV selection is needed. If several attempts refer to the same missing track, the newest failed attempt takes priority. **Find manually** now applies the selected match directly to the failed import so its pending playlist entries are preserved.
+## Large import mode
+
+Turn on **Downloads → Large import mode** before starting an import, or switch it on for an existing queue. The setting stays on until you turn it off. Existing transfers can finish. For a paused batch, tap **Resume import** or **Resume and retry failed** once. If only failures remain, tap **Retry all failed**. Do not select your export again.
+
+Large mode starts one import song at a time. It normally waits two seconds between songs and takes a 30-second break after each group of 12. After temporary network or server errors it increases the gap and reduces the group size. Six successful saves lower the delay by one step. Timed server limits pause new downloads until the deadline. Repeated limits extend the wait and large imports resume automatically. The countdown appears on Downloads. YouTube verification, insufficient space and lost folder access still require attention. After an Android process interruption, reopen Freeofy to pick up unfinished imports. Intentional pauses stay paused.
+
+Manual downloads keep the normal transfer speed and get priority in large mode. On unmetered Wi-Fi a manual save can start alongside one import. Other connections allow one transfer at a time. A server cooldown still applies. Freeofy remembers successful searches for the current import session and reuses saved audio only for the same video in the selected library after checking its file hash. Separate tracks keep their playlist entries and edits.
+
+## Download recovery
+
+Use **Retry all failed** to restart eligible items. This retries failed imports and individual downloads in the currently selected library folder. Completed files stay in place, canceled songs stay canceled and queued or paused items are skipped. Use **Resume import** for paused imports. No CSV selection is needed. If several attempts refer to the same missing track, the newest failed attempt takes priority. **Find manually** now applies the selected match directly to the failed import so its pending playlist entries are preserved.
 
 Freeofy checks the staged media tracks and duration before creating the destination. It checks the saved bytes against the original SHA-256 digest and reopens the file if the provider needs a moment after writing. A rejected filename gets a short fallback name. If an audio stream is unavailable or unusable, Freeofy can try a second AAC stream of the same video. File creation, writing, verification and library database errors have separate messages.
 
-During an import, a connection error on one song gets two automatic retries with a short delay. If those retries fail, the song stays available under **Retry failed** while later songs continue. Previously matched songs keep their match. Freeofy waits for a network or for Wi-Fi in Wi-Fi only mode. Downloads shows the reason while it waits. The app honors HTTP server cooldowns and tries again automatically up to three times. Persistent limits, verification challenges, a missing folder or insufficient storage still require attention. A deliberate pause stays paused. If Android stops the service, reopen Downloads and use **Resume import**.
+During an import, a connection error on one song gets two automatic retries with a short delay. If those retries fail, the song stays available under **Retry failed** while later songs continue. Previously matched songs keep their match. Freeofy waits for a network or for Wi-Fi in Wi-Fi only mode. Downloads shows the reason while it waits. Standard mode honors HTTP server cooldowns and tries again automatically up to three times. Persistent limits, verification challenges, a missing folder or insufficient storage still require attention. A deliberate pause stays paused. If Android stops the service, reopen Downloads and use **Resume import**.
 
 Build 7 fixes an artwork scaling error that stopped both manual and imported songs just before saving. An unreadable cover can now be skipped while the audio is still verified and added to the library. A broken media connection can trigger one fresh lookup after the block retries run out.
 
@@ -20,7 +30,7 @@ New songs are saved directly in **Audio** inside your selected library. A short 
 
 On unmetered Wi-Fi, searches and player requests can overlap within the selected song limit. The shared player cache is still protected. Audio imports skip video stream selection when AAC is available. Cover requests run alongside transfers with a five-second timeout per request. Debug timing logs separate search, resolution, network, artwork, preparation, publication and verification. Actual throughput depends on the source and device.
 
-For an import in progress, open **Downloads → Resume import** on unmetered Wi-Fi. The default is three songs at once. Select one or two for a slower connection or if the provider limits requests. New limits apply as active songs finish. Other networks use one song at a time. Wi-Fi only mode is still respected. The app keeps completed songs and restarts any interrupted file. There is no need to select the CSV again. Failed items can be retried together. Canceled items stay separate for individual retry.
+For an import in progress, open **Downloads → Resume import** on unmetered Wi-Fi. In standard mode the default is three songs at once. Select one or two for a slower connection or if the provider limits requests. New limits apply as active songs finish. Other networks use one song at a time. Wi-Fi only mode is still respected. The app keeps completed songs and restarts any interrupted file. There is no need to select the CSV again. Failed items can be retried together. Canceled items stay separate for individual retry.
 
 ## Try it
 
@@ -54,7 +64,7 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.7, code 9. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.8, code 10. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
 
 ## Migration formats
 

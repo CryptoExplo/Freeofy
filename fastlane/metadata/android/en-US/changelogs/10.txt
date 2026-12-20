@@ -1,0 +1,1 @@
+Enable Large import mode in Downloads for smaller batches, adaptive breaks and automatic retries after server cooldowns. Manual downloads get priority. Repeated matches can reuse verified local files. YouTube verification requests now have a separate message.

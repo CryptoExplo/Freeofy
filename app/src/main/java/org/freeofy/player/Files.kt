@@ -324,6 +324,27 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
         }
     }
 
+    // Separate imported tracks keep their metadata, edits and playlist rows.
+    // Only share bytes previously published for this exact video in this tree.
+    internal fun reuseAudio(job: Transfer, videoId: String, track: Track, check: (Boolean) -> Unit): Boolean {
+        val asset = dao.cachedAudio(job.root, videoId) ?: return false
+        val actual = try {
+            resolver.openInputStream(asset.uri.toUri())?.digest { check(false) }
+        } catch (e: Failure) { throw e }
+          catch (_: IOException) { null }
+          catch (_: SecurityException) { null }
+        if (actual != asset.hash) return false
+        return db.runInTransaction<Boolean> {
+            check(true)
+            val current = dao.track(track.id) ?: return@runInTransaction false
+            if (current.asset != null || dao.asset(asset.id) != asset) return@runInTransaction false
+            dao.put(current.copy(asset = asset.id, art = current.art ?: dao.savedArt(asset.id)))
+            dao.put(job.copy(youtube = videoId, state = "Completed", progress = 100, provisional = null))
+            finishRows(dao, current.id)
+            true
+        }
+    }
+
     fun recover() = synchronized(scanLock) {
         val protected = dao.allAssets().map { it.uri }.toSet()
         dao.unfinished().forEach { job ->

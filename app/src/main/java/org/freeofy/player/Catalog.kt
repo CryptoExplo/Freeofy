@@ -13,6 +13,8 @@ val Context.settings by preferencesDataStore("settings")
 val folderKey = stringPreferencesKey("library")
 val wifiKey = booleanPreferencesKey("wifi")
 val pendingKey = stringPreferencesKey("pending")
+val largeImportKey = booleanPreferencesKey("largeImport")
+val cooldownKey = longPreferencesKey("providerRetryAt")
 val slotsKey = intPreferencesKey("importParallelism")
 
 @Entity
@@ -64,6 +66,22 @@ data class Asset(
     @Query("SELECT * FROM Asset") fun allAssets(): List<Asset>
     @Query("SELECT * FROM Track") fun allTracks(): List<Track>
     @Query("SELECT * FROM Transfer WHERE id=:id") fun job(id: String): Transfer?
+    @Query("""SELECT * FROM Asset WHERE root=:root AND youtube=:videoId AND format='m4a'
+        AND owned=1 AND present=1 AND duration>0 AND size>0 ORDER BY rowid DESC LIMIT 1""")
+    fun cachedAudio(root: String, videoId: String): Asset?
+    @Query("SELECT art FROM Track WHERE asset=:asset AND art IS NOT NULL LIMIT 1")
+    fun savedArt(asset: String): String?
+    @Query("""SELECT * FROM Transfer WHERE state='Queued' AND batch IS NULL
+        AND (target IS NULL OR target NOT IN (SELECT target FROM Transfer WHERE state='Running' AND target IS NOT NULL))
+        ORDER BY created, rowid LIMIT 1""")
+    fun nextManual(): Transfer?
+    @Query("""UPDATE Transfer SET state='Queued',reason='',progress=0 WHERE root=:root
+        AND batch IS NOT NULL AND video=0 AND state='Paused' AND reason='Interrupted. Retry to restart.'
+        AND target IN (SELECT id FROM Track WHERE asset IS NULL)
+        AND target NOT IN (SELECT target FROM Transfer WHERE target IS NOT NULL AND state IN ('Running','Queued'))""")
+    fun restoreInterrupted(root: String): Int
+    @Query("SELECT EXISTS(SELECT 1 FROM Transfer WHERE root=:root AND state='Queued' AND batch IS NOT NULL AND video=0)")
+    fun hasQueuedImport(root: String): Boolean
     @Query("SELECT * FROM Transfer WHERE state='Queued' ORDER BY created, rowid LIMIT 1") fun next(): Transfer?
     @Query("""SELECT * FROM Transfer WHERE state='Queued' AND batch=:batch AND video=0
         AND id NOT IN (:busy) AND target NOT IN (SELECT target FROM Transfer WHERE id IN (:busy) AND target IS NOT NULL)
@@ -113,6 +131,8 @@ data class Asset(
                 AND other.state IN ('Running','Queued','Paused') AND other.id!=:id))""")
     fun retryOne(id: String, root: String): Int
     @Query("SELECT * FROM Transfer WHERE provisional IS NOT NULL") fun unfinished(): List<Transfer>
+    @Query("UPDATE Transfer SET state='Paused',reason=:why,progress=0 WHERE state='Running' AND batch IS NOT NULL")
+    fun pauseForVerification(why: String)
     @Query("UPDATE Transfer SET state='Paused',reason=:why WHERE state='Queued'") fun pauseAll(why: String)
     @Query("UPDATE Transfer SET state=:state,reason=:reason,progress=0 WHERE id=:id AND state!='Completed'") fun status(id: String, state: String, reason: String = "")
     @Query("UPDATE Transfer SET youtube=:youtube WHERE id=:id AND state='Running'") fun resolved(id: String, youtube: String)

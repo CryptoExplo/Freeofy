@@ -225,6 +225,90 @@ class UpdateTest {
         } finally { DownloadService.testProvider = null }
     }
 
+    // Run this before largeRestart in a fresh disposable profile.
+    @Test fun largeMode() {
+        fixture()
+        val folder = root()
+        val batch = uuid()
+        val local = Local()
+        val provider = object : Provider by local {
+            override fun search(phrase: String): List<Hit> {
+                local.queries += phrase
+                return listOf(Hit(phrase, phrase, "Fixture", 4, null))
+            }
+        }
+        val jobs = List(14) { i ->
+            val query = if (i == 1) "Large 0" else "Large $i"
+            val track = Track(video = false, title = "Track $i", artist = "Fixture", query = query)
+            dao.put(track)
+            dao.put(ImportRow(uuid(), batch, track.id, null, i))
+            Transfer(root = folder, video = false, title = track.title, artist = track.artist,
+                youtube = null, target = track.id, batch = batch, created = i.toLong(),
+                state = if (i == 13) "Failed" else "Paused").also { dao.put(it) }
+        }
+        DownloadService.testProvider = provider
+        try {
+            open()
+            click("Downloads")
+            if (runBlocking { ctx.settings.data.first()[largeImportKey] } != true) click("Large import mode")
+            waitFor { runBlocking { ctx.settings.data.first()[largeImportKey] } == true }
+            click("Resume and retry failed")
+            waitFor(220) { importWaits.value[jobs[12].id]?.startsWith("Batch break") == true }
+            Assert.assertEquals(12, jobs.count { dao.job(it.id)?.state == "Completed" })
+            Assert.assertEquals(11, local.queries.size)
+            Assert.assertEquals(11, local.downloads.size)
+            val first = requireNotNull(dao.track(jobs[0].target!!)!!.asset)
+            Assert.assertEquals(first, dao.track(jobs[1].target!!)!!.asset)
+            Assert.assertTrue(dao.pending(jobs[1].target!!).isEmpty())
+            val manual = Transfer(root = folder, video = false, youtube = "Manual", title = "Manual", artist = "Test")
+            val t = SystemClock.elapsedRealtime()
+            dao.put(manual)
+            ctx.startTransfers()
+            waitFor(25) { dao.job(manual.id)?.state == "Completed" }
+            Assert.assertFalse("Manual save waited for the batch", "Large 12" in local.downloads)
+            report("Manual save finished during the batch break in ${SystemClock.elapsedRealtime() - t} ms.")
+            waitFor(100) { jobs.all { dao.job(it.id)?.state == "Completed" } }
+            Assert.assertEquals(13, local.queries.size)
+            Assert.assertEquals(14, local.downloads.size)
+            report("14 imported rows finished after one tap. Repeated match reused a verified file. One additional manual save.")
+        } finally {
+            dao.pauseBatch(batch)
+            DownloadService.testProvider = null
+        }
+    }
+
+    @Test fun largeRestart() {
+        fixture()
+        Assert.assertTrue(runBlocking { ctx.settings.data.first()[largeImportKey] } == true)
+        val folder = root()
+        val batch = uuid()
+        val local = Local()
+        fun pending(id: String, reason: String): Transfer {
+            val track = Track(video = false, title = id, artist = "Test", query = id)
+            dao.put(track)
+            return Transfer(root = folder, video = false, youtube = id, title = id, artist = "Test",
+                target = track.id, batch = batch, state = "Paused", reason = reason).also { dao.put(it) }
+        }
+        val stopped = pending("Restart", "Interrupted. Retry to restart.")
+        val deliberate = pending("Paused", "Paused by you")
+        val verify = pending("Verify", Problem.VERIFICATION.label)
+        DownloadService.testProvider = local
+        try {
+            open()
+            waitFor { dao.job(stopped.id)?.state == "Completed" }
+            Assert.assertEquals("Paused", dao.job(deliberate.id)?.state)
+            Assert.assertEquals("Paused", dao.job(verify.id)?.state)
+            Assert.assertEquals(listOf("Restart"), local.downloads.toList())
+            report("Large mode survived restart and restored only an interrupted row. User pause and verification remained paused.")
+        } finally {
+            dao.pauseBatch(batch)
+            dao.status(deliberate.id, "Canceled")
+            dao.status(verify.id, "Canceled")
+            runBlocking { ctx.settings.edit { it.remove(largeImportKey) } }
+            DownloadService.testProvider = null
+        }
+    }
+
     @Test fun continuousImport() {
         fixture()
         val root = root()

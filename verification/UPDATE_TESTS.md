@@ -1,3 +1,16 @@
+# Repeating the 0.1.8 checks
+
+Run the offline unit tests including LargeImportTest. Its simulated clock advances through 1,200 imports and checks manual jobs, batch breaks, longer server deadlines, repeated limits, recovery of normal speed and explicit verification. It never sends a network request.
+
+Use a disposable Android profile with an empty library, no other queued jobs and Wi-Fi only off. Install build 9 and choose a test library folder before upgrading to build 10. Install the matching Android test APK. Run these two tests in order in separate instrumentation processes.
+
+```sh
+adb shell am instrument -w -r -e fixture synthetic -e class org.freeofy.player.UpdateTest#largeMode org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -r -e fixture synthetic -e class org.freeofy.player.UpdateTest#largeRestart org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+The first test enables the switch in Downloads and resumes 13 paused rows and one failed row. Two rows have identical search text. Check for 13 searches and 13 imported files, an immediate additional manual save during a 30-second batch break, and completion of the last two import rows without further action. The second test checks that the setting survived a process restart, sets up three rows with different pause reasons and verifies that the app restores only the system interruption. It switches back to standard mode for the other regression tests.
+
 # Repeating the 0.1.7 checks
 
 Run the JVM tests including TransferTest.delayedSaveVerification. A read that first throws, then returns only a prefix, then matches must pass. A permanently mismatched digest must fail. Permission loss and cancellation must stop immediately.

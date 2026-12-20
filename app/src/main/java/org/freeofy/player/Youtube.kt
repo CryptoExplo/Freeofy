@@ -31,7 +31,8 @@ enum class Problem(val label: String) {
     VERIFY("The saved file could not be read back or its contents changed. Retry the download."),
     INDEX("The file could not be added to the library database. Retry the download."),
     SAVE("Could not finish saving this file. Retry the download."),
-    LIMIT("YouTube is limiting requests. Wait before retrying."), NETWORK("Check your internet connection."),
+    VERIFICATION("YouTube requires sign-in or human verification. Automatic retries have stopped."),
+    LIMIT("YouTube is temporarily limiting requests. Wait before retrying."), NETWORK("Check your internet connection."),
     FORMAT("No compatible AAC / H.264 stream."), SPACE("Free up storage, then retry."),
     FOLDER("Reselect your library folder."), INTERRUPTED("Transfer stopped."), NO_RESULT("No video results.")
 }
@@ -40,7 +41,7 @@ fun classify(error: Throwable, fallback: Problem = Problem.EXTRACT): Problem {
     for (cause in generateSequence(error) { it.cause }.take(12)) {
         when (cause) {
             is Failure -> return cause.problem
-            is ReCaptchaException, is SignInConfirmNotBotException -> return Problem.LIMIT
+            is ReCaptchaException, is SignInConfirmNotBotException -> return Problem.VERIFICATION
             is SecurityException -> return Problem.FOLDER
             is UnknownHostException, is InterruptedIOException, is SocketException, is EOFException, is javax.net.ssl.SSLException, is ProtocolException -> return Problem.NETWORK
         }

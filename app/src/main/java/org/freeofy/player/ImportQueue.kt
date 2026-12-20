@@ -3,6 +3,7 @@ package org.freeofy.player
 
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.selects.select
 
 internal const val MAX_SONGS = 3
@@ -18,6 +19,7 @@ internal val transferProgress = MutableStateFlow<Map<String,Int>>(emptyMap())
 internal suspend fun drainQueue(
     limit: suspend () -> Int,
     claim: (List<Transfer>) -> Transfer?,
+    wake: ReceiveChannel<Unit>? = null,
     work: suspend (Transfer) -> Unit
 ) = coroutineScope {
     val active = linkedMapOf<Transfer,Deferred<Unit>>()
@@ -25,13 +27,17 @@ internal suspend fun drainQueue(
         val capacity = limit().coerceIn(1, MAX_SONGS)
         while (active.size < capacity) {
             val first = active.keys.firstOrNull()
-            if (first != null && (first.batch == null || first.video)) break
+            if (active.keys.any { it.batch == null || it.video }) break
             val next = claim(active.keys.toList()) ?: break
-            check(first == null || (next.batch == first.batch && !next.video))
+            check(first == null || next.batch == null || (next.batch == first.batch && !next.video))
             active[next] = async { work(next) }
         }
         if (active.isEmpty()) break
-        select<Unit> { active.values.forEach { task -> task.onAwait { } } }
+        // New manual requests can arrive during a long import break.
+        select<Unit> {
+            active.values.forEach { task -> task.onAwait { } }
+            wake?.onReceive { }
+        }
         active.entries.removeAll { it.value.isCompleted }
     }
 }
