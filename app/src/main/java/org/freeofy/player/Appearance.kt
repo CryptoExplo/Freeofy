@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-only
 package org.freeofy.player
 
 import androidx.compose.foundation.*
@@ -170,7 +170,7 @@ fun readableAccent(raw: Color, background: Color): Color {
         }
         key(group) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                val sample = remember { Track(id = "demo", video = false, title = "Northern Lights", artist = "Violet Coast") }
+                val sample = remember { Track(id = "preview", video = false, title = "Song title", artist = "Artist") }
                 Text("Live preview", style = MaterialTheme.typography.labelLarge, color = Accent, modifier = Modifier.padding(top = 8.dp))
                 if (group == 3) {
                     Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {

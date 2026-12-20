@@ -4,15 +4,23 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val legalDirectory = layout.buildDirectory.dir("generated/legalAssets").get().asFile
+val prepareLegalAssets by tasks.registering(Sync::class) {
+    from(rootDir) { include("LICENSE", "NOTICE.md", "LICENSES/*.txt", "extractor/LICENSE") }
+    into(legalDirectory)
+}
+tasks.named("preBuild") { dependsOn(prepareLegalAssets) }
+
 android {
+    sourceSets.getByName("main").assets.directories.add(legalDirectory.path)
     namespace = "org.freeofy.player"
     compileSdk = 37
     defaultConfig {
         applicationId = "org.freeofy.player"
         minSdk = 26
         targetSdk = 37
-        versionCode = 14
-        versionName = "0.1.12"
+        versionCode = 15
+        versionName = "0.1.13"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

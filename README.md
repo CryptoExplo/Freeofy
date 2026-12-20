@@ -1,10 +1,24 @@
-# Freeofy 0.1.12 for Android
+# Freeofy for Android
 
-Home shows recent additions, favorites, playlists and shortcuts for local music and videos. It runs without the Play Store, Google Play Services, an account, or a Freeofy server. The YouTube features require internet access. This is a development build. See [device evidence and open gates](verification/REPORT.md), [privacy](PRIVACY.md), and [source and license notes](NOTICE.md).
+## [Download Freeofy for Android (APK)](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk)
 
-## Update from 0.1.0 through 0.1.11
+**Android 8.0 or newer** · One APK for phones and tablets · No account or Google Play required
 
-Open **Freeofy-0.1.12-debug.apk** (build 14) in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. The database schema is unchanged from 0.1.11. No new permissions are required.
+Open **Freeofy.apk** on your Android device and follow the installation prompts. For updates, use the same link and install over the public app. Your music stays on your device. A fresh installation starts empty. Choose a library folder to get started.
+
+[Release notes and checksum](https://github.com/CryptoExplo/Freeofy/releases/latest) · [All releases](https://github.com/CryptoExplo/Freeofy/releases) · [Privacy](PRIVACY.md) · [License](LICENSE)
+
+Only Android is supported. GitHub's source code ZIP and tar.gz files are for developers.
+
+## Freeofy 0.1.13
+
+Play local music and videos, organize albums and playlists, and search YouTube when online. In **Settings → About Freeofy**, read the license offline or open the source for your version. The appearance preview uses generic labels.
+
+### Coming from a test build?
+
+The public app (`org.freeofy.player`) installs alongside the earlier test app (`org.freeofy.player.debug`). **Keep the old app installed** until you verify your library. Back up albums, playlists and favorites from the old app's Settings, choose the same library folder in the public app, then restore the JSON backup. Keep the media files separately. App-private data and active transfers do not move automatically.
+
+For developers updating the test installation, use a debug APK signed with the same development key. Build 15 keeps database version 3 and requests no additional permissions. See the [verification report](verification/REPORT.md).
 
 ## Albums
 
@@ -93,7 +107,7 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.12, code 14. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.13, code 15. The public APK is signed separately. No signing key is part of the source tree for distribution.
 
 ## Migration formats
 
@@ -113,4 +127,6 @@ The preview explains network and storage implications. One query uses each origi
 
 ## Scope
 
-GPL-3.0-or-later. See [the development plan](DEVELOPMENT_PLAN.md). The Android app has no camera, pairing or desktop sync UI. QR pairing and local network synchronization are deferred to the desktop companion.
+Freeofy is open source under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`) starting with 0.1.13. Earlier versions remain under GPL-3.0-or-later. See [third-party notices](NOTICE.md) and [the development plan](DEVELOPMENT_PLAN.md).
+
+The Android app has no camera, pairing or desktop sync UI. QR pairing and local network synchronization are deferred to the desktop companion.

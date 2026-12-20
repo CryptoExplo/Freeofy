@@ -1,0 +1,1 @@
+Read the GNU AGPLv3 license offline and open the matching source code from Settings. New installations start empty. The appearance preview uses generic labels.

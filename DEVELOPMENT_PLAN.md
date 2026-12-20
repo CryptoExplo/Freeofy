@@ -12,7 +12,7 @@ Android v1 includes the local player, folder import, YouTube search and download
 
 - Inspect the existing workspace and its instructions. Reuse working project structure and preserve existing changes. If the workspace has no Android project, scaffold a Gradle Kotlin DSL project with a checked-in Gradle wrapper and version catalog.
 - Use Kotlin, Jetpack Compose with Material 3, Room, coroutines and Flow, DataStore for preferences, and AndroidX Media3 for playback. Start with one Android app module split by feature and an isolated extraction adapter. Extract pure Kotlin models only when a real consumer benefits. Proposed minimum is Android 8.0 (API 26). Verify the current compile and target SDK and use supported stable versions at implementation time.
-- Use GPL-3.0-or-later as the proposed app code license if the selected dependency set is compatible. Record SPDX identifiers, source revisions, notices, licenses for artwork and fonts, and corresponding-source instructions. Choose a unique application ID before distribution and keep debug and release signing distinct.
+- License original Freeofy code under AGPL-3.0-only from 0.1.13 onward. Preserve upstream licenses and check dependency compatibility. Record SPDX identifiers, source revisions, notices, licenses for artwork and fonts, and corresponding-source instructions. Choose a unique application ID before distribution and keep debug and release signing distinct.
 - Prove the YouTube path and clean build early. Treat extractor availability, license/build compatibility, and publication constraints as release gates. Continue offline player work while an extractor issue is being resolved.
 
 ## Android experience

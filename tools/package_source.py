@@ -3,13 +3,13 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parents[1]
-target = root / "dist/Freeofy-source-0.1.12.zip"
+target = root / "dist/Freeofy-source-0.1.13.zip"
 target.parent.mkdir(exist_ok=True)
 entries = """
-.gitattributes .gitignore LICENSE README.md FREEOFY_UPDATE.md DEVELOPMENT_PLAN.md NOTICE.md PRIVACY.md
+.gitattributes .gitignore AGENTS.md LICENSE README.md FREEOFY_UPDATE.md DEVELOPMENT_PLAN.md NOTICE.md PRIVACY.md
 build.gradle.kts gradle.properties gradlew gradlew.bat settings.gradle.kts settings-gradle.lockfile
 app/build.gradle.kts app/gradle.lockfile extractor/build.gradle.kts extractor/LICENSE
-tools/verify_sources.py tools/package_source.py
+tools/verify_sources.py tools/verify_apk.py tools/package_source.py
 """.split()
 for directory in ("app/src", "app/schemas", "extractor/src", "gradle", "fastlane", "fdroid", "verification", "LICENSES"):
     entries.extend(p.relative_to(root).as_posix() for p in (root / directory).rglob("*") if p.is_file())

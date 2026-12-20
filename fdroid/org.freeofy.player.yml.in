@@ -1,24 +1,24 @@
-# Draft only. Replace owner-controlled URLs and release commit after review.
+# Draft only. Verify the release tag and metadata before submission.
 Categories:
   - Multimedia
-License: GPL-3.0-or-later
+License: AGPL-3.0-only
 AntiFeatures:
   NonFreeNet:
     en-US: Optional video search, saving and music matching contact YouTube.
-SourceCode: @SOURCE_URL@
-IssueTracker: @ISSUES_URL@
+SourceCode: https://github.com/CryptoExplo/Freeofy
+IssueTracker: https://github.com/CryptoExplo/Freeofy/issues
 RepoType: git
-Repo: @REPO_URL@
+Repo: https://github.com/CryptoExplo/Freeofy.git
 
 Builds:
-  - versionName: 0.1.12
-    versionCode: 14
-    commit: @RELEASE_COMMIT@
+  - versionName: 0.1.13
+    versionCode: 15
+    commit: v0.1.13
     subdir: app
     gradle:
       - yes
 
 AutoUpdateMode: None
 UpdateCheckMode: None
-CurrentVersion: 0.1.12
-CurrentVersionCode: 14
+CurrentVersion: 0.1.13
+CurrentVersionCode: 15

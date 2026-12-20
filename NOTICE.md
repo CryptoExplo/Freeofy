@@ -1,6 +1,6 @@
 # Source and license notes
 
-Freeofy application code, vector mark and UI drawings are original and licensed under GPL-3.0-or-later. See LICENSE. No proprietary fonts, recordings or cover art are bundled. Android supplies the system font. The four-second AAC test tone is an original generated 440 Hz sine wave dedicated to the public domain under CC0-1.0. It is in the test APK only.
+Starting with 0.1.13, Freeofy's original code, vector mark and UI drawings are licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (AGPL-3.0-only). Versions through 0.1.12 remain available under GPL-3.0-or-later. Third-party components retain their respective licenses. No proprietary fonts, recordings or cover art are bundled. Android supplies the system font. The four-second AAC test tone is an original generated 440 Hz sine wave dedicated to the public domain under CC0-1.0. It is in the test APK only.
 
 ## Extractor
 
@@ -14,4 +14,4 @@ The build pins jsoup 1.24.1 (MIT), protobuf-javalite and protoc 4.36.2 (BSD-3-Cl
 
 AndroidX including Compose, Material, Room, Lifecycle, DataStore and Media3, Kotlin, coroutines and OkHttp are Apache-2.0. Versions and build plugins are pinned in gradle/libs.versions.toml. The Gradle distribution and wrapper are Apache-2.0. Review the resolved release runtime graph and corresponding source and notice files for every transitive artifact before publication. In particular verify AndroidX graphics-path and DataStore shared-counter native libraries against the applicable AndroidX source releases. This inventory is preliminary.
 
-Distribute the matching tagged source tree, version catalog, wrapper, source pins, build scripts and notices with any binary release. Include the upstream dependency source and notices required for that distribution. The release owner must publish an actual corresponding-source URL before distribution. Host-only live test files under build/ are excluded from distribution.
+Distribute the matching tagged source tree, version catalog, wrapper, source pins, build scripts and notices with any binary release. Include the upstream dependency source and notices required for that distribution. The [source tags](https://github.com/CryptoExplo/Freeofy/tags) identify Freeofy source for each version. See each release for the matching sources. Host-only live test files under build/ are excluded from distribution.

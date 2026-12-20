@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-only
 // Frozen 0.1.0 benchmark paths only. Never packaged in the app.
 package org.freeofy.player
 

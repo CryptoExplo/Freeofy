@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-only
 package org.freeofy.player
 
 import android.content.Intent
@@ -546,7 +546,17 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                         Switch(prefs[wifiKey] == true, { on -> work { ctx.settings.edit { it[wifiKey] = on } } })
                     }
                     Heading("About Freeofy")
-                    Text("${BuildConfig.VERSION_NAME}  ·  GPL-3.0-or-later\n\nPlayback, playlists and imports stay on this device. Search and saving send queries and video requests to YouTube and its media hosts. No account, ads or analytics. Use only authorized media.\n\nRemoving a playlist leaves your files intact. Clearing app data removes local edits and queues. Your selected folder and exported backups remain.", color = Muted)
+                    Text("${BuildConfig.VERSION_NAME}  ·  GNU AGPLv3 only", color = Muted)
+                    TextButton({ dialog = "License" }) { Text("Read the license") }
+                    TextButton({
+                        val source = "https://github.com/CryptoExplo/Freeofy/tree/v${BuildConfig.VERSION_NAME}"
+                        try {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, source.toUri()))
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            message(source)
+                        }
+                    }) { Text("Source code on GitHub") }
+                    Text("A new installation starts with an empty library. Playback, playlists and imports stay on this device. Search and saving send queries and video requests to YouTube and its media hosts. No account, ads or analytics. Use only authorized media.\n\nRemoving a playlist leaves your files intact. Clearing app data removes local edits and queues. Your selected folder and exported backups remain.", color = Muted)
                     Spacer(Modifier.height(24.dp))
                 }
             }
@@ -567,7 +577,12 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
             }
         })
     fun closeAlbumDialog() { albumSong = null; dialog = "" }
-    if (dialog == "Add to album") {
+    if (dialog == "License") {
+        val license = remember { ctx.assets.open("LICENSE").bufferedReader().use { it.readText() } }
+        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("GNU AGPLv3") },
+            text = { Text(license, Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton({ dialog = "" }) { Text("Close") } })
+    } else if (dialog == "Add to album") {
         songs[albumSong]?.let { track ->
             AlbumPicker(albums,track,::closeAlbumDialog,{ dialog = "New album" }) { choice ->
                 work { db.appendSongs(choice.id, listOf(track.id)) }
