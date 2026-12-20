@@ -9,18 +9,32 @@ class AlbumTest {
     private val second = first.copy(id = uuid(), title = "A", artist = "Tool; Guest", album = " lateralus ")
     private val other = second.copy(id = uuid(), artist = "Other")
 
-    @Test fun oldImportsGroupInOrderWithoutPlaylists() {
+    @Test fun taggedSongsDoNotCreateAlbums() {
         val rows = listOf(first, second, other, first.copy(id = uuid(), album = " "),
             first.copy(id = uuid(), video = true), first.copy(id = uuid(), asset = null, source = "pending"))
-        val albums = libraryAlbums(rows, emptyList(), emptyList())
-        assertEquals(2, albums.size)
-        val album = albums.single { it.artist == "TOOL" }
-        assertEquals(listOf(first,second),album.tracks)
-        assertTrue(album.matches("lAtEr"))
-        assertEquals(album.id,libraryAlbums(listOf(second), emptyList(), emptyList()).single().id)
+        assertTrue(libraryAlbums(rows, emptyList(), emptyList()).isEmpty())
+        val yt = first.copy(id = uuid(), source = YT_ALBUM + "one")
+        assertEquals(listOf(yt),libraryAlbums(rows + yt,emptyList(),emptyList()).single().tracks)
     }
 
-    @Test fun albumArtistAndDiscOrder() {
+    @Test fun albumsAreOptInForEachFileAndIndependentOfPlaylist() {
+        val input = "Title,Artist,Album Name\nOpening,Band,Live"
+        val docs = listOf("one.csv", "two.csv", "three.csv").map { Document(it) { input.byteInputStream() } }
+        val defaults = Imports.review(docs)
+        assertTrue(defaults.all { it.columns!!.albums == CsvAlbums.NONE })
+        val c = defaults.first().columns!!
+        val data = Imports.combine(Imports.review(docs,mapOf(
+            0 to c.copy(albums = CsvAlbums.NEW),
+            1 to c.copy(filename = true, albums = CsvAlbums.INCLUDE_SAVED),
+            2 to c.copy(filename = true))))
+        assertEquals(listOf(CsvAlbums.NEW, CsvAlbums.INCLUDE_SAVED, CsvAlbums.NONE), data.rows.map { it.albums })
+        assertEquals(listOf(null,"two","three"),data.rows.map { it.list })
+        assertTrue(data.rows.all { it.album == "Live" })
+        assertEquals(1, data.rows.distinctBy { it.identity }.size)
+        assertFalse(c.copy(album = c.artist).valid)
+    }
+
+    @Test fun albumArtistAndDiscMetadata() {
         val input = "Track Name,Artist Name(s),Album Name,Album Artist(s),Disc Number,Track Number\n" +
             "Last,Someone,Release,Various Artists,2,1\nMiddle,Guest,Release,Various Artists,1,2/5\n" +
             "First,Other,Release,Various Artists,1,1"
@@ -28,20 +42,22 @@ class AlbumTest {
             Track(video = false, title = it.title, artist = it.artist, album = it.album, albumArtist = it.albumArtist,
                 trackNumber = it.trackNumber, discNumber = it.discNumber)
         }
-        val album = libraryAlbums(tracks,emptyList(),emptyList()).single()
-        assertEquals("Various Artists", album.artist)
-        assertEquals(listOf("First","Middle","Last"), album.tracks.map { it.name })
+        assertTrue(tracks.all { it.releaseArtist() == "Various Artists" })
+        assertEquals(listOf(2,1,1), tracks.map { it.discNumber })
+        assertEquals(listOf(1,2,1), tracks.map { it.trackNumber })
+        assertTrue(libraryAlbums(tracks,emptyList(),emptyList()).isEmpty())
     }
 
     @Test fun manualAlbumsAndAdditionsKeepTags() {
         val custom = CustomAlbum(title = "Collection", artist = "")
+        val first = first.copy(source = YT_ALBUM + "one")
         val base = libraryAlbums(listOf(first),emptyList(),emptyList()).single()
         val entries = listOf(AlbumEntry(custom.id,first.id,1), AlbumEntry(custom.id,other.id,0),
             AlbumEntry(base.id,other.id,0), AlbumEntry(base.id,first.id,1))
         val albums = libraryAlbums(listOf(first,other),listOf(custom),entries)
         assertEquals(listOf(other,first),albums.single { it.custom }.tracks)
         assertEquals(listOf(first,other),albums.single { it.id == base.id }.tracks)
-        assertEquals(3,albums.size)
+        assertEquals(2,albums.size)
     }
 
     @Test fun playlistLinksAreExplicitAndFinite() {

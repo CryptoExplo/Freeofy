@@ -9,10 +9,12 @@ const val MAX_SELECTION = 2 * MAX_FILE
 const val MAX_ROWS = 50_000
 class ImportProblem(message: String) : IllegalArgumentException(message)
 
+enum class CsvAlbums { NONE, NEW, INCLUDE_SAVED }
+
 data class Columns(val title: Int = -1, val artist: Int = -1, val playlist: Int = -1, val position: Int = -1,
-                   val filename: Boolean = false) {
+                   val filename: Boolean = false, val album: Int = -1, val albums: CsvAlbums = CsvAlbums.NONE) {
     val valid get() = title >= 0 && artist >= 0 &&
-        listOf(title, artist, playlist, position).filter { it >= 0 }.let { it.distinct().size == it.size }
+        listOf(title, artist, playlist, position, album).filter { it >= 0 }.let { it.distinct().size == it.size }
 }
 
 data class Review(val name: String, val preview: Preview = Preview(emptyList(), 0),
@@ -131,7 +133,6 @@ fun csvReview(name: String, input: InputStream, mapping: Columns? = null, origin
     val sep = delimiter(reader, name.endsWith(".tsv", true))
     var header = emptyList<String>()
     var columns = Columns()
-    var album = -1
     var albumArtist = -1
     var discNumber = -1
     var trackNumber = -1
@@ -151,10 +152,8 @@ fun csvReview(name: String, input: InputStream, mapping: Columns? = null, origin
             columns = mapping ?: Columns(find("trackname","tracktitle","songname","title","name"),
                 find("trackartistnames","trackartistname","trackartists","trackartist",
                     "artistnames","artistname","artists","artist","albumartistnames","albumartistname","albumartists","albumartist"),
-                find("playlistname","playlist"), find("position","playlistposition"))
-            album = find("albumname","albumtitle","album").takeUnless {
-                it in listOf(columns.title, columns.artist, columns.playlist, columns.position)
-            } ?: -1
+                find("playlistname","playlist"), find("position","playlistposition"),
+                album = find("albumname","albumtitle","album"))
             albumArtist = find("albumartistnames","albumartistname","albumartists","albumartist")
             discNumber = find("discnumber","disknumber","discno","disc")
             trackNumber = find("tracknumber","trackno")
@@ -182,8 +181,8 @@ fun csvReview(name: String, input: InputStream, mapping: Columns? = null, origin
                 else get(columns.playlist).ifBlank { null }
             val pos = get(columns.position).toIntOrNull()?.takeIf { it >= 0 } ?: index
             rows += SongRow("CSV", title, artist, ids.firstNotNullOfOrNull { spotifyUri(get(it)) },
-                playlist, pos, "$origin/$index", get(album), get(albumArtist).ifBlank { null },
-                albumNumber(get(discNumber)), albumNumber(get(trackNumber)))
+                playlist, pos, "$origin/$index", get(columns.album), get(albumArtist).ifBlank { null },
+                albumNumber(get(discNumber)), albumNumber(get(trackNumber)), columns.albums)
         }
     }
     if (header.isEmpty() || number == 0) throw ImportProblem("Empty file · no data rows.")

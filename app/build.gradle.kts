@@ -11,8 +11,8 @@ android {
         applicationId = "org.freeofy.player"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.1.11"
+        versionCode = 14
+        versionName = "0.1.12"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

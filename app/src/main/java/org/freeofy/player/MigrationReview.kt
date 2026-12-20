@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,18 +17,20 @@ import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.*
 import java.io.FileNotFoundException
 
+private const val CHOICE_SIZE = 7
+
 @Composable
 fun MigrationReview(uris: List<Uri>, close: () -> Unit, start: (Preview) -> Unit) {
     val ctx = LocalContext.current
-    var choices by rememberSaveable { mutableStateOf(IntArray(uris.size * 5) { -2 }) }
+    var choices by rememberSaveable(uris) { mutableStateOf(IntArray(uris.size * CHOICE_SIZE) { -2 }) }
     var results by remember { mutableStateOf(emptyList<Review>()) }
     var combined by remember { mutableStateOf<Preview?>(null) }
     LaunchedEffect(choices) {
         combined = null
         val selections = choices
         val (reviews, data) = withContext(Dispatchers.IO) {
-            val mappings = selections.toList().chunked(5).mapIndexedNotNull { i, c ->
-                if (c[0] == -2) null else i to Columns(c[0], c[1], c[2], c[3], c[4] == 1)
+            val mappings = selections.toList().chunked(CHOICE_SIZE).mapIndexedNotNull { i, c ->
+                if (c[0] == -2) null else i to Columns(c[0], c[1], c[2], c[3], c[4] == 1, c[5], CsvAlbums.entries[c[6]])
             }.toMap()
             val files = uris.mapIndexed { i, uri ->
                 val name = runCatching { DocumentFile.fromSingleUri(ctx, uri)?.name }.getOrNull()
@@ -57,8 +60,8 @@ fun MigrationReview(uris: List<Uri>, close: () -> Unit, start: (Preview) -> Unit
                         ReviewFile(review) { c ->
                             combined = null
                             choices = choices.copyOf().also {
-                                intArrayOf(c.title, c.artist, c.playlist, c.position, if (c.filename) 1 else 0)
-                                    .copyInto(it, index * 5)
+                                intArrayOf(c.title, c.artist, c.playlist, c.position, if (c.filename) 1 else 0,
+                                    c.album, c.albums.ordinal).copyInto(it, index * CHOICE_SIZE)
                             }
                         }
                     }
@@ -101,12 +104,25 @@ private fun ReviewFile(file: Review, change: (Columns) -> Unit) {
                 choose("Artist", c.artist) { change(c.copy(artist = it)) }
                 choose("Playlist", c.playlist) { change(c.copy(playlist = it, filename = false)) }
                 choose("Position", c.position) { change(c.copy(position = it)) }
+                choose("Album", c.album) { change(c.copy(album = it, albums = CsvAlbums.NONE)) }
             }
-            if (c.playlist < 0) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { change(c.copy(filename = !c.filename)) },
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(c.filename, null)
-                    Text("Also create playlist “${file.name.substringBeforeLast('.')}”", Modifier.padding(start = 8.dp))
+            if (c.playlist < 0) ImportOption("Also create playlist “${file.name.substringBeforeLast('.')}”", c.filename) {
+                change(c.copy(filename = it))
+            }
+            if (c.valid && file.issue == null) {
+                if (c.album < 0) Text("Map an Album column to create albums.", color = Muted)
+                else if (file.preview.rows.none { it.album.isNotBlank() }) Text("No album names in this column.", color = Muted)
+                else {
+                    ImportOption("Create albums from this file", c.albums != CsvAlbums.NONE) {
+                        change(c.copy(albums = if (it) CsvAlbums.NEW else CsvAlbums.NONE))
+                    }
+                    if (c.albums != CsvAlbums.NONE) {
+                        Text("Groups new songs by album and artist. Only rows with an album name are grouped.", color = Muted)
+                        ImportOption("Also link matching saved songs", c.albums == CsvAlbums.INCLUDE_SAVED) {
+                            change(c.copy(albums = if (it) CsvAlbums.INCLUDE_SAVED else CsvAlbums.NEW))
+                        }
+                        Text("Saved files and song details stay unchanged.", color = Muted)
+                    }
                 }
             }
         }
@@ -119,9 +135,18 @@ private fun ReviewFile(file: Review, change: (Columns) -> Unit) {
                     Text(file.samples.joinToString("  /  ") { it.getOrNull(i).orEmpty() }, maxLines = 3)
                 }
             } else file.preview.rows.take(3).forEach { row ->
-                Text(row.title + " · " + row.artist + (row.list?.let { "  /  $it · ${row.position}" } ?: "  /  Favorites"),
+                Text(row.title + " · " + row.artist + (if (row.albums != CsvAlbums.NONE && row.album.isNotBlank()) " · ${row.album}" else "") +
+                    (row.list?.let { "  /  $it · ${row.position}" } ?: "  /  Favorites"),
                     maxLines = 4)
             }
         }
+    }
+}
+
+@Composable private fun ImportOption(label: String, selected: Boolean, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(selected, role = androidx.compose.ui.semantics.Role.Checkbox,
+        onValueChange = change), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(selected, null)
+        Text(label, Modifier.padding(start = 8.dp))
     }
 }

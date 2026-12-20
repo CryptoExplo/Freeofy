@@ -1,3 +1,13 @@
+# Repeating the 0.1.12 checks
+
+Install the matching debug and Android test APKs on a disposable Android device. These four tests use temporary databases and require no network or folder grant.
+
+```sh
+adb shell am instrument -w -r -e class org.freeofy.player.DeviceTest#csvAlbumChoices,org.freeofy.player.DeviceTest#albumBackup,org.freeofy.player.DeviceTest#roomOccurrences,org.freeofy.player.UpdateTest#legacyReimport org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+For a manual check, update a test library containing tagged downloads, an explicit YouTube album and a custom album from build 13 to 14. Verify that only the intentional albums remain. In Settings choose Migrate a music library and select two CSVs with an Album column. Enable Create albums from this file for just one. Check the independent playlist checkbox and optional saved-song setting. Cancel to leave the test library unchanged.
+
 # Repeating the 0.1.11 checks
 
 Use a disposable Android profile. Install build 12 and add music with album names and repeated playlist entries. Update to build 13 with the data intact. Check each album's track order and the unchanged playlist. Create a custom album and add tracks with +. Select a writable folder in Settings before running the tests below. Install the matching test APK and turn Wi-Fi only off. The synthetic download test saves three copies of a test tone through the real download service.

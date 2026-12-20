@@ -11,7 +11,11 @@ object Backup {
     fun write(context: Context, uri: Uri, tracks: List<Track>, files: Map<String, Asset>, stars: List<String>,
               lists: List<Playlist>, entries: List<Entry>, albums: List<CustomAlbum> = emptyList(),
               albumEntries: List<AlbumEntry> = emptyList()) {
-        val included = stars.toSet() + entries.map { it.track } + albumEntries.map { it.track }
+        // A queued CSV row has no audio yet. Do not restore it as a local song.
+        val pending = tracks.filter { it.asset == null && it.source != null }.mapTo(mutableSetOf()) { it.id }
+        val savedEntries = albumEntries.filterNot { it.track in pending }
+        val pendingOnly = albumEntries.map { it.album }.toSet() - savedEntries.map { it.album }.toSet()
+        val included = stars.toSet() + entries.map { it.track } + savedEntries.map { it.track }
         val json = JSONObject().put("version", 1).put("favorites", JSONArray(stars))
         json.put("tracks", JSONArray(tracks.filter {
             it.id in included || (!it.video && it.album.isNotBlank() && (it.asset != null || it.source == null))
@@ -19,14 +23,16 @@ object Backup {
             val asset = files[t.asset]
             JSONObject().put("id", t.id).put("video", t.video).put("title", t.name).put("artist", t.by)
                 .put("album", t.album).put("path", asset?.path).put("sha256", asset?.hash)
+                .put("youtubeAlbum", t.source?.startsWith(YT_ALBUM) == true)
                 .put("albumArtist", t.releaseArtist()).put("discNumber", t.discNumber).put("trackNumber", t.trackNumber)
                 .put("editTitle", t.editTitle).put("editArtist", t.editArtist)
         }))
         json.put("playlists", JSONArray(lists.map { JSONObject().put("id", it.id).put("title", it.title) }))
         json.put("entries", JSONArray(entries.map { JSONObject().put("id", it.id).put("playlist", it.playlist)
             .put("track", it.track).put("position", it.position) }))
-        json.put("albums", JSONArray(albums.map { JSONObject().put("id", it.id).put("title", it.title).put("artist", it.artist) }))
-        json.put("albumEntries", JSONArray(albumEntries.map { JSONObject().put("album", it.album)
+        json.put("albums", JSONArray(albums.filterNot { it.id in pendingOnly }.map {
+            JSONObject().put("id", it.id).put("title", it.title).put("artist", it.artist) }))
+        json.put("albumEntries", JSONArray(savedEntries.map { JSONObject().put("album", it.album)
             .put("track", it.track).put("position", it.position) }))
         requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { it.write(json.toString()) }
     }
@@ -86,6 +92,7 @@ object Backup {
                 val base = match ?: Track(id, row.getBoolean("video"), row.getString("title"),
                     row.getString("artist"), row.optString("album"))
                 val track = base.copy(asset = fileId,
+                    source = base.source ?: if (row.optBoolean("youtubeAlbum") && fileId != null) "${YT_ALBUM}restored/$id" else null,
                     album = base.album.ifBlank { row.optString("album") },
                     albumArtist = base.albumArtist ?: row.optString("albumArtist").ifBlank { null },
                     discNumber = base.discNumber ?: albumNumber(row.optString("discNumber")),

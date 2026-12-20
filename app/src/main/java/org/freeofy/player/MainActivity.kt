@@ -627,7 +627,16 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
         { id -> work { db.runInTransaction { dao.clear(id); dao.deleteList(id) } }; dialog = ""; group = "" })
     if (documents.isNotEmpty()) MigrationReview(documents, { documents = arrayListOf() }) { data ->
         documents = arrayListOf()
-        work { Imports.start(db, requireNotNull(root), data); ctx.startTransfers() }
+        work {
+            val outcome = Imports.start(db, requireNotNull(root), data)
+            if (outcome.queued > 0) ctx.startTransfers()
+            else if (data.rows.any { it.albums != CsvAlbums.NONE }) withContext(Dispatchers.Main) {
+                if (outcome.albums > 0) {
+                    if (page == 2) { albumFilter = ""; openLibrary("albums", false) }
+                    message("Album links saved. No new downloads.")
+                } else message("No new songs with album names. Saved songs were skipped.")
+            }
+        }
         page = 2
     }
 

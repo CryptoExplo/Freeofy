@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.*
                         OutlinedButton(youtube) { Text("From YouTube") }
                     }
                     Text(when {
-                        albums.isEmpty() -> "Songs with album names appear here automatically. You can also create an album and add songs from your library."
+                        albums.isEmpty() -> "Create an album, download one from YouTube or choose “Create albums from this file” when importing a CSV."
                         matches.isEmpty() -> "No matching albums"
                         matches.size == 1 -> "1 album"
                         else -> "${matches.size} albums"

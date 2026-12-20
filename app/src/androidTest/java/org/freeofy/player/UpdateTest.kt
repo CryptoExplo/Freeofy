@@ -577,7 +577,7 @@ class UpdateTest {
             Imports.start(memory, "tree", input)
             Imports.start(memory, "tree", Preview(input.rows.map { it.copy(title = "Different title") }, 0))
             Imports.start(memory, "tree", noId)
-            Assert.assertEquals(old.copy(album = "Dusk"), d.allTracks().single())
+            Assert.assertEquals(old, d.allTracks().single())
             Assert.assertEquals(old.id, d.links().single().track)
             Assert.assertEquals(3, d.imported().size)
             Assert.assertNull(d.next())

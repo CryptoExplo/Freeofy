@@ -1,4 +1,4 @@
-Browse albums grouped from your music, create custom albums and playlists, edit display names and keep favorites on your device. Choose a local subfolder and scan existing files or import copies. Back up albums, playlists and favorites.
+Choose which CSV files create albums, create custom albums and playlists, edit display names and keep favorites on your device. Choose a local subfolder and scan existing files or import copies. Back up albums, playlists and favorites.
 
 Optional YouTube search and saving contact YouTube directly. Search terms and video requests leave the device. Starting a library migration sends song titles and artist names for matching. Only save content when authorized. Availability depends on the service and supported formats.
 

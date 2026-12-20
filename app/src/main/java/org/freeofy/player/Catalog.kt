@@ -38,9 +38,10 @@ data class Asset(
 )
 @Entity data class Favorite(@PrimaryKey val track: String)
 @Entity data class CustomAlbum(@PrimaryKey val id: String = uuid(), val title: String, val artist: String)
-// Explicit additions only. Imported albums derive their original members from Track.
+// Explicit album membership, including opted-in CSV rows.
 @Entity(primaryKeys = ["album", "track"])
 data class AlbumEntry(val album: String, val track: String, val position: Int)
+data class AlbumPosition(val album: String, val position: Int)
 @Entity data class Playlist(@PrimaryKey val id: String = uuid(), val title: String, val external: String? = null)
 @Entity data class Entry(@PrimaryKey val id: String = uuid(), val playlist: String, val track: String, val position: Int)
 @Entity data class Transfer(
@@ -66,6 +67,8 @@ data class AlbumEntry(val album: String, val track: String, val position: Int)
     @Query("SELECT * FROM Asset") fun assets(): Flow<List<Asset>>
     @Query("SELECT * FROM Playlist ORDER BY title") fun lists(): Flow<List<Playlist>>
     @Query("SELECT * FROM CustomAlbum") fun customAlbums(): Flow<List<CustomAlbum>>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) fun insertAlbums(albums: List<CustomAlbum>)
+    @Query("SELECT album, MAX(position) AS position FROM AlbumEntry GROUP BY album") fun albumPositions(): List<AlbumPosition>
     @Query("SELECT * FROM AlbumEntry ORDER BY position, rowid") fun albumEntries(): Flow<List<AlbumEntry>>
     @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM AlbumEntry WHERE album=:id") fun nextAlbumPosition(id: String): Int
     @Query("DELETE FROM AlbumEntry WHERE album=:id AND track=:track") fun removeSong(id: String, track: String)

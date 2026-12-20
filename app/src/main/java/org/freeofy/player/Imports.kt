@@ -11,7 +11,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 data class SongRow(val provider: String, val title: String, val artist: String, val external: String?,
                    val list: String?, val position: Int, val origin: String, val album: String = "",
-                   val albumArtist: String? = null, val discNumber: Int? = null, val trackNumber: Int? = null) {
+                   val albumArtist: String? = null, val discNumber: Int? = null, val trackNumber: Int? = null,
+                   val albums: CsvAlbums = CsvAlbums.NONE) {
     val identity get() = stable((if (provider == "CSV" && spotifyUri(external) != null) "Spotify" else provider) + "/" + (external?.takeIf { it.isNotBlank() }
         ?: listOf(title, artist).joinToString("\u001f") {
             Normalizer.normalize(it, Normalizer.Form.NFKC).lowercase().trim().replace(Regex("\\s+"), " ")
@@ -29,10 +30,12 @@ data class Preview(val rows: List<SongRow>, val skipped: Int) {
     }
     fun summary(): String {
         return "$counts.\n\n" +
-            (if (rows.any { it.list == null }) "Songs without playlists go to Favorites.\n\n" else "") +
+            (if (rows.any { it.list == null }) "New songs without playlists go to Favorites.\n\n" else "") +
             "Each new title and artist goes to YouTube. The first video result is saved as audio. This uses network data and space in your library folder."
     }
 }
+
+data class ImportOutcome(val queued: Int, val albums: Int)
 
 object Imports {
     private const val LIMIT = 16 * 1024 * 1024
@@ -216,10 +219,10 @@ object Imports {
         tracks.filterKeys { it !in listed }.values.forEach(add)
     }
 
-    fun start(db: Store, root: String, data: Preview) {
+    fun start(db: Store, root: String, data: Preview): ImportOutcome {
         val dao = db.catalog()
         val batch = ImportBatch(count = data.rows.size)
-        db.runInTransaction {
+        return db.runInTransaction<ImportOutcome> {
             val tracks = dao.allTracks()
             val existing = tracks.associateBy { it.source }
             val byId = tracks.associateBy { it.id }.toMutableMap()
@@ -228,6 +231,7 @@ object Imports {
             val claimed = links.mapTo(mutableSetOf()) { it.track }
             val aliases = links.groupBy { it.legacy }
             val known = mutableSetOf<String>()
+            val albums = CsvAlbumSelection()
             val prior = dao.imported()
             // One snapshot inside this transaction avoids scanning the growing
             // queue for every row in a large export.
@@ -236,6 +240,7 @@ object Imports {
             val priorIds = prior.mapTo(mutableSetOf()) { it.id }
             val positions = prior.groupingBy { Triple(it.track, it.playlist, it.position) }.eachCount().toMutableMap()
             var written = false
+            var queued = 0
             for ((key, occurrences) in data.rows.groupBy { it.identity }) {
                 val row = occurrences.first()
                 val verified = row.provider != "Apple" && spotifyUri(row.external) != null
@@ -250,7 +255,7 @@ object Imports {
                     match == null -> Track(video = false, title = row.title, artist = row.artist,
                         source = key, query = row.query, album = release.album, albumArtist = release.albumArtist,
                         discNumber = release.discNumber, trackNumber = release.trackNumber)
-                    match.album.isBlank() && release.album.isNotBlank() -> match.copy(album = release.album,
+                    match.asset == null && match.album.isBlank() && release.album.isNotBlank() -> match.copy(album = release.album,
                         albumArtist = release.albumArtist, discNumber = release.discNumber, trackNumber = release.trackNumber)
                     else -> match
                 }
@@ -261,6 +266,7 @@ object Imports {
                 }
                 var added = false
                 for (item in occurrences) {
+                    albums.include(item, track)
                     val list = item.list?.let { title ->
                         val id = stable(item.provider + "/playlist/" + title)
                         if (known.add(id)) dao.insertList(Playlist(id, title, id))
@@ -278,10 +284,14 @@ object Imports {
                     added = true
                 }
                 if (track.asset != null) {
-                    if (added || track.id in pending) finishRows(dao, track.id)
-                } else if (added && active.add(track.id)) dao.put(Transfer(root = root, video = false,
-                    youtube = null, title = row.title, artist = row.artist, target = track.id, batch = batch.id))
+                    if (added || track.id in pending) finishRows(dao, track.id, favorite = row.provider != "CSV")
+                } else if (added && active.add(track.id)) {
+                    dao.put(Transfer(root = root, video = false, youtube = null, title = row.title,
+                        artist = row.artist, target = track.id, batch = batch.id))
+                    queued++
+                }
             }
+            ImportOutcome(queued, albums.save(dao))
         }
     }
 }

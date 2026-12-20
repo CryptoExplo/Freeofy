@@ -157,9 +157,9 @@ object Containers {
     }
 }
 
-fun finishRows(dao: Catalog, track: String) {
+fun finishRows(dao: Catalog, track: String, favorite: Boolean = true) {
     val rows = dao.pending(track)
-    if (rows.isNotEmpty()) dao.put(Favorite(track))
+    if (favorite && rows.isNotEmpty()) dao.put(Favorite(track))
     for (row in rows) {
         row.playlist?.let { dao.put(Entry(row.id, it, track, row.position)) }
         dao.put(row.copy(done = true))

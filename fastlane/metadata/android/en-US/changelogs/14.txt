@@ -1,0 +1,1 @@
+Choose whether to create albums for each CSV. Saved songs are skipped unless you choose to link them. The Albums view no longer groups your whole library. Custom albums, YouTube albums and playlists stay available.

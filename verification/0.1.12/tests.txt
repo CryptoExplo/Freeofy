@@ -1,0 +1,8 @@
+<testsuite name="org.freeofy.player.AlbumTest" tests="6" skipped="0" failures="0" errors="0" />
+<testsuite name="org.freeofy.player.AppearanceTest" tests="3" skipped="0" failures="0" errors="0" />
+<testsuite name="org.freeofy.player.ImportMatchesTest" tests="3" skipped="0" failures="0" errors="0" />
+<testsuite name="org.freeofy.player.LargeImportTest" tests="6" skipped="0" failures="0" errors="0" />
+<testsuite name="org.freeofy.player.LiveTest" tests="4" skipped="4" failures="0" errors="0" />
+<testsuite name="org.freeofy.player.QueueTest" tests="5" skipped="0" failures="0" errors="0" />
+<testsuite name="org.freeofy.player.RulesTest" tests="13" skipped="0" failures="0" errors="0" />
+<testsuite name="org.freeofy.player.TransferTest" tests="15" skipped="0" failures="0" errors="0" />

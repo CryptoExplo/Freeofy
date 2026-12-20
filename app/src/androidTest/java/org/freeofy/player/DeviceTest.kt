@@ -68,12 +68,70 @@ class DeviceTest {
         } finally { memory.close() }
     }
 
+    @Test fun csvAlbumChoices() {
+        val db = Room.inMemoryDatabaseBuilder(ctx, Store::class.java).build()
+        try {
+            val d = db.catalog()
+            val header = "Title,Artist,Album,Album Artist,Disc Number,Track Number\n"
+            val csv = header + "Last,Guest,Sun,Band,2,1\nSecond,Band,Sun,Band,1,2\n" +
+                "First,Band,Sun,Band,1,1\nFirst,Band,Sun,Band,1,1\nOther,Other,Sun,Other,1,1\n" +
+                "Saved,Band,Live,Band,1,1\nUntagged,Band,,Band,1,2"
+            val docs = listOf(Document("Albums.csv") { csv.byteInputStream() },
+                Document("Songs.csv") { (header + "Unselected,Band,Sun,Band,1,3\nFirst,Band,Leak,Band,1,1").byteInputStream() })
+            val reviews = Imports.review(docs)
+            val c = requireNotNull(reviews[0].columns)
+            fun start(mode: CsvAlbums) {
+                val mapped = Imports.review(docs, mapOf(0 to c.copy(filename = true, albums = mode)))
+                Imports.start(db, "tree", Imports.combine(mapped))
+            }
+            val key = reviews[0].preview.rows.single { it.title == "Saved" }.identity
+            val saved = Track(video = false, title = "Saved", artist = "Band", source = key,
+                asset = "original", editTitle = "User edit", editArtist = "Other credit", editArt = "cover")
+            d.put(saved)
+            val manual = CustomAlbum(title = "My own", artist = "")
+            d.put(manual)
+            d.put(AlbumEntry(manual.id, saved.id, 0))
+            fun albums() = runBlocking { libraryAlbums(d.allTracks(), d.customAlbums().first(), d.albumEntries().first()) }
+            start(CsvAlbums.NEW)
+            Assert.assertEquals(listOf(manual.id), albums().map { it.id })
+            val jobs = runBlocking { d.jobs().first() }
+            Assert.assertEquals(6, jobs.size)
+            jobs.reversed().forEach { job ->
+                val track = requireNotNull(d.track(requireNotNull(job.target)))
+                d.put(track.copy(asset = "audio"))
+                finishRows(d, track.id)
+                d.status(job.id, "Completed")
+            }
+            val result = albums()
+            Assert.assertEquals(3, result.size)
+            Assert.assertEquals(listOf("First","Second","Last"), result.single { it.artist == "Band" }.tracks.map { it.title })
+            Assert.assertEquals(1, result.single { it.artist == "Other" }.tracks.size)
+            Assert.assertEquals(listOf(saved), result.single { it.id == manual.id }.tracks)
+            Assert.assertEquals(7, runBlocking { d.entries().first() }.size)
+            Assert.assertFalse(saved.id in runBlocking { d.favorites().first() })
+            val before = d.allTracks()
+            val playlists = runBlocking { d.entries().first() }
+            start(CsvAlbums.NONE)
+            start(CsvAlbums.NEW)
+            Assert.assertEquals(result, albums())
+            repeat(2) { start(CsvAlbums.INCLUDE_SAVED) }
+            Assert.assertEquals(4, albums().size)
+            Assert.assertEquals(listOf(saved),albums().single { it.title == "Live" }.tracks)
+            Assert.assertEquals(before, d.allTracks())
+            Assert.assertEquals(playlists, runBlocking { d.entries().first() })
+            Assert.assertEquals(jobs.size, runBlocking { d.jobs().first() }.size)
+            Assert.assertNull(d.next())
+            report("Per-file selection, saved-song exclusion, optional links, disc order and repeat import verified.")
+        } finally { db.close() }
+    }
+
     @Test fun albumBackup() {
         val memory = Room.inMemoryDatabaseBuilder(ctx, Store::class.java).build()
         val json = File.createTempFile("albums", ".json", ctx.cacheDir)
         try {
             val song = Track(video = false, title = "Opening", artist = "Guest", album = "Live",
-                albumArtist = "Band", trackNumber = 2)
+                albumArtist = "Band", trackNumber = 2, asset = "tone", source = YT_ALBUM + "test")
+            val audio = Asset("tone", "tree", "uri", "Audio/tone.m4a", "a".repeat(64), 3, 3000, format = "m4a")
             val bonus = Track(video = false, title = "Encore", artist = "Band")
             val custom = CustomAlbum(title = "My mix", artist = "Band")
             val auto = libraryAlbums(listOf(song),emptyList(),emptyList()).single()
@@ -84,7 +142,7 @@ class DeviceTest {
             memory.appendSongs(auto.id, listOf(bonus.id))
             val members = runBlocking { d.albumEntries().first() }
             Assert.assertEquals(3, members.size)
-            Backup.write(ctx,Uri.fromFile(json),listOf(song,bonus),emptyMap(),emptyList(),emptyList(),
+            Backup.write(ctx,Uri.fromFile(json),listOf(song,bonus),mapOf(audio.id to audio),emptyList(),emptyList(),
                 emptyList(),listOf(custom),members)
             d.clearAlbum(auto.id)
             d.clearAlbum(custom.id)
