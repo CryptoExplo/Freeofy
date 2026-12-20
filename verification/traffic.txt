@@ -1,0 +1,10 @@
+com.google.android.gms absent from user 0
+com.android.vending absent from user 0
+Before idle UID 10076 rx_bytes 2420350 tx_bytes 67293
+After idle (35 s with network available) UID 10076 rx_bytes 2420350 tx_bytes 67293
+Connectivity probe: connect: Network is unreachable
+After offline loop, backup and session tests UID 10076 rx_bytes 2420350 tx_bytes 67293
+com.google.android.gms absent from user 0
+com.android.vending absent from user 0
+Before search and transfers UID 10076 rx_bytes 2420350 tx_bytes 67293
+After search and transfers UID 10076 rx_bytes 7779451 tx_bytes 181009

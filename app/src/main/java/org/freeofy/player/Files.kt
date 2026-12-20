@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.freeofy.player
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.datastore.preferences.core.edit
+import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.flow.first
+import java.io.*
+import java.security.MessageDigest
+import java.text.Normalizer
+
+fun segment(raw: String): String {
+    val safe = Normalizer.normalize(raw, Normalizer.Form.NFC)
+        .replace(Regex("""[<>:"/\\|?*\p{Cc}\p{Cf}]"""), "_")
+        .trim().trimEnd('.').take(72).dropLastWhile { it.isHighSurrogate() || it == '.' || it == ' ' }
+        .ifBlank { "Unknown" }
+    return if (safe.substringBefore('.').matches(Regex("(?i)con|prn|aux|nul|com[1-9]|lpt[1-9]"))) "_$safe" else safe
+}
+fun stable(value: String) = java.util.UUID.nameUUIDFromBytes(value.toByteArray()).toString()
+fun InputStream.digest(): String = use {
+    val hash = MessageDigest.getInstance("SHA-256")
+    val bytes = ByteArray(128 * 1024)
+    while (true) {
+        val count = read(bytes)
+        if (count < 0) break
+        hash.update(bytes, 0, count)
+    }
+    hash.digest().joinToString("") { b -> "%02x".format(b) }
+}
+
+class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) {
+    private val dao = db.catalog()
+    private val resolver = ctx.contentResolver
+    private fun folder(root: String) = requireNotNull(DocumentFile.fromTreeUri(ctx, Uri.parse(root)))
+        .also { if (!it.canRead() || !it.canWrite()) throw SecurityException() }
+
+    suspend fun choose(uri: Uri) {
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        resolver.takePersistableUriPermission(uri, flags)
+        val root = uri.toString()
+        folder(root)
+        ctx.settings.edit { it[folderKey] = root }
+        scan(root)
+    }
+
+    fun art(input: InputStream, id: String = uuid()): String? = input.use {
+        val data = it.readNBytesCompat(8 * 1024 * 1024)
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(data, 0, data.size, opts)
+        if (opts.outWidth !in 1..16000 || opts.outHeight !in 1..16000) return null
+        opts.inJustDecodeBounds = false
+        while (maxOf(opts.outWidth, opts.outHeight) / opts.inSampleSize > 768) opts.inSampleSize *= 2
+        val image = BitmapFactory.decodeByteArray(data, 0, data.size, opts) ?: return null
+        File(ctx.filesDir, "$id.jpg").outputStream().use { out -> image.compress(Bitmap.CompressFormat.JPEG, 88, out) }
+        "$id.jpg"
+    }
+
+    private fun read(uri: Uri, path: String, root: String, hash: String, size: Long): Pair<Track, Asset> {
+        val meta = MediaMetadataRetriever()
+        try {
+            meta.setDataSource(ctx, uri)
+            fun tag(key: Int) = meta.extractMetadata(key).orEmpty().trim()
+            val video = tag(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"
+            require(video || tag(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes")
+            val title = tag(MediaMetadataRetriever.METADATA_KEY_TITLE).ifEmpty {
+                path.substringAfterLast('/').substringBeforeLast('.').replace('_', ' ')
+            }
+            val cover = runCatching { meta.embeddedPicture?.let { art(it.inputStream(), hash) } }.getOrNull()
+            val asset = Asset(root = root, uri = uri.toString(), path = path, hash = hash, size = size,
+                duration = tag(MediaMetadataRetriever.METADATA_KEY_DURATION).toLongOrNull() ?: 0,
+                format = path.substringAfterLast('.').lowercase())
+            return Track(video = video, title = title, artist = tag(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+                album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM), art = cover, asset = asset.id) to asset
+        } finally { meta.release() }
+    }
+
+    fun scan(root: String): Int = synchronized(scanLock) {
+        val tree = folder(root)
+        val known = dao.allAssets()
+        val byUri = known.associateBy { it.uri }
+        val byHash = known.groupBy { it.hash }
+        val restored = if (known.any { it.uri.isEmpty() }) dao.allTracks().groupBy { it.asset } else emptyMap()
+        val seen = mutableSetOf<String>()
+        val excluded = dao.unfinished().mapNotNull { it.provisional }.toSet()
+        var failed = 0
+        fun walk(dir: DocumentFile, prefix: String, depth: Int) {
+            require(depth <= 48)
+            for (file in dir.listFiles()) {
+                val name = file.name ?: continue
+                val path = prefix + name
+                if (file.isDirectory) {
+                    walk(file, "$path/", depth + 1)
+                    continue
+                }
+                val uri = file.uri.toString()
+                if (uri in excluded || !Regex("(?i).+\\.(mp3|m4a|aac|flac|ogg|opus|wav|mp4|webm|mkv|3gp|m4v)").matches(name)) continue
+                try {
+                    val hash = requireNotNull(resolver.openInputStream(file.uri)).digest()
+                    val previous = byUri[uri]?.takeIf { it.hash == hash }
+                        ?: byHash[hash]?.singleOrNull()?.takeIf { it.id !in seen && (it.root != root ||
+                            DocumentFile.fromSingleUri(ctx, Uri.parse(it.uri))?.exists() == false) }
+                    if (previous != null) {
+                        val verified = if (previous.uri.isEmpty()) {
+                            val (detected, fileAsset) = read(file.uri, path, root, hash, file.length())
+                            require(restored[previous.id].orEmpty().all { it.video == detected.video })
+                            fileAsset.copy(id = previous.id)
+                        } else previous
+                        dao.put(verified.copy(root = root, uri = uri, path = path, present = true,
+                            owned = previous.owned && previous.uri == uri))
+                        seen += previous.id
+                    } else {
+                        val (track, asset) = read(file.uri, path, root, hash, file.length())
+                        db.runInTransaction { dao.put(asset); dao.put(track) }
+                        seen += asset.id
+                    }
+                } catch (e: SecurityException) { throw e }
+                catch (_: Exception) { failed++ }
+            }
+        }
+        walk(tree, "", 0)
+        folder(root)
+        known.filter { it.id !in seen && it.present }.forEach { dao.put(it.copy(present = false)) }
+        failed
+    }
+
+    suspend fun copy(uri: Uri, root: String) {
+        val file = requireNotNull(DocumentFile.fromSingleUri(ctx, uri))
+        val name = file.name ?: error("Missing filename")
+        val stage = File(ctx.cacheDir, uuid())
+        try {
+            if (file.length() > ctx.cacheDir.usableSpace) throw Failure(Problem.SPACE)
+            requireNotNull(resolver.openInputStream(uri)).use { src -> stage.outputStream().use { src.copyTo(it) } }
+            val (track, _) = read(uri, name, root, stage.inputStream().digest(), stage.length())
+            publish(root, stage, track, name.substringAfterLast('.'), file.type ?: "application/octet-stream")
+        } finally { stage.delete() }
+    }
+
+    suspend fun publish(root: String, stage: File, track: Track, extension: String, mime: String,
+                        job: Transfer? = null, check: () -> Unit = {}) {
+        require(ctx.settings.data.first()[folderKey] == root)
+        val hash = stage.inputStream().digest()
+        synchronized(scanLock) {
+            val tree = folder(root)
+            // Some document providers cannot report capacity. A failed write still rolls back.
+            val capacity = runCatching {
+                resolver.openFileDescriptor(tree.uri, "r")?.use { fd ->
+                    val fs = android.system.Os.fstatvfs(fd.fileDescriptor)
+                    fs.f_bavail * fs.f_frsize
+                }
+            }.getOrNull()
+            if (capacity != null && capacity > 0 && capacity < stage.length()) throw Failure(Problem.SPACE)
+            val parts = if (track.video) listOf("Video", segment(track.artist))
+                else listOf("Audio", segment(track.artist), segment(track.album.ifBlank { "Unknown Album" }))
+            val dir = parts.fold(tree) { parent, part ->
+                requireNotNull(parent.findFile(part) ?: parent.createDirectory(part)).also { require(it.isDirectory) }
+            }
+            val ext = segment(extension).lowercase()
+            val base = segment(track.title)
+            var name = "$base.$ext"
+            var suffix = 0
+            while (dir.findFile(name) != null) name = "$base -" + hash.take(8) + "-" + (++suffix) + ".$ext"
+            val dest = dir.createFile(mime, name) ?: throw IOException()
+            var committed = false
+            try {
+                job?.let { dao.journal(it.id, dest.uri.toString()) }
+                requireNotNull(resolver.openOutputStream(dest.uri, "w")).use { out ->
+                    stage.inputStream().use { input ->
+                        val buffer = ByteArray(131072)
+                        while (true) {
+                            check()
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            out.write(buffer, 0, n)
+                        }
+                    }
+                }
+                check()
+                require(hash == requireNotNull(resolver.openInputStream(dest.uri)).digest())
+                val path = (parts + requireNotNull(dest.name)).joinToString("/")
+                val (detected, media) = read(dest.uri, path, root, hash, stage.length())
+                require(detected.video == track.video && media.duration > 0)
+                if (job != null) Containers.validate(ctx, dest.uri, track.video)
+                db.runInTransaction {
+                    check()
+                    dao.put(media.copy(owned = true, youtube = job?.youtube))
+                    val previous = dao.track(track.id)
+                    dao.put(track.copy(asset = media.id, editTitle = previous?.editTitle,
+                        editArtist = previous?.editArtist, editArt = previous?.editArt))
+                    job?.let {
+                        dao.put(it.copy(state = "Completed", progress = 100, provisional = null, target = track.id))
+                        finishRows(dao, track.id)
+                    }
+                }
+                committed = true
+            } finally {
+                if (!committed && dest.delete()) job?.let { dao.journal(it.id, null) }
+            }
+        }
+    }
+
+    fun recover() = synchronized(scanLock) {
+        val protected = dao.allAssets().map { it.uri }.toSet()
+        dao.unfinished().forEach { job ->
+            val uri = Uri.parse(job.provisional)
+            if (uri.toString() !in protected && DocumentsContract.isDocumentUri(ctx, uri) &&
+                runCatching { DocumentsContract.deleteDocument(resolver, uri) }.getOrDefault(false)) {
+                dao.journal(job.id, null)
+            }
+        }
+    }
+    companion object { private val scanLock = Any() }
+}
+
+fun InputStream.readNBytesCompat(limit: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    val block = ByteArray(8192)
+    while (true) {
+        val n = read(block)
+        if (n < 0) return out.toByteArray()
+        require(n <= limit - out.size())
+        out.write(block, 0, n)
+    }
+}

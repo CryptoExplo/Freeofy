@@ -1,0 +1,6 @@
+  Media button session is org.freeofy.player/androidx.media3.session.id. (userId=0)
+    androidx.media3.session.id. org.freeofy.player/androidx.media3.session.id. (userId=0)
+      state=PlaybackState {state=3, position=20619, buffered position=95920, speed=1.0, updated=1944554, actions=7339995, custom actions=[], active item id=0, error=null}
+12-18 04:01:09:253 player piid:111 state:started
+12-18 04:01:10:256 player piid:111 state:paused
+12-18 04:01:10:328 player piid:111 state:started

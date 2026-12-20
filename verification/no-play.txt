@@ -1,0 +1,11 @@
+Android-x86/android_x86_64/x86_64:9/PI/lh03251128:userdebug/test-keys
+Removing disabled Play Store and Play services for user 0 of the disposable Android-x86 guest only
+Success
+Success
+Installed-packages-of-interest
+package:org.freeofy.player.debug
+package:org.freeofy.player.debug.test
+package:org.freeofy.player
+package:com.google.android.gms.setup
+Active-processes-of-interest
+u0_a78        5266  3338 3310464 196488 0                   0 S org.freeofy.player

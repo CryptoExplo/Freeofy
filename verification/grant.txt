@@ -1,0 +1,5 @@
+    UriPermission{3a0a339 content://com.android.externalstorage.documents/tree/primary%3ADownload%2FFreeofyTest [user 0] [prefix]}
+      targetUserId=0 sourcePkg=com.android.externalstorage targetPkg=org.freeofy.player.debug
+      mode=0x3 owned=0x3 global=0x0 persistable=0x3 persisted=0x3 persistedCreate=1797538829155
+package:com.android.vending
+package:com.google.android.gms

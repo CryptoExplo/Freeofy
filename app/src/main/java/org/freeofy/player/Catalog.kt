@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.freeofy.player
+
+import android.content.Context
+import androidx.datastore.preferences.core.*
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+import java.util.UUID
+
+fun uuid() = UUID.randomUUID().toString()
+val Context.settings by preferencesDataStore("settings")
+val folderKey = stringPreferencesKey("library")
+val wifiKey = booleanPreferencesKey("wifi")
+val pendingKey = stringPreferencesKey("pending")
+
+@Entity
+data class Track(
+    @PrimaryKey val id: String = uuid(), val video: Boolean, val title: String, val artist: String,
+    val album: String = "", val asset: String? = null, val art: String? = null,
+    val editTitle: String? = null, val editArtist: String? = null, val editArt: String? = null,
+    val source: String? = null, val query: String? = null
+) {
+    val name get() = editTitle ?: title
+    val by get() = editArtist ?: artist
+}
+@Entity(indices = [Index("hash"), Index("uri")])
+data class Asset(
+    @PrimaryKey val id: String = uuid(), val root: String, val uri: String, val path: String,
+    val hash: String, val size: Long, val duration: Long, val owned: Boolean = false,
+    val youtube: String? = null, val format: String, val present: Boolean = true
+)
+@Entity data class Favorite(@PrimaryKey val track: String)
+@Entity data class Playlist(@PrimaryKey val id: String = uuid(), val title: String, val external: String? = null)
+@Entity data class Entry(@PrimaryKey val id: String = uuid(), val playlist: String, val track: String, val position: Int)
+@Entity data class Transfer(
+    @PrimaryKey val id: String = uuid(), val root: String, val video: Boolean, val youtube: String?,
+    val title: String, val artist: String, val state: String = "Queued", val reason: String = "",
+    val progress: Int = 0, val target: String? = null, val batch: String? = null,
+    val provisional: String? = null, val created: Long = System.currentTimeMillis()
+)
+@Entity data class Playback(@PrimaryKey val key: Int = 1, val queue: String, val current: Int,
+    val position: Long, val repeat: Int, val shuffle: Boolean)
+@Entity data class ImportBatch(@PrimaryKey val id: String = uuid(), val count: Int)
+@Entity data class ImportRow(@PrimaryKey val id: String, val batch: String, val track: String,
+    val playlist: String?, val position: Int, val done: Boolean = false)
+
+@Dao interface Catalog {
+    @Insert(onConflict = OnConflictStrategy.IGNORE) fun insertList(value: Playlist)
+    @Query("SELECT COUNT(*) FROM Transfer WHERE target=:id AND state IN ('Running','Queued','Paused')") fun active(id: String): Int
+    @Query("SELECT * FROM Track") fun tracks(): Flow<List<Track>>
+    @Query("SELECT * FROM Asset") fun assets(): Flow<List<Asset>>
+    @Query("SELECT * FROM Playlist ORDER BY title") fun lists(): Flow<List<Playlist>>
+    @Query("SELECT * FROM Entry ORDER BY position") fun entries(): Flow<List<Entry>>
+    @Query("SELECT track FROM Favorite") fun favorites(): Flow<List<String>>
+    @Query("SELECT * FROM Transfer ORDER BY created DESC") fun jobs(): Flow<List<Transfer>>
+    @Query("SELECT * FROM Track WHERE id=:id") fun track(id: String): Track?
+    @Query("SELECT * FROM Asset WHERE id=:id") fun asset(id: String): Asset?
+    @Query("SELECT * FROM Asset") fun allAssets(): List<Asset>
+    @Query("SELECT * FROM Track") fun allTracks(): List<Track>
+    @Query("SELECT * FROM Transfer WHERE id=:id") fun job(id: String): Transfer?
+    @Query("SELECT * FROM Transfer WHERE state='Queued' ORDER BY created, rowid LIMIT 1") fun next(): Transfer?
+    @Query("SELECT * FROM Transfer WHERE provisional IS NOT NULL") fun unfinished(): List<Transfer>
+    @Query("UPDATE Transfer SET state='Paused',reason=:why WHERE state='Queued'") fun pauseAll(why: String)
+    @Query("UPDATE Transfer SET state=:state,reason=:reason,progress=0 WHERE id=:id AND state!='Completed'") fun status(id: String, state: String, reason: String = "")
+    @Query("UPDATE Transfer SET progress=:value WHERE id=:id") fun progress(id: String, value: Int)
+    @Query("UPDATE Transfer SET provisional=:uri WHERE id=:id") fun journal(id: String, uri: String?)
+    @Query("SELECT * FROM Playback WHERE `key`=1") fun playback(): Playback?
+    @Query("DELETE FROM Favorite WHERE track=:id") fun unfavorite(id: String)
+    @Query("DELETE FROM Entry WHERE playlist=:id") fun clear(id: String)
+    @Query("DELETE FROM Playlist WHERE id=:id") fun deleteList(id: String)
+    @Query("DELETE FROM Entry WHERE id=:id") fun remove(id: String)
+    @Query("SELECT * FROM ImportRow WHERE track=:id AND done=0") fun pending(id: String): List<ImportRow>
+    @Query("SELECT * FROM ImportRow WHERE id=:id") fun row(id: String): ImportRow?
+    @Upsert fun put(value: Track)
+    @Upsert fun put(value: Asset)
+    @Upsert fun put(value: Favorite)
+    @Upsert fun put(value: Playlist)
+    @Upsert fun put(value: Entry)
+    @Upsert fun put(value: Transfer)
+    @Upsert fun put(value: Playback)
+    @Upsert fun put(value: ImportRow)
+    @Upsert fun put(value: ImportBatch)
+}
+
+@Database(entities = [Track::class, Asset::class, Favorite::class, Playlist::class, Entry::class,
+    Transfer::class, Playback::class, ImportBatch::class, ImportRow::class], version = 1)
+abstract class Store : RoomDatabase() {
+    abstract fun catalog(): Catalog
+    companion object {
+        @Volatile private var instance: Store? = null
+        fun get(context: Context): Store = instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(context.applicationContext, Store::class.java, "library.db")
+                .addCallback(object : Callback() {
+                    override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        // The singleton opens before the new process can claim any transfer.
+                        db.execSQL("UPDATE Transfer SET state='Paused', reason='Interrupted. Retry to restart.' WHERE state='Running'")
+                    }
+                })
+                .build().also { instance = it }
+        }
+    }
+}

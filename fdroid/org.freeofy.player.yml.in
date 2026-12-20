@@ -1,0 +1,24 @@
+# Draft only. Replace owner-controlled URLs and release commit after review.
+Categories:
+  - Multimedia
+License: GPL-3.0-or-later
+AntiFeatures:
+  NonFreeNet:
+    en-US: Optional video search, saving and music matching contact YouTube.
+SourceCode: @SOURCE_URL@
+IssueTracker: @ISSUES_URL@
+RepoType: git
+Repo: @REPO_URL@
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: @RELEASE_COMMIT@
+    subdir: app
+    gradle:
+      - yes
+
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1

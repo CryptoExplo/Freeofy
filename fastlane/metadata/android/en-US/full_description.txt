@@ -1,0 +1,5 @@
+Browse separate audio and video libraries, edit display names, create playlists, and keep favorites on your device. Choose a local subfolder and scan existing files or import copies. Export playlists and favorites for backup.
+
+Optional YouTube search and saving contact YouTube directly. Search terms and video requests leave the device. Starting a library migration sends song titles and artist names for matching. Only save content when authorized. Availability depends on the service and supported formats.
+
+Freeofy has no account, ads or analytics.

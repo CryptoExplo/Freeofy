@@ -1,0 +1,11 @@
+package:com.android.vending
+package:com.google.android.gms
+28
+x86_64
+Starting: Intent { cmp=org.freeofy.player/.MainActivity }
+Status: timeout
+Activity: org.freeofy.player/.MainActivity
+WaitTime: 11189
+Complete
+  mCurrentFocus=Window{8e6c61b u0 org.freeofy.player/org.freeofy.player.MainActivity}
+u0_a78        5266  3338 3307648 196744 0                   0 S org.freeofy.player

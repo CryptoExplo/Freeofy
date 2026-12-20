@@ -1,0 +1,24 @@
+/sdcard/Download/ReleaseCheck:
+total 0
+drwxrwx--x 3 root sdcard_rw 60 2026-12-18 03:58 Audio
+drwxrwx--x 3 root sdcard_rw 60 2026-12-18 03:59 Video
+
+/sdcard/Download/ReleaseCheck/Audio:
+total 0
+drwxrwx--x 3 root sdcard_rw 60 2026-12-18 03:58 Kevin MacLeod - Topic
+
+/sdcard/Download/ReleaseCheck/Audio/Kevin MacLeod - Topic:
+total 0
+drwxrwx--x 2 root sdcard_rw 60 2026-12-18 03:58 Unknown Album
+
+/sdcard/Download/ReleaseCheck/Audio/Kevin MacLeod - Topic/Unknown Album:
+total 1980
+-rw-rw---- 1 root sdcard_rw 2026504 2026-12-18 03:58 Monkeys Spinning Monkeys.m4a
+
+/sdcard/Download/ReleaseCheck/Video:
+total 0
+drwxrwx--x 2 root sdcard_rw 60 2026-12-18 03:59 Kevin MacLeod - Topic
+
+/sdcard/Download/ReleaseCheck/Video/Kevin MacLeod - Topic:
+total 2744
+-rw-rw---- 1 root sdcard_rw 2806822 2026-12-18 03:59 Monkeys Spinning Monkeys.mp4

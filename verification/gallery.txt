@@ -1,0 +1,5 @@
+  mCurrentFocus=Window{f293d8a u0 com.android.gallery3d/com.android.gallery3d.app.MovieActivity}
+12-18 03:36:32:433 player piid:39 new AudioAttributes:AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_MOVIE flags=0x0 tags= bundle=null
+12-18 03:36:32:434 player piid:39 has OP_PLAY_AUDIO:true in uid:10074
+12-18 03:36:33:670 player piid:39 state:started
+connect: Network is unreachable
