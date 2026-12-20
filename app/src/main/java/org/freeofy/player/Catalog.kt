@@ -76,6 +76,14 @@ data class Asset(
         AND target IN (SELECT id FROM Track WHERE asset IS NULL)
         AND target NOT IN (SELECT target FROM Transfer WHERE target IS NOT NULL AND state IN ('Running','Queued'))""")
     fun resumeBatch(batch: String, root: String): Int
+    @Query("""UPDATE Transfer SET state='Queued',reason='',progress=0
+        WHERE rowid IN (SELECT MIN(rowid) FROM Transfer
+            WHERE batch=:batch AND root=:root AND state='Failed' AND video=0
+            AND target IN (SELECT id FROM Track WHERE asset IS NULL)
+            AND target NOT IN (SELECT target FROM Transfer WHERE target IS NOT NULL
+                AND state IN ('Running','Queued','Paused'))
+            GROUP BY target)""")
+    fun retryFailed(batch: String, root: String): Int
     @Query("SELECT * FROM Transfer WHERE provisional IS NOT NULL") fun unfinished(): List<Transfer>
     @Query("UPDATE Transfer SET state='Paused',reason=:why WHERE state='Queued'") fun pauseAll(why: String)
     @Query("UPDATE Transfer SET state=:state,reason=:reason,progress=0 WHERE id=:id AND state!='Completed'") fun status(id: String, state: String, reason: String = "")

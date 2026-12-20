@@ -59,9 +59,18 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
         BitmapFactory.decodeByteArray(data, 0, data.size, opts)
         if (opts.outWidth !in 1..16000 || opts.outHeight !in 1..16000) return null
         opts.inJustDecodeBounds = false
-        while (maxOf(opts.outWidth, opts.outHeight) / opts.inSampleSize > 768) opts.inSampleSize *= 2
+        // Android treats a default inSampleSize of zero as one when decoding,
+        // but reading it directly after the bounds pass can still return zero.
+        opts.inSampleSize = artworkSampleSize(opts.outWidth, opts.outHeight)
         val image = BitmapFactory.decodeByteArray(data, 0, data.size, opts) ?: return null
-        File(ctx.filesDir, "$id.jpg").outputStream().use { out -> image.compress(Bitmap.CompressFormat.JPEG, 88, out) }
+        val dest = File(ctx.filesDir, "$id.jpg")
+        val saved = try {
+            dest.outputStream().use { out -> image.compress(Bitmap.CompressFormat.JPEG, 88, out) }
+        } finally { image.recycle() }
+        if (!saved) {
+            dest.delete()
+            return null
+        }
         "$id.jpg"
     }
 
@@ -297,6 +306,12 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
         }
     }
     companion object { private val scanLock = Any() }
+}
+
+internal fun artworkSampleSize(width: Int, height: Int): Int {
+    var sample = 1
+    while (maxOf(width, height) > 768L * sample) sample *= 2
+    return sample
 }
 
 fun InputStream.readNBytesCompat(limit: Int): ByteArray {

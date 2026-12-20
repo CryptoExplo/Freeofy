@@ -1,0 +1,1 @@
+Fixed an Android cover-art error that could discard downloaded songs before saving. Freeofy now saves audio even if the cover cannot be read. In Downloads, use Retry failed for a CSV batch, Resume import for paused rows and Retry for a manual save. No need to reimport a CSV.

@@ -1,0 +1,29 @@
+dist/Freeofy-0.1.4-debug.apk
+Verified using v2 scheme (APK Signature Scheme v2): true
+Signer #1 certificate SHA-256 digest: c74e640c01b7b65eea9298706daff81febb3bf7b6d6c086345e6e2ead2bc96ab
+package: name='org.freeofy.player.debug' versionCode='6' versionName='0.1.4' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'26'
+targetSdkVersion:'37'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+zipalign -c -P 16 4 passed
+dist/Freeofy-0.1.5-debug.apk
+Verified using v2 scheme (APK Signature Scheme v2): true
+Signer #1 certificate SHA-256 digest: c74e640c01b7b65eea9298706daff81febb3bf7b6d6c086345e6e2ead2bc96ab
+package: name='org.freeofy.player.debug' versionCode='7' versionName='0.1.5' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'26'
+targetSdkVersion:'37'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+zipalign -c -P 16 4 passed
+dist/Freeofy-0.1.5-androidTest.apk
+Verified using v2 scheme (APK Signature Scheme v2): true
+Signer #1 certificate SHA-256 digest: c74e640c01b7b65eea9298706daff81febb3bf7b6d6c086345e6e2ead2bc96ab
+package: name='org.freeofy.player.debug.test' versionCode='' versionName='' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'26'
+targetSdkVersion:'37'
+zipalign -c -P 16 4 passed
+dist/Freeofy-0.1.5-unsigned.apk
+package: name='org.freeofy.player' versionCode='7' versionName='0.1.5' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'26'
+targetSdkVersion:'37'
+native-code: 'arm64-v8a' 'armeabi-v7a' 'x86' 'x86_64'
+zipalign -c -P 16 4 passed

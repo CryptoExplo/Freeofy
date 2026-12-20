@@ -10,7 +10,6 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 fun Context.startTransfers() {
@@ -19,6 +18,19 @@ fun Context.startTransfers() {
 
 internal fun mediaProvider(): Provider =
     if (BuildConfig.DEBUG) DownloadService.testProvider ?: Youtube else Youtube
+
+// Optional artwork must never discard an otherwise good song. Preserve user
+// cancellation and provider rate limits even when they arrive from the cover.
+internal inline fun <T> optionalArtwork(read: () -> T): T? = try {
+    read()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Failure) {
+    if (e.problem == Problem.LIMIT || e.problem == Problem.INTERRUPTED) throw e
+    null
+} catch (_: Exception) {
+    null
+}
 
 internal inline fun <T> during(stage: Problem, action: () -> T): T = try {
     action()
@@ -96,7 +108,7 @@ class DownloadService : Service() {
         try {
             download(job)
         } catch (e: Exception) {
-            val failure = classify(e)
+            val failure = classify(e, Problem.INTERNAL)
             db.runInTransaction {
                 if (dao.job(job.id)?.state == "Running") {
                     val pause = failure in setOf(Problem.FOLDER, Problem.LIMIT, Problem.SPACE,
@@ -134,7 +146,9 @@ class DownloadService : Service() {
         check(true)
         val previous = job.target?.let { dao.track(it) }
         val id = job.youtube ?: run {
-            timed("search") { provider.search(requireNotNull(previous?.query)).firstOrNull()?.id }
+            during(Problem.SEARCH) {
+                timed("search") { provider.search(requireNotNull(previous?.query)).firstOrNull()?.id }
+            }
         }
             ?: throw Failure(Problem.NO_RESULT)
         db.runInTransaction {
@@ -149,7 +163,9 @@ class DownloadService : Service() {
         var shown = 0L
         fun resolve(): Sources {
             check(true)
-            return timed("resolve") { if (job.video) provider.resolve(id) else provider.resolveAudio(id) }
+            return during(Problem.EXTRACT) {
+                timed("resolve") { if (job.video) provider.resolve(id) else provider.resolveAudio(id) }
+            }
         }
         fun progress(n: Int) {
             check()
@@ -172,12 +188,7 @@ class DownloadService : Service() {
             // preparation succeeds, so a retry doesn't fetch or store another copy.
             val artwork = sources.hit.image?.let { url ->
                 async {
-                    timed("artwork") {
-                        try { Youtube.image(url) }
-                        catch (e: Failure) { if (e.problem == Problem.LIMIT) throw e else null }
-                        catch (_: IOException) { null }
-                        catch (_: IllegalArgumentException) { null }
-                    }
+                    timed("artwork") { optionalArtwork { Youtube.image(url) } }
                 }
             }
             repeat(2) { attempt ->
@@ -222,9 +233,7 @@ class DownloadService : Service() {
                     val hit = sources.hit
                     val art = artwork?.await()?.let {
                         check(true)
-                        try { library.art(it.inputStream()) }
-                        catch (_: IOException) { null }
-                        catch (_: IllegalArgumentException) { null }
+                        timed("cover") { optionalArtwork { library.art(it.inputStream()) } }
                     }
                     val track = previous?.copy(art = art ?: previous.art)
                         ?: Track(video = job.video, title = hit.title, artist = hit.artist, art = art)
@@ -235,7 +244,11 @@ class DownloadService : Service() {
                     }
                     return@coroutineScope
                 } catch (e: Failure) {
-                    if (attempt > 0 || e.problem != Problem.UNAVAILABLE) throw e
+                    // A media connection may also fail after the per-block retry
+                    // budget runs out. Refresh once and start the new source at byte
+                    // zero. Never replay preparation, publishing or a rate limit.
+                    if (attempt > 0 || percent !in 1..74 ||
+                        e.problem !in setOf(Problem.UNAVAILABLE, Problem.NETWORK)) throw e
                     check(true)
                     progress(0)
                     sources = resolve()

@@ -348,7 +348,14 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                             ctx.startTransfers()
                         } else if (!resume) dao.pauseBatch(batch)
                     } },
-                    change = { job, state -> work {
+                retryFailed = { batch -> work {
+                    if (root != null) {
+                        val count = dao.retryFailed(batch, root)
+                        if (count > 0) ctx.startTransfers()
+                        else withContext(Dispatchers.Main) { message("These songs are already saved or queued.") }
+                    }
+                } },
+                change = { job, state -> work {
                     dao.status(job.id, state)
                     if (state == "Queued") ctx.startTransfers()
                 } }, manual = { job -> songs[job.target]?.let { replace(it) } })

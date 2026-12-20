@@ -1,3 +1,17 @@
+# Repeating the 0.1.5 checks
+
+Use a disposable Android guest with a test folder and no personal media. Start with build 6 and a matching debug signing key. Install the build 7 Android test APK to run the cover test against the old app, then update the app in place and repeat. No network is required for this test. The corrected app must decode 320 and 1600 pixel test images, save readable JPEGs at most 768 pixels wide and reject malformed bytes.
+
+```sh
+adb shell am instrument -w -r -e class org.freeofy.player.LiveAudioTest#coverDecode org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+For live testing, use only an authorized sample. Give the app a test folder grant. The following tests use the actual foreground service, save to that folder and verify the saved container and digest. The CSV case uses one public test song. Specify songTitle and artist instrumentation arguments for another synthetic CSV. A retry in the same guest can reuse a failed or paused test job. Use a fresh profile for independent first attempts.
+
+```sh
+adb shell am instrument -w -r -e videoId NPdgPZ0u3zQ -e liveCsv sample -e class org.freeofy.player.LiveAudioTest#manual,org.freeofy.player.LiveAudioTest#csv org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
 # Repeating the 0.1.4 checks
 
 Use the same disposable profile and folder as in 0.1.3. Upgrade from build 5 to build 6. Run the five tests below with the 0.1.4 test APK. For the additional interrupted-source test, generate the ten-minute AAC fixture from the local media benchmark and use a disposable Android guest where the app can read that fixture.

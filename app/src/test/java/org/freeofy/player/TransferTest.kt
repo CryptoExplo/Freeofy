@@ -8,6 +8,26 @@ import org.junit.Assert.*
 import java.io.File
 
 class TransferTest {
+    @Test fun artworkSamplingNeverStartsAtZero() {
+        assertEquals(1, artworkSampleSize(320, 200))
+        assertEquals(1, artworkSampleSize(768, 768))
+        assertEquals(2, artworkSampleSize(769, 400))
+        assertEquals(4, artworkSampleSize(960, 1600))
+        assertEquals(32, artworkSampleSize(16000, 100))
+    }
+
+    @Test fun optionalCoverCannotFailTheSong() {
+        assertNull(optionalArtwork<String> { throw ArithmeticException("sample size") })
+        assertNull(optionalArtwork<String> { throw java.io.IOException() })
+        assertEquals("ok", optionalArtwork { "ok" })
+        assertThrows(java.util.concurrent.CancellationException::class.java) {
+            optionalArtwork<String> { throw java.util.concurrent.CancellationException() }
+        }
+        assertEquals(Problem.LIMIT, assertThrows(Failure::class.java) {
+            optionalArtwork<String> { throw Failure(Problem.LIMIT) }
+        }.problem)
+    }
+
     private val file = File.createTempFile("freeofy-test-", ".tmp")
     @After fun removeTemp() { file.delete() }
 

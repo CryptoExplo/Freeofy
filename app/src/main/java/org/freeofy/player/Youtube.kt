@@ -22,6 +22,8 @@ enum class Problem(val label: String) {
     AGE("This video has an age restriction."), REGION("This video is blocked in your region."),
     LIVE("Live streams are unavailable."), UNAVAILABLE("This video is unavailable."),
     EXTRACT("Could not read the video details from YouTube. Retry or choose another result."),
+    SEARCH("Could not read the search results. Retry or find the song manually."),
+    INTERNAL("Freeofy could not finish processing this download. Retry the item."),
     SERVER("The media server is temporarily unavailable. Retry later."),
     PREPARE("Could not prepare the media file. Retry or choose another result."),
     SAVE("Could not save or verify the file. Check your library folder and free space."),

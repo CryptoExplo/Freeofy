@@ -106,7 +106,7 @@ import java.io.File
 }
 
 @Composable fun Downloads(dao: Catalog, root: String?, slots: Int, setSlots: (Int) -> Unit,
-                          control: (String, Boolean) -> Unit, change: (Transfer,String) -> Unit,
+                          control: (String, Boolean) -> Unit, retryFailed: (String) -> Unit, change: (Transfer,String) -> Unit,
                           manual: (Transfer) -> Unit) {
     val jobs by remember(dao) { dao.jobs() }.collectAsStateWithLifecycle(emptyList())
     val ordered = remember(jobs) {
@@ -120,7 +120,7 @@ import java.io.File
     }
     val batches = remember(jobs, root) {
         jobs.filter { it.batch != null && it.root == root }.groupBy { requireNotNull(it.batch) }
-            .filterValues { batch -> batch.any { it.state in setOf("Queued", "Running", "Paused") } }
+            .filterValues { batch -> batch.any { it.state in setOf("Queued", "Running", "Paused", "Failed") } }
     }
     LazyColumn {
         item("summary") {
@@ -139,11 +139,14 @@ import java.io.File
             val batch = batches.getValue(id)
             val active = batch.count { it.state == "Running" }
             val paused = batch.count { it.state == "Paused" }
+            val failed = batch.count { it.state == "Failed" }
             Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 Text("Import · ${batch.count { it.state == "Completed" }} of ${batch.size} saved · $active active", color = Lilac)
                 Text(batch.last().title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (active == 0 || paused > 0) Button({ control(id, true) }) { Text("Resume import") }
+                    if (failed > 0) Button({ retryFailed(id) }) { Text("Retry failed ($failed)") }
+                    if (paused > 0 || (active == 0 && batch.any { it.state == "Queued" }))
+                        Button({ control(id, true) }) { Text("Resume import") }
                     if (active > 0 || batch.any { it.state == "Queued" })
                         OutlinedButton({ control(id, false) }) { Text("Pause import") }
                 }

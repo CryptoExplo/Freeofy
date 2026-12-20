@@ -1,12 +1,14 @@
-# Freeofy 0.1.4 for Android
+# Freeofy 0.1.5 for Android
 
 Freeofy opens on a local audio and video library. It runs without the Play Store, Google Play Services, an account, or a Freeofy server. The YouTube features require internet access. This is a development build. See [device evidence and open gates](verification/REPORT.md), [privacy](PRIVACY.md), and [source and license notes](NOTICE.md).
 
-## Update from 0.1.0 through 0.1.3
+## Update from 0.1.0 through 0.1.4
 
-Open **Freeofy-0.1.4-debug.apk** (build 6) in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. The database schema is unchanged since 0.1.1. Upgrading from 0.1.0 adds a Spotify identity table. No new permissions are required.
+Open **Freeofy-0.1.5-debug.apk** (build 7) in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. The database schema is unchanged since 0.1.1. Upgrading from 0.1.0 adds a Spotify identity table. No new permissions are required.
 
-After updating, use **Downloads → Retry** on a failed song. For paused imports, use **Resume import**. Completed songs stay in place. You do not need to reselect your export.
+Open **Downloads** after installing. Tap **Retry failed** on each affected CSV batch, **Resume import** for any paused items and **Retry** on a failed manual save. There is no need to reselect the CSV. The batch retry skips completed, canceled and already active songs and keeps the previous video matches.
+
+Build 7 fixes an artwork scaling error that stopped both manual and imported songs just before saving. An unreadable cover can now be skipped while the audio is still verified and added to the library. A broken media connection can trigger one fresh lookup after the block retries run out.
 
 Freeofy now skips the extra web metadata and recommendation requests when locating streams. It requests media in 512 KiB blocks, checks each range and file validator, and can use a single full response when ranges are unsupported. Temporary read failures have a limited retry budget. Media preparation and saving errors have separate messages. Import setup reads active transfers once per batch.
 
@@ -14,7 +16,7 @@ New songs are saved directly in **Audio** inside your selected library. A short 
 
 On unmetered Wi-Fi, searches and player requests can overlap within the selected song limit. The shared player cache is still protected. Audio imports skip video stream selection when AAC is available. Cover requests run alongside transfers with a five-second timeout per request. Debug timing logs separate search, resolution, network, artwork, preparation, publication and verification. Actual throughput depends on the source and device.
 
-For an import in progress, open **Downloads → Resume import** on unmetered Wi-Fi. The default is three songs at once. Select one or two for a slower connection or if the provider limits requests. New limits apply as active songs finish. Other networks use one song at a time. Wi-Fi only mode is still respected. The app keeps completed songs and restarts any interrupted file. There is no need to select the CSV again. Failed and canceled items stay separate for individual retry.
+For an import in progress, open **Downloads → Resume import** on unmetered Wi-Fi. The default is three songs at once. Select one or two for a slower connection or if the provider limits requests. New limits apply as active songs finish. Other networks use one song at a time. Wi-Fi only mode is still respected. The app keeps completed songs and restarts any interrupted file. There is no need to select the CSV again. Failed items can be retried together. Canceled items stay separate for individual retry.
 
 ## Try it
 
@@ -48,7 +50,7 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.4, code 6. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.5, code 7. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
 
 ## Migration formats
 

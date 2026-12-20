@@ -1,0 +1,45 @@
+INSTRUMENTATION_STATUS: class=org.freeofy.player.LiveAudioTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+org.freeofy.player.LiveAudioTest:
+INSTRUMENTATION_STATUS: test=coverDecode
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: stream=
+Cover width=320, Android bounds sample=0
+
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=org.freeofy.player.LiveAudioTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.ArithmeticException: divide by zero
+	at org.freeofy.player.Library.art(Files.kt:62)
+	at org.freeofy.player.Library.art$default(Files.kt:56)
+	at org.freeofy.player.LiveAudioTest.coverDecode(LiveAudioTest.kt:38)
+
+INSTRUMENTATION_STATUS: stream=
+Error in coverDecode(org.freeofy.player.LiveAudioTest):
+java.lang.ArithmeticException: divide by zero
+	at org.freeofy.player.Library.art(Files.kt:62)
+	at org.freeofy.player.Library.art$default(Files.kt:56)
+	at org.freeofy.player.LiveAudioTest.coverDecode(LiveAudioTest.kt:38)
+
+INSTRUMENTATION_STATUS: test=coverDecode
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 1.103
+There was 1 failure:
+1) coverDecode(org.freeofy.player.LiveAudioTest)
+java.lang.ArithmeticException: divide by zero
+	at org.freeofy.player.Library.art(Files.kt:62)
+	at org.freeofy.player.Library.art$default(Files.kt:56)
+	at org.freeofy.player.LiveAudioTest.coverDecode(LiveAudioTest.kt:38)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

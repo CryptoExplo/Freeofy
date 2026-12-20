@@ -111,6 +111,13 @@ class UpdateTest {
             val counts = runBlocking { d.jobs().first() }.groupingBy { it.state }.eachCount()
             Assert.assertEquals(mapOf("Completed" to 2, "Queued" to 796, "Canceled" to 1,
                 "Failed" to 1, "Paused" to 1), counts)
+            Assert.assertEquals(0, d.retryFailed("a", "wrong folder"))
+            Assert.assertEquals(1, d.retryFailed("a", "tree"))
+            Assert.assertEquals(0, d.retryFailed("a", "tree"))
+            Assert.assertEquals("Queued", d.job("j5")!!.state)
+            Assert.assertEquals("Paused", d.job("j6")!!.state)
+            Assert.assertEquals("Canceled", d.job("j4")!!.state)
+            Assert.assertEquals("Completed", d.job("j1")!!.state)
             report("801 jobs verified. Resume preserves completed tracks, canceled jobs, failures and corrections.")
         } finally { memory.close() }
     }
