@@ -5,6 +5,7 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { createHash, randomUUID } = require('node:crypto')
 const { scan, mediaResponse, importBackup } = require('./library.cjs')
+const { inventory } = require('./sync.cjs')
 const { transfers } = require('./transfers.cjs')
 
 protocol.registerSchemesAsPrivileged([{
@@ -67,7 +68,12 @@ async function restore() {
   if (canceled) return null
   const file = filePaths[0]
   if ((await fs.stat(file)).size > 16 * 1024 * 1024) throw Error('File too large')
-  return importBackup(JSON.parse(await fs.readFile(file, 'utf8')), tracks)
+  const data = JSON.parse(await fs.readFile(file, 'utf8'))
+  const direct = importBackup(data, tracks)
+  if (direct.matched === direct.total || !data.tracks.some(row => row.sha256)) return direct
+  // Synced filenames differ from Android paths. Only link a renamed file by full digest.
+  const hashes = await inventory(root, new Map(), new Set(), new AbortController().signal)
+  return importBackup(data, tracks, hashes)
 }
 
 app.whenReady().then(async () => {

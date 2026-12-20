@@ -20,7 +20,7 @@ RUNTIMES = {
 }
 APP = ["index.html", "style.css", "mark.svg", "player.js", "main.cjs",
        "preload.cjs", "library.cjs", "package.json", "media-files.cjs",
-       "youtube.cjs", "sync.cjs", "transfers.cjs"]
+       "pairing.cjs", "youtube.cjs", "sync.cjs", "transfers.cjs"]
 
 
 def digest(file):
@@ -58,7 +58,15 @@ def app_files():
             continue
         directory = HERE / name
         manifest = json.loads((directory / "package.json").read_text(encoding="utf8"))
-        if manifest["version"] != info["version"] or not list(directory.glob("LICENSE*")):
+        if manifest["version"] != info["version"]:
+            raise ValueError(f"Run npm ci in desktop for {name}")
+        if name == "node_modules/qrcode-generator":
+            # Upstream includes its notice in the JS file. Exclude experiments and tests.
+            for filename in ("package.json", "dist/qrcode.js"):
+                yield prefix + name + "/" + filename, directory / filename
+            yield prefix + name + "/LICENSE", HERE / "qrcode-MIT.txt"
+            continue
+        if not list(directory.glob("LICENSE*")):
             raise ValueError(f"Run npm ci in desktop for {name}")
         for file in sorted(directory.rglob("*"), key=lambda p: p.as_posix()):
             if not file.is_file() or "node_modules" in file.relative_to(directory).parts:

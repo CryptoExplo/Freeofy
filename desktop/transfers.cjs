@@ -4,6 +4,7 @@ const path = require('node:path')
 const fs = require('node:fs/promises')
 const { createHash } = require('node:crypto')
 const { connectPhone, privateAddress } = require('./sync.cjs')
+const { scan } = require('./pairing.cjs')
 const { youtube } = require('./youtube.cjs')
 
 function transfers(win, library, refresh) {
@@ -46,14 +47,15 @@ function transfers(win, library, refresh) {
   async function phone(root, data, signal) {
     const saved = await state()
     if (saved.other || saved.error) throw Error('Check the paired library.')
-    const host = data.host || saved.host
+    const qr = !saved.host && data.qr ? await scan(signal, grid => win.webContents.send('qr', grid)) : null
+    const host = qr?.host || data.host || saved.host
     if (!privateAddress(host)) throw Error('Enter the private IPv4 address shown on your phone.')
-    if (!saved.host && !/^\d{8}$/.test(data.code)) throw Error('Enter the eight-digit code.')
+    if (!saved.host && !qr && !/^\d{8}$/.test(data.code)) throw Error('Enter the eight-digit code.')
     const summarize = list => list.length + ' files (' +
       (list.reduce((total, item) => total + item.size, 0) / 1048576).toFixed(1) + ' MB)'
     progress('Connecting to phone…')
     const result = await connectPhone({
-      ...peer, host, code: saved.host ? undefined : data.code, root, signal, cache, progress,
+      ...peer, host, code: saved.host ? undefined : data.code, ...qr, root, signal, cache, progress,
       favorites: new Set(data.favorites), baseline: new Set(saved.host ? data.baseline : []),
       confirmPin: fingerprint => confirm('Does your phone show ' + fingerprint + '?',
         'Compare all four groups in Android Settings before sending the pairing code.', 'Matches'),
@@ -63,7 +65,7 @@ function transfers(win, library, refresh) {
       approve: saved.auto ? undefined : async (from, to) => {
         if (!await confirm('Turn on automatic sync?',
           'From phone · ' + summarize(from) + '\nTo phone · ' + summarize(to) +
-          '\n\nMerge favorites and copy missing media both ways while both apps are open. A file removed on just one device can return.',
+          '\n\nMerge favorites and copy missing media both ways while both apps are open. Import Android playlists and albums. A file removed on just one device can return.',
           'Start sync')) return false
         signal.throwIfAborted()
         await remember({ ...peer, auto: true })
@@ -71,7 +73,9 @@ function transfers(win, library, refresh) {
       }
     })
     if (!result) return { message: 'Paired. Choose Sync now to review and enable automatic sync.' }
-    return { ...result, added: await refresh(), message: 'Synced · ' + result.received + ' received · ' + result.sent + ' sent' }
+    return { ...result, added: await refresh(), message: 'Synced · ' + result.received + ' received · ' + result.sent + ' sent' +
+      (result.groups ? ' · ' + result.groups.playlists.length + ' playlists · ' + result.groups.albums.length + ' albums' :
+        ' · Update Android for playlists and albums') }
   }
   async function transfer(data) {
     const root = library()
@@ -81,13 +85,13 @@ function transfers(win, library, refresh) {
     try {
       if (data.mode === 'phone') return await phone(root, data, controller.signal)
       const result = await youtube(root, data, controller.signal, progress)
-      return result.saved ? { added: await refresh(), message: 'Saved to ' + result.saved } : { results: result }
+      return result.saved ? { saved: result.saved, added: await refresh(), message: 'Saved to ' + result.saved } : { results: result }
     } catch (err) {
       if (controller.signal.aborted) return { error: 'Transfer canceled.' }
       if (err.code === 'ENOSPC') return { error: 'Not enough disk space.' }
       if (err.code === 'EACCES' || err.code === 'EPERM') return { error: 'Check write access to the library folder.' }
       if (data.mode === 'phone') {
-        if (err.message === 'Phone fingerprint did not match.' || /^(Enter|Check) /.test(err.message)) return { error: err.message }
+        if (err.message === 'Phone fingerprint did not match.' || /^(Enter|Check|QR) /.test(err.message)) return { error: err.message }
         return { error: 'Sync interrupted. Check the code, Wi-Fi, address, firewall and storage. Keep Freeofy open on your phone.' }
       }
       return { error: err.code ? 'Could not save. Check your library folder.' : err.message }

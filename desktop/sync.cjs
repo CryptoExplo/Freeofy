@@ -142,10 +142,28 @@ function mergeFavorites(local, remote, baseline) {
   return { next: [...next], changes, add, remove }
 }
 
-async function sync({ socket, root, token, code, signal, cache, favorites, baseline, progress, approve, paired }) {
+function resolveCollections(data, local, pin) {
+  function resolve(groups) {
+    if (!Array.isArray(groups)) throw Error('Invalid collections')
+    return groups.map(({ id, name, tracks }) => {
+      if (typeof id !== 'string' || typeof name !== 'string' || name.length > 2048 ||
+          !Array.isArray(tracks)) throw Error('Invalid collection')
+      const source = createHash('sha256').update(pin + '/' + id).digest('hex')
+      const paths = tracks.map(hash => {
+        if (!local.has(hash)) throw Error('Unknown track')
+        return local.get(hash).id
+      })
+      const revision = createHash('sha256').update(JSON.stringify([name, paths])).digest('hex')
+      return { source, name, tracks: paths, revision }
+    })
+  }
+  return { playlists: resolve(data.playlists), albums: resolve(data.albums) }
+}
+
+async function sync({ socket, root, token, code, pin, signal, cache, favorites, baseline, progress, approve, paired }) {
   const wire = channel(socket)
   wire.send({ version: 1, token, code })
-  const { items } = await wire.receive()
+  const { items, collections } = await wire.receive()
   if (!Array.isArray(items) || items.length > 50000) throw Error('Invalid library')
   const remote = new Map()
   for (const item of items) {
@@ -181,9 +199,15 @@ async function sync({ socket, root, token, code, signal, cache, favorites, basel
     wire.send({ op: 'favorites', add, remove })
     await wire.ack()
   }
+  let groups
+  if (collections === true) {
+    progress('Importing playlists and albums…')
+    wire.send({ op: 'collections' })
+    groups = resolveCollections(await wire.receive(), local, pin)
+  }
   wire.send({ op: 'done' })
   await wire.ack()
-  return { labels, changes, next, received: downloads.length, sent: uploads.length }
+  return { groups, labels, changes, next, received: downloads.length, sent: uploads.length }
 }
 
 async function connectPhone(options) {
@@ -201,9 +225,9 @@ async function connectPhone(options) {
       throw Error('Phone fingerprint did not match.')
     }
     signal.throwIfAborted()
-    const token = pin ? options.token : randomBytes(32).toString('hex')
-    return await sync({ ...options, socket, token, paired: () => options.paired({ host, pin: fingerprint, token }) })
+    const token = options.token || randomBytes(32).toString('hex')
+    return await sync({ ...options, socket, token, pin: fingerprint, paired: () => options.paired({ host, pin: fingerprint, token }) })
   } finally { socket.destroy() }
 }
 
-module.exports = { connectPhone, sync, channel, mergeFavorites, privateAddress }
+module.exports = { inventory, connectPhone, sync, channel, mergeFavorites, privateAddress }

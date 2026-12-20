@@ -88,7 +88,7 @@ async function mediaResponse(root, track, range) {
   return new Response(stream && Readable.toWeb(stream), { status: range ? 206 : 200, headers })
 }
 
-function importBackup(data, tracks) {
+function importBackup(data, tracks, hashes = new Map()) {
   if (data.version !== 1) throw Error('Unsupported version')
   function rows(name, fallback) {
     const items = data[name] ?? fallback
@@ -101,12 +101,13 @@ function importBackup(data, tracks) {
   const records = rows('tracks')
   const label = value => typeof value === 'string' ? value.trim().slice(0, 1024) : ''
   for (const row of records) {
-    if (typeof row.id !== 'string' || !paths.has(row.path)) continue
-    matches.set(row.id, row.path)
-    labels.push([row.path, {
+    const id = paths.has(row.path) ? row.path : hashes.get(row.sha256)?.id
+    if (typeof row.id !== 'string' || !paths.has(id)) continue
+    matches.set(row.id, id)
+    labels.push([id, {
       title: label(row.editTitle) || label(row.title),
       artist: label(row.editArtist) || label(row.artist),
-      album: label(row.album)
+      album: label(row.album), albumArtist: label(row.albumArtist)
     }])
   }
   function groups(field) {
@@ -124,7 +125,7 @@ function importBackup(data, tracks) {
     return [...lists.values()].filter(group => group.tracks.length)
   }
   return {
-    favorites: rows('favorites').map(id => matches.get(id)).filter(Boolean),
+    favorites: rows('favorites', []).map(id => matches.get(id)).filter(Boolean),
     playlists: groups('playlist'), albums: groups('album'), labels,
     matched: matches.size, total: records.length
   }

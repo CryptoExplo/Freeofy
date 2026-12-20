@@ -12,7 +12,8 @@
     <strong class="brand"><img src="mark.svg" alt="">Freeofy</strong>
     <nav id="views"></nav>
     <nav>
-      <button id="youtube" data-icon="download">YouTube</button>
+      <button id="youtube" data-icon="search">Search YouTube</button>
+      <button id="downloads" data-icon="download">Downloads</button>
       <button id="phone" data-icon="phone">Phone sync</button>
     </nav>
     <div class="section">Playlists<button id="new" title="New playlist" data-icon="add"></button></div>
@@ -43,6 +44,15 @@
         <button id="edit" data-icon="edit" title="Edit playlist"></button>
         <button id="playAll" class="primary" data-icon="play">Play all</button>
       </div>
+      <section id="online" hidden>
+        <div class="query">
+          <label><span data-icon="search"></span><input id="keywords" type="search" maxlength="500" aria-label="YouTube keywords or link" placeholder="Enter keywords or paste a YouTube link"></label>
+          <button class="primary" id="submit">Search</button>
+        </div>
+        <div id="direct" class="actions" hidden></div>
+        <p>Requires yt-dlp and Deno or Node.js on your PATH. Only save media you’re authorized to download.</p>
+        <div id="hits"></div>
+      </section>
       <div id="results"></div>
     </div>
   </main>
@@ -53,6 +63,7 @@
   <footer>
     <div id="current"><button id="art" data-icon="music" title="Show video"></button>
       <div><b id="now">Nothing playing</b><span id="artist"></span></div>
+      <button id="queueButton" title="Show queue" data-icon="list"></button>
     </div>
     <div id="transport">
       <div>

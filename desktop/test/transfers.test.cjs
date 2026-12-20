@@ -125,3 +125,47 @@ test('bidirectional sync verifies bytes, skips matching content and refuses a co
   })
   assert.equal(repeat.sent + repeat.received, 0)
 })
+
+test('desktop QR pins only a response authenticated by this invitation', () => {
+  const { verifyReply, matrix } = require('../pairing.cjs')
+  const key = 'b'.repeat(64)
+  const pin = 'A'.repeat(64)
+  const bytes = Buffer.from(pin + '.d31f672d0c8655cdeb73510dd349a0e88d1f73dc0952186539c7ccb179b583ba')
+  assert.ok(matrix(['192.168.1.5', '10.0.2.2'], key).length > 20)
+  assert.equal(verifyReply(bytes, key), pin)
+  assert.equal(verifyReply(bytes, 'a'.repeat(64)), undefined)
+  bytes[0] = 66
+  assert.equal(verifyReply(bytes, key), undefined)
+})
+
+test('phone collections resolve renamed, already synced and new files in order', async t => {
+  const root = await temp(t)
+  const existing = Buffer.from('existing')
+  const fresh = Buffer.from('fresh')
+  await fs.writeFile(path.join(root, 'renamed.mp3'), existing)
+  const items = [existing, fresh].map(data => ({ title: 'Music', artist: '', size: data.length,
+    hash: hash(data), video: false, ext: 'mp3', favorite: false }))
+  async function check(wire, phone) {
+    wire.send({ items, collections: true })
+    let command = await wire.receive()
+    if (command.op === 'get') {
+      assert.equal(command.hash, hash(fresh))
+      phone.write(fresh)
+      command = await wire.receive()
+    }
+    assert.equal(command.op, 'collections')
+    wire.send({
+      playlists: [{ id: 'p', name: 'Mix', tracks: [hash(existing), hash(fresh), hash(existing)] }],
+      albums: [{ id: 'a', name: 'Release', tracks: [hash(fresh), hash(existing)] }]
+    })
+    assert.equal((await wire.receive()).op, 'done')
+    wire.send({ ok: true })
+  }
+  const first = await exchange(t, root, check)
+  const id = first.labels[0][0]
+  assert.deepEqual(first.groups.playlists[0].tracks, ['renamed.mp3', id, 'renamed.mp3'])
+  assert.deepEqual(first.groups.albums[0].tracks, [id, 'renamed.mp3'])
+  const repeat = await exchange(t, root, check)
+  assert.equal(repeat.received, 0)
+  assert.deepEqual(repeat.groups, first.groups)
+})

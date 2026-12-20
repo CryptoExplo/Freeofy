@@ -70,7 +70,7 @@ function popup(title, body, choices) {
 let key, tracks = [], index = new Map(), view = 'Library', group, visible = []
 let state = {}, favorites = new Set(), current, queue = [], position = -1
 let busy = false
-const views = { Library: 'library', Audio: 'music', Videos: 'video', Favorites: 'heart', Albums: 'disc', Queue: 'list' }
+const views = { Library: 'library', Audio: 'music', Videos: 'video', Favorites: 'heart', Albums: 'disc' }
 function save() {
   state.favorites = [...favorites]
   try { localStorage.setItem(key, JSON.stringify(state)) }
@@ -98,6 +98,11 @@ async function openFolder(choose) {
     current = undefined
     queue = []
     position = -1
+    if (key !== data.key) {
+      $('keywords').value = ''
+      $('hits').replaceChildren()
+      phoneStatus = ''
+    }
     key = data.key
     tracks = data.tracks
     state = JSON.parse(localStorage.getItem(key)) || { playlists: [], albums: [], labels: [] }
@@ -119,7 +124,7 @@ async function openFolder(choose) {
 function applyLabels() {
   for (const [id, labels] of state.labels) {
     const track = index.get(id)
-    if (track) for (const field of ['title', 'artist', 'album']) {
+    if (track) for (const field of ['title', 'artist', 'album', 'albumArtist']) {
       if (labels[field]) track[field] = labels[field]
     }
   }
@@ -133,7 +138,7 @@ function editList(list, track) {
   const choices = [[list ? 'Save name' : 'Create playlist', () => {
     const name = input.value.trim()
     if (!name) return notice('Please enter a name.')
-    if (list) list.name = name
+    if (list) { list.name = name; list.edited = true }
     else {
       list = { name, tracks: track ? [track.id] : [] }
       state.playlists.push(list)
@@ -160,11 +165,13 @@ function trackMenu(track, slot) {
     notice('Added to queue')
   }], ['Add to new playlist', () => editList(null, track)]]
   if (view === 'Playlist') choices.unshift(['Remove from playlist', () => {
+    group.edited = true
     group.tracks.splice(slot, 1)
     save()
     render()
   }])
   for (const list of state.playlists) choices.push(['Add to ' + list.name, () => {
+    list.edited = true
     list.tracks.push(track.id)
     save()
     render()
@@ -180,16 +187,44 @@ function albums() {
     if (!tagged.has(name)) tagged.set(name, [])
     tagged.get(name).push(t)
   }
+  const explicit = new Set(state.albums.map(a => JSON.stringify([a.name, [...a.tracks].sort()])))
   return [...state.albums, ...Array.from(tagged, ([name, items]) => ({
     name, tracks: items.sort((a, b) => a.disc - b.disc || a.number - b.number).map(t => t.id)
-  }))]
+  })).filter(a => !explicit.has(JSON.stringify([a.name, [...a.tracks].sort()])))]
 }
+
+// Keep stable phone lists across repeated checks. If both sides change a list,
+// preserve the edited desktop copy and import the new phone revision separately.
+function importGroups(groups) {
+  let changed = false
+  for (const type of ['playlists', 'albums']) {
+    const known = new Map(state[type].filter(g => g.source).map(g => [g.source, g]))
+    for (const incoming of groups[type]) {
+      const existing = known.get(incoming.source)
+      if (existing?.revision === incoming.revision) continue
+      if (existing && !existing.edited) Object.assign(existing, incoming)
+      else {
+        if (existing) delete existing.source
+        state[type].push(incoming)
+      }
+      changed = true
+    }
+  }
+  return changed
+}
+
 function render() {
+  $('youtube').disabled = !key
   $('welcome').hidden = !!key
   $('search').disabled = !key
   $('heading').hidden = !key
-  for (const id of ['new', 'restore']) $(id).disabled = !key
-  for (const id of ['youtube', 'phone', 'rescan']) $(id).disabled = !key || busy && !$('transfer').hidden
+  $('online').hidden = view !== 'Search YouTube'
+  $('search').parentElement.hidden = !$('online').hidden
+  $('youtube').classList.toggle('on', view === 'Search YouTube')
+  $('downloads').classList.toggle('on', view === 'Downloads')
+  $('queueButton').classList.toggle('on', view === 'Queue')
+  for (const id of ['new', 'restore', 'downloads', 'queueButton']) $(id).disabled = !key
+  for (const id of ['phone', 'rescan']) $(id).disabled = !key || busy && !$('transfer').hidden
   $('views').replaceChildren()
   $('lists').replaceChildren()
   for (const [name, glyph] of Object.entries(views)) {
@@ -208,9 +243,13 @@ function render() {
   results.replaceChildren()
   $('title').textContent = group?.name || view
   $('edit').hidden = view !== 'Playlist'
-  $('playAll').hidden = view === 'Albums'
+  $('playAll').hidden = view === 'Albums' || view === 'Search YouTube'
   const query = $('search').value.trim().toLowerCase()
   visible = []
+  if (view === 'Search YouTube') {
+    $('count').textContent = 'Online'
+    return
+  }
   if (view === 'Albums') {
     const groups = albums().filter(a => a.name.toLowerCase().includes(query))
     $('count').textContent = groups.length + ' albums'
@@ -222,7 +261,8 @@ function render() {
     if (!groups.length) results.append(el('p', query ? 'No matching albums.' : 'Album tags and imported albums will appear here.'))
     return
   }
-  const source = group ? group.tracks.map(id => index.get(id)) : view === 'Queue' ? queue : tracks
+  const source = group ? group.tracks.map(id => index.get(id)) : view === 'Queue' ? queue :
+    view === 'Downloads' ? (state.downloads || []).map(id => index.get(id)) : tracks
   source.forEach((t, slot) => {
     if (!t || (view === 'Favorites' && !favorites.has(t.id)) ||
         (view === 'Audio' && t.video) || (view === 'Videos' && !t.video)) return
@@ -233,6 +273,7 @@ function render() {
   $('playAll').disabled = !visible.length
   if (!visible.length) {
     const hints = {
+      Downloads: 'Save audio or video from Search YouTube to see it here.',
       Library: 'No supported media here. Add files and rescan, or choose a different folder.',
       Favorites: 'Select the heart beside a track to save it here.',
       Playlist: 'Open the ••• menu beside a track to add it to this playlist.',
@@ -362,16 +403,20 @@ $('edit').onclick = () => editList(group)
 $('start').onclick = $('folder').onclick = () => openFolder(true)
 $('rescan').onclick = () => openFolder(false)
 $('about').onclick = async () => popup('Freeofy Desktop', el('p',
-  'Version ' + await freeofy.version() + ' · AGPL-3.0-only. YouTube requests use your installed yt-dlp. Optional phone sync shares media and favorites over your local network. Source opens in your browser.'),
+  'Version ' + await freeofy.version() + ' · AGPL-3.0-only. YouTube requests use your installed yt-dlp. Optional phone sync shares media, favorites, playlists and albums over your local network. Source opens in your browser.'),
   [['View source', freeofy.source], ['Read license', freeofy.license]])
 $('restore').onclick = async () => {
   if (busy) return
+  busy = true
+  $('folder').disabled = true
   try {
+    notice('Matching backup to library files…', true)
     const data = await freeofy.restore()
+    notice('')
     if (!data) return
     if (!data.matched) return notice('No matching files. Choose the root of the copied Android library.')
     popup('Import Android backup?', el('p', data.matched + ' of ' + data.total +
-      ' tracks matched by path. Apply saved titles and favorites, and add ' + data.playlists.length +
+      ' tracks matched by path or file hash. Apply saved titles and favorites, and add ' + data.playlists.length +
       ' playlists and ' + data.albums.length + ' albums as new copies?'), [['Import', () => {
       data.favorites.forEach(id => favorites.add(id))
       state.labels = [...new Map([...state.labels, ...data.labels])]
@@ -381,17 +426,26 @@ $('restore').onclick = async () => {
       save()
       navigate('Library')
     }]])
-  } catch { notice('Choose a Freeofy version 1 JSON backup up to 16 MB.') }
+  } catch { notice('Check library access and choose a Freeofy version 1 JSON backup up to 16 MB.') }
+  finally { busy = false; $('folder').disabled = false; updateOnline() }
 }
 let phoneStatus = ''
-freeofy.onProgress(message => { $('progress').textContent = message })
+let waitingForScan = false
+freeofy.onProgress(message => {
+  $('progress').textContent = message
+  if (waitingForScan && dialog.open) {
+    waitingForScan = false
+    dialog.close()
+  }
+})
 $('cancel').onclick = () => freeofy.cancel()
 async function transfer(data, automatic = false) {
   if (busy || !key) return
   busy = true
   $('transfer').hidden = false
   $('progress').textContent = data.mode === 'phone' ? 'Checking phone…' : 'Contacting YouTube…'
-  for (const id of ['youtube', 'phone', 'rescan', 'folder']) $(id).disabled = true
+  for (const id of ['phone', 'rescan', 'folder']) $(id).disabled = true
+  updateOnline()
   const before = new Set(favorites)
   try {
     if (data.mode === 'phone') Object.assign(data, { favorites: [...before], baseline: state.syncedFavorites || [] })
@@ -401,11 +455,16 @@ async function transfer(data, automatic = false) {
       if (!automatic) notice(result.error)
       return
     }
-    if (result.results) return youtubeDialog(data.query, result.results)
+    if (result.results) return showHits(data.query, result.results)
+    if (result.saved) {
+      state.downloads = [result.saved, ...(state.downloads || []).filter(id => id !== result.saved)]
+      save()
+    }
     for (const track of result.added || []) {
       index.set(track.id, track)
       tracks.push(track)
     }
+    const imported = result.groups && importGroups(result.groups)
     if (result.next) {
       for (const [id, on] of result.changes) {
         if (before.has(id) !== favorites.has(id)) continue
@@ -417,16 +476,18 @@ async function transfer(data, automatic = false) {
       applyLabels()
       save()
     }
-    if (result.added?.length || result.changes?.length) {
+    if (result.added?.length || result.changes?.length || imported || result.saved) {
       tracks.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }))
       render()
     }
-    if (!automatic || result.received || result.sent) notice(result.message)
+    if (!automatic || imported || result.received || result.sent) notice(result.message)
   } catch { notice('Transfer interrupted. Check storage and try again.') }
   finally {
     busy = false
     $('transfer').hidden = true
-    for (const id of ['youtube', 'phone', 'rescan', 'folder']) $(id).disabled = false
+    updateOnline()
+    if (data.qr && dialog.open && dialog.querySelector('canvas')) dialog.close()
+    for (const id of ['phone', 'rescan', 'folder']) $(id).disabled = false
   }
 }
 function field(name, value, length) {
@@ -437,44 +498,69 @@ function field(name, value, length) {
   input.maxLength = length
   return input
 }
-function youtubeDialog(query = '', results) {
-  const body = el('div')
-  const input = field('Keywords or YouTube video link', query, 500)
-  const search = button('search', 'Search YouTube', () => start('search'), 'Search YouTube')
-  search.className = 'primary'
-  function start(mode, id) {
-    dialog.close()
-    transfer({ query: id ? 'https://youtu.be/' + id : input.value.trim(), mode })
+const keywords = $('keywords')
+function formats(container, id) {
+  for (const [mode, name] of [['audio', 'Save audio'], ['video', 'Save video']]) {
+    container.append(button('download', name, () => transfer({
+      query: id ? 'https://youtu.be/' + id : keywords.value.trim(), mode
+    }), name))
   }
-  function formats(id) {
-    const row = el('div')
-    row.className = 'actions'
-    for (const [mode, name] of [['audio', 'Save audio'], ['video', 'Save video']]) {
-      row.append(button('download', name, () => start(mode, id), name))
-    }
-    return row
-  }
-  const direct = formats()
-  input.oninput = () => {
-    direct.hidden = !input.value.trim().startsWith('https://')
-    search.disabled = !input.value.trim()
-  }
-  input.oninput()
-  input.onkeydown = event => { if (event.key === 'Enter') search.click() }
-  body.append(input, search, direct, el('p', 'Requires yt-dlp and Deno or Node.js. Only save media you’re authorized to download.'))
-  if (results && !results.length) body.append(el('p', 'No videos found. Try another search.'))
-  for (const hit of results || []) {
+}
+function updateOnline() {
+  $('direct').hidden = !keywords.value.trim().startsWith('https://')
+  $('submit').disabled = busy || !keywords.value.trim()
+  document.querySelectorAll('.actions button').forEach(b => { b.disabled = busy })
+}
+function showHits(query, hits) {
+  $('hits').replaceChildren(el('p', hits.length ? 'Results for “' + query + '”' : 'No videos found. Try another search.'))
+  for (const hit of hits) {
     const row = el('div')
     row.className = 'hit'
-    row.append(el('strong', hit.title), el('p', [hit.channel, hit.duration && clock(hit.duration)].filter(Boolean).join(' · ')), formats(hit.id))
-    body.append(row)
+    const description = el('div')
+    description.append(el('strong', hit.title), el('p', [hit.channel, hit.duration && clock(hit.duration)].filter(Boolean).join(' · ')))
+    const actions = el('div')
+    actions.className = 'actions'
+    formats(actions, hit.id)
+    row.append(description, actions)
+    $('hits').append(row)
   }
-  popup('YouTube', body, [])
-  dialog.classList.add('wide')
-  dialog.scrollTop = 0
-  input.focus()
 }
-$('youtube').onclick = () => youtubeDialog($('search').value)
+formats($('direct'))
+keywords.oninput = updateOnline
+keywords.onkeydown = event => { if (event.key === 'Enter') $('submit').click() }
+$('submit').onclick = () => transfer({ mode: 'search', query: keywords.value.trim() })
+$('youtube').onclick = () => {
+  if ($('search').value) keywords.value = $('search').value
+  navigate('Search YouTube')
+  updateOnline()
+  keywords.focus()
+}
+$('downloads').onclick = () => navigate('Downloads')
+$('queueButton').onclick = () => {
+  $('screen').hidden = true
+  navigate('Queue')
+}
+freeofy.onQr(grid => {
+  const canvas = el('canvas')
+  const scale = 5
+  canvas.width = canvas.height = (grid.length + 8) * scale
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = 'white'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.fillStyle = 'black'
+  grid.forEach((row, y) => row.forEach((dark, x) => {
+    if (dark) ctx.fillRect((x + 4) * scale, (y + 4) * scale, scale, scale)
+  }))
+  const body = el('div')
+  body.append(canvas, el('p', 'In Freeofy on Android, open Settings → Scan desktop QR code. Use the same Wi-Fi. This code expires in five minutes.'))
+  waitingForScan = true
+  popup('Pair your phone', body, [])
+  dialog.addEventListener('close', () => {
+    canvas.width = 0
+    if (busy && waitingForScan) freeofy.cancel()
+    waitingForScan = false
+  }, { once: true })
+})
 $('phone').onclick = async () => {
   const saved = await freeofy.phoneState()
   const body = el('div')
@@ -485,10 +571,18 @@ $('phone').onclick = async () => {
     const code = field('Eight-digit pairing code', '', 8)
     code.inputMode = 'numeric'
     body.append(el('p', saved.host ? phoneStatus || (saved.auto ? 'Automatic sync is on.' : 'Review your first sync.') :
-      'On the same Wi-Fi, open Freeofy on Android and choose Settings → Pair desktop. Enter the address and code shown there.'), host)
-    if (!saved.host) body.append(code)
+      'Or pair manually on the same Wi-Fi. In Android Settings, choose Pair desktop and enter the details below.'), host)
+    if (!saved.host) {
+      const qr = button('phone', 'Show QR code', () => {
+        dialog.close()
+        transfer({ mode: 'phone', qr: true })
+      }, 'Show QR code')
+      qr.className = 'primary'
+      body.prepend(qr)
+      body.append(code)
+    }
     if (!saved.persistent) body.append(el('p', 'No secure keyring available. Pairing will last only for this session.'))
-    body.append(el('p', 'While both apps are open, missing files copy both ways and favorites stay in sync. Playlists and albums stay local.'))
+    body.append(el('p', 'While both apps are open, missing files copy both ways and favorites stay in sync. Desktop imports playlists and albums from Android.'))
     choices.push([saved.host ? 'Sync now' : 'Pair phone', () => transfer({ mode: 'phone', host: host.value.trim(), code: code.value.trim() })])
   }
   if (saved.host || saved.other || saved.error) choices.push(['Forget phone', async () => {

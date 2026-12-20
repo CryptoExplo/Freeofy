@@ -44,3 +44,14 @@ test('Android backup maps only indexed files and keeps order and repeats', () =>
   assert.throws(() => importBackup({ ...data, version: 2 }, []))
   assert.throws(() => importBackup({ ...data, entries: {} }, []))
 })
+
+test('backup recognizes phone sync filenames by full digest for albums and playlists', () => {
+  const digest = 'a'.repeat(64)
+  const id = 'Audio/renamed.mp3'
+  const result = importBackup({ version: 1, tracks: [{ id: 't', path: 'Original.mp3', sha256: digest }],
+    albums: [{ id: 'a', title: 'Album' }], albumEntries: [{ album: 'a', track: 't', position: 0 }],
+    playlists: [{ id: 'p', title: 'Playlist' }], entries: [{ playlist: 'p', track: 't', position: 0 }]
+  }, [{ id }], new Map([[digest, { id }]]))
+  assert.deepEqual(result.albums[0].tracks, [id])
+  assert.deepEqual(result.playlists[0].tracks, [id])
+})

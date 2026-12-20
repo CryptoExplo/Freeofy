@@ -75,11 +75,20 @@ dialog button { background: #ffffff08; overflow-wrap: anywhere }
 #transfer { display: flex; align-items: center; justify-content: space-between; margin: 0 5%; padding: 4px 15px; background: #187bff25; color: var(--blue); border-radius: 12px }
 #transfer[hidden] { display: none }
 dialog.wide { width: min(550px,90vw) }
-dialog .actions { display: flex; gap: 8px }
-dialog .hit { padding: 14px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere }
-dialog .hit p { margin: 4px 0 }
-dialog .hit button { padding: 8px 14px }
+.actions { display: flex; gap: 8px }
+.hit { padding: 14px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere }
+.hit p { margin: 4px 0 }
+.hit button { padding: 8px 14px }
 dialog input { color: white }
+#queueButton { flex: none }
+#online .query, .hit { display: flex; gap: 14px; align-items: center }
+#online label { max-width: none }
+#keywords { width: 100%; outline: none; color: white }
+.hit > div:first-child { flex: 1 }
+.actions button { background: #ffffff0d; color: var(--blue); white-space: nowrap }
+#direct { margin-top: 14px }
+dialog canvas { display: block; margin: auto; max-width: 100%; image-rendering: pixelated }
+@media (max-width: 980px) { .hit { align-items: start; flex-direction: column } }
 dialog input::placeholder { color: var(--dim) }
 dialog .error { color: #ffb9a8 }
 output { position: fixed; bottom: 112px; left: 50%; transform: translateX(-50%); padding: 14px 22px; width: max-content; max-width: 80% }
