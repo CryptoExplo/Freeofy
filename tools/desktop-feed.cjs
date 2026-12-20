@@ -26,5 +26,8 @@ if (!folder) {
   const signature = crypto.sign(null, Buffer.from(payload), privateKey).toString('base64')
   const feed = JSON.stringify({ payload, signature }) + '\n'
   for (const platform of Object.keys(assets)) readFeed(feed, platform)
+  const readme = path.resolve(desktop, '../README.md')
+  const next = require('./downloads.cjs').readmeFor(fs.readFileSync(readme, 'utf8'), feed)
+  fs.writeFileSync(readme, next)
   fs.writeFileSync(path.join(desktop, 'updates.json'), feed)
 }

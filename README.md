@@ -4,21 +4,21 @@ Play music and videos from a folder you choose. A fresh installation starts empt
 
 ## Download Freeofy
 
-[![Download for Windows](docs/download-windows.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.1/Freeofy-Setup.exe)
+[![Download for Windows](docs/download-windows.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.1/Freeofy-Setup.exe)<br>
+**Windows 10 or 11 · 64-bit** — Open **Freeofy-Setup.exe** from your browser’s downloads. Freeofy installs and opens automatically.
 
-**Windows 10 or 11 · 64-bit · Version 0.5.1**
+[![Download for Android](docs/download-android.svg)](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk)<br>
+**Android 8 or newer** — Open **Freeofy.apk** and confirm the installation on your phone or tablet.
 
-1. Click **Download for Windows** above.
-2. Open **Freeofy-Setup.exe** from your browser’s downloads. Freeofy installs and opens automatically.
-
-Next time, click the blue **Freeofy** icon on your desktop or in the Start menu. You can delete the installer after setup. Windows may show an unknown publisher warning because the installer has no Windows code signature.
-
-[Download for Linux](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.1/Freeofy.AppImage) · [Download for Android](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk)
+[![Download for Linux](docs/download-linux.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.1/Freeofy.AppImage)<br>
+**Linux · x86-64** — Save **Freeofy.AppImage** in your home folder, allow execution in Properties and open it.
 
 <details>
-<summary>Linux setup, desktop updates and troubleshooting</summary>
+<summary>Desktop setup, updates and troubleshooting</summary>
 
-On Linux x86-64, keep **Freeofy.AppImage** in a writable folder, allow execution in Properties or run `chmod +x Freeofy.AppImage`, then open it.
+On Windows, click the blue **Freeofy** icon on your desktop or in the Start menu after installation. You can delete the installer after setup. Windows may show an unknown publisher warning because the installer has no Windows code signature.
+
+On Linux, keep the AppImage in a writable folder. You can also make it executable with `chmod +x Freeofy.AppImage`.
 
 On Windows and Linux, choose **Update now** inside Freeofy, keep listening during the download, then **Restart and update**. Use **Settings → Updates** to check manually or disable daily GitHub checks. Freeofy checks the signed release information and download hash. [Setup and recovery](desktop/README.md#updates) · [Release and checksums](https://github.com/CryptoExplo/Freeofy/releases/tag/desktop-v0.5.1)
 
@@ -42,7 +42,7 @@ Choose a library folder to enable **Search YouTube**, **Downloads** and **Phone 
 - [YouTube downloads](desktop/README.md#youtube-downloads) require yt-dlp and Deno or Node.js. Search or paste a video link to save audio or video.
 - [Automatic two-way sync](desktop/README.md#automatic-phone-sync) copies media and syncs favorites. Android 0.1.15 or newer supports QR pairing and playlist and album imports.
 
-## [Download Freeofy for Android (APK)](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk)
+## Getting started on Android
 
 **Android 8.0 or newer** · One APK for phones and tablets · No account or Google Play required
 

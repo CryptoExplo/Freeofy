@@ -126,15 +126,13 @@ jobs:
           cd dist
           sha256sum Freeofy-Setup.exe >> Freeofy-Desktop-SHA256SUMS.txt
           sha256sum -c Freeofy-Desktop-SHA256SUMS.txt
-          downloads="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          # The download buttons move to this release once its signed feed is on main.
           {
-            echo "[![Download for Windows](https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/docs/download-windows.svg)]($downloads/Freeofy-Setup.exe)"
-            echo
             cat ../desktop/release-notes.txt
             echo
             echo "On Windows 10 or 11, open **Freeofy-Setup.exe** from your browser’s downloads. No extraction needed."
             echo
-            echo "[Download for Linux]($downloads/Freeofy.AppImage) and allow execution in file properties. These x64 builds have no OS code signature."
+            echo "On Linux, allow execution in the properties of **Freeofy.AppImage**. These x64 builds have no OS code signature."
             echo
             echo "Choose a library folder to enable **Search YouTube**, **Downloads** and **Phone sync**. The queue button is beside the playing track. Check **About Freeofy** for the installed version."
             echo

@@ -35,7 +35,9 @@ Update desktop/release-notes.txt before packaging. Wait for the release workflow
 and download both public archives, Freeofy-Setup.exe, Freeofy.AppImage and
 Freeofy-Desktop-SHA256SUMS.txt to one folder. Check all four SHA-256 values.
 Run `tools/desktop-feed.ps1 -Directory <folder>` with the existing release key.
-Commit and push desktop/updates.json with the README links after verification.
+The signing script also updates the README links. Commit and push both files
+after verification. Check the Download buttons workflow on main and verify
+that only the current desktop release has Windows and Linux buttons.
 Verify the public feed with desktop/updates.cjs. Include installer and archive
 links in the final response. Never regenerate the key for routine releases.
 
@@ -47,6 +49,9 @@ the changelog and metadata, and tag the matching source as `v<versionName>`.
 Verify the production signing certificate against the previous public release,
 the package ID, version and APK contents before publishing. Include the matching
 source link and SHA-256 digest. Never replace a published tag or substitute a
-debug, unsigned or test APK. Check that the public download works.
+debug, unsigned or test APK. Check that the public download works. Keep the
+first paragraph of Android release notes plain for the app. Confirm the
+Download buttons workflow moved the Android button to the latest release.
+Run it manually on main if publication did not trigger it.
 
 Freeofy's own code uses AGPL-3.0-only. Keep third-party licenses and notices intact.

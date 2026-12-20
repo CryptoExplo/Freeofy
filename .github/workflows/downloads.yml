@@ -1,0 +1,38 @@
+name: Download buttons
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/updates.json'
+      - 'docs/download-*.svg'
+      - 'tools/downloads.cjs'
+      - 'tools/test/downloads.test.cjs'
+      - '.github/workflows/downloads.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: download-buttons
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.repository == 'CryptoExplo/Freeofy'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test tools/test/downloads.test.cjs
+      - run: node tools/downloads.cjs --publish
+        env:
+          GH_TOKEN: ${{ github.token }}
