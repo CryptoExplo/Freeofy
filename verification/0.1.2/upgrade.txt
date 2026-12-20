@@ -1,0 +1,3 @@
+Upgraded 0.1.1 (2) to 0.1.2 (3), then to 0.1.2 (4).
+Installed app package org.freeofy.player.debug
+Installed APK and build output SHA-256 match 05e2a801fe30789b4d1fbc31d5f398040e85d8f86ca76f179b4dbb67aaabbf08

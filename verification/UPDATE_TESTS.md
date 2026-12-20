@@ -1,3 +1,13 @@
+# Repeating the 0.1.2 checks
+
+Use a disposable Android profile. Select a local writable test subfolder containing the synthetic tone. Leave Wi-Fi only off on an offline emulator. From 0.1.1, import a synthetic CSV of 801 unique title and artist pairs without internet access. Confirm that the jobs pause. Upgrade in place using the signed 0.1.2 debug and Android test APKs. Check that the Library opens with the original tone and Downloads shows the existing 801 jobs and **Resume import**.
+
+Run the following on the disposable profile with no queued or running jobs. The parallel test uses a local provider, waits for three overlapping transfers, presses Pause import and Resume import, and checks the resulting files. Test-only fixture mode permits the same parallelism on the offline guest. The isolated Room test covers an 801-job queue with two completed tracks and one interrupted job. The Gradle QueueTest runs a separate scheduler comparison.
+
+```sh
+adb shell am instrument -w -r -e fixture synthetic -e class org.freeofy.player.UpdateTest#parallelImport,org.freeofy.player.UpdateTest#batchQueue,org.freeofy.player.UpdateTest#legacyReimport,org.freeofy.player.DeviceTest#roomOccurrences,org.freeofy.player.UpdateTest#interruption org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
 # Repeating the 0.1.1 checks
 
 Use a disposable Android profile and a folder containing only synthetic files. The opt-in cases write to that folder and to the test profile's library. Do not run them on a personal library. Use the [base device procedure](DEVICE_TESTS.md) for SDK setup and the four-second tone.

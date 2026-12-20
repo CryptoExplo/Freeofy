@@ -5,10 +5,14 @@ import android.app.*
 import android.content.*
 import android.net.*
 import android.os.IBinder
-import androidx.datastore.preferences.core.edit
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 fun Context.startTransfers() {
@@ -28,7 +32,9 @@ class DownloadService : Service() {
     private val dao by lazy { db.catalog() }
     private val library by lazy { Library(this) }
     private var worker: Job? = null
-    private var lastStart = 0
+    @Volatile private var lastStart = 0
+    private val metadata = Mutex()
+    private val lastNotice = AtomicLong(0)
     private val stop = AtomicBoolean(false)
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -47,37 +53,58 @@ class DownloadService : Service() {
             worker = scope.launch {
                 library.recover()
                 while (isActive && !stop.get()) {
-                    val job = db.runInTransaction<Transfer?> {
-                        dao.next()?.also { dao.status(it.id, "Running") }
-                    }
-                    if (job == null) {
-                        val observed = lastStart
-                        if (dao.next() != null) continue
-                        if (withContext(Dispatchers.Main) {
-                                if (lastStart != observed) false else {
-                                    worker = null
-                                    stopSelfResult(observed)
-                                }
-                            }) break
-                        continue
-                    }
-                    try {
-                        download(job)
-                    } catch (e: Exception) {
-                        val failure = classify(e)
-                        db.runInTransaction {
-                            if (dao.job(job.id)?.state == "Running") {
-                                val pause = failure in setOf(Problem.FOLDER, Problem.LIMIT, Problem.SPACE,
-                                    Problem.NETWORK, Problem.INTERRUPTED)
-                                dao.status(job.id, if (pause) "Paused" else "Failed", failure.label)
-                                if (pause) dao.pauseAll(failure.label)
+                    drainQueue(::capacity, ::claim, ::runJob)
+                    val observed = lastStart
+                    if (dao.next() != null) continue
+                    if (withContext(Dispatchers.Main) {
+                            if (lastStart != observed) false else {
+                                worker = null
+                                stopSelfResult(observed)
                             }
-                        }
-                    }
+                        }) break
                 }
             }
         }
         return START_NOT_STICKY
+    }
+
+    private suspend fun capacity(): Int {
+        val requested = settings.data.first()[slotsKey] ?: MAX_SONGS
+        val manager = getSystemService(ConnectivityManager::class.java)
+        val caps = manager.getNetworkCapabilities(manager.activeNetwork)
+        val unmetered = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        val fixture = BuildConfig.DEBUG && testProvider != null
+        return songLimit(requested, unmetered || fixture)
+    }
+
+    private fun claim(active: List<Transfer>): Transfer? = db.runInTransaction<Transfer?> {
+        if (stop.get()) return@runInTransaction null
+        val next = if (active.isEmpty()) dao.next()
+            else dao.nextSong(requireNotNull(active.first().batch), active.map { it.id })
+        next?.also { dao.status(it.id, "Running") }
+    }
+
+    private suspend fun runJob(job: Transfer) {
+        try {
+            download(job)
+        } catch (e: Exception) {
+            val failure = classify(e)
+            db.runInTransaction {
+                if (dao.job(job.id)?.state == "Running") {
+                    val pause = failure in setOf(Problem.FOLDER, Problem.LIMIT, Problem.SPACE,
+                        Problem.NETWORK, Problem.INTERRUPTED)
+                    dao.status(job.id, if (pause) "Paused" else "Failed", failure.label)
+                    if (pause) {
+                        dao.pauseAll(failure.label)
+                        if (failure == Problem.LIMIT || failure == Problem.SPACE || failure == Problem.FOLDER)
+                            job.batch?.let { dao.pauseBatch(it, failure.label) }
+                    }
+                }
+            }
+        } finally {
+            transferProgress.update { it - job.id }
+        }
     }
 
     private suspend fun download(job: Transfer) {
@@ -99,27 +126,43 @@ class DownloadService : Service() {
         }
         check(true)
         val previous = job.target?.let { dao.track(it) }
-        val id = job.youtube ?: timed("search") { provider.search(requireNotNull(previous?.query)).firstOrNull()?.id }
+        // The source extractor shares player state. Serialize lookups while independent
+        // media responses stream on the bounded IO workers.
+        val id = job.youtube ?: metadata.withLock {
+            check(true)
+            timed("search") { provider.search(requireNotNull(previous?.query)).firstOrNull()?.id }
+        }
             ?: throw Failure(Problem.NO_RESULT)
         db.runInTransaction {
             check(true)
-            dao.put(job.copy(youtube = id, state = "Running"))
+            if (job.youtube == null) dao.resolved(job.id, id)
         }
         val scratch = File(cacheDir, job.id).apply { mkdirs() }
         val audio = File(scratch, "a.mp4")
         val video = File(scratch, "v.mp4")
         val output = File(scratch, "ready.mp4")
         var percent = -1
+        var shown = 0L
+        suspend fun resolve() = metadata.withLock {
+            check(true)
+            timed("resolve") { provider.resolve(id) }
+        }
         fun progress(n: Int) {
             check()
-            if (n != percent) {
-                percent = n
-                dao.progress(job.id, n)
-                getSystemService(NotificationManager::class.java).notify(42, notice("${phase(n)} · $n%"))
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (n == percent || (now - shown < 300 && phase(n) == phase(percent))) return
+            shown = now
+            percent = n
+            transferProgress.update { it + (job.id to n) }
+            val lastUpdate = lastNotice.get()
+            if (now - lastUpdate >= 1000 && lastNotice.compareAndSet(lastUpdate, now)) {
+                val active = transferProgress.value.size
+                val message = if (active > 1) "Importing $active songs" else "${phase(n)} · $n%"
+                getSystemService(NotificationManager::class.java).notify(42, notice(message))
             }
         }
         try {
-            var sources = timed("resolve") { provider.resolve(id) }
+            var sources = resolve()
             repeat(2) { attempt ->
                 try {
                     val combined = sources.combined.firstOrNull()
@@ -153,7 +196,12 @@ class DownloadService : Service() {
                     progress(85)
                     val hit = sources.hit
                     val art = timed("artwork") {
-                        hit.image?.let { runCatching { library.art(Youtube.image(it).inputStream()) }.getOrNull() }
+                        hit.image?.let {
+                            try { library.art(Youtube.image(it).inputStream()) }
+                            catch (e: Failure) { if (e.problem == Problem.LIMIT) throw e else null }
+                            catch (_: IOException) { null }
+                            catch (_: IllegalArgumentException) { null }
+                        }
                     }
                     val track = Track(id = previous?.id ?: uuid(), title = hit.title, artist = hit.artist,
                         video = job.video, source = previous?.source, query = previous?.query, art = art)
@@ -165,7 +213,7 @@ class DownloadService : Service() {
                     if (attempt > 0 || e.problem != Problem.UNAVAILABLE) throw e
                     delay(1500)
                     check(true)
-                    sources = timed("resolve") { provider.resolve(id) }
+                    sources = resolve()
                 }
             }
         } finally {

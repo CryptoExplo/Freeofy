@@ -60,6 +60,86 @@ class UpdateTest {
         }
     }
 
+    @Test fun batchQueue() {
+        val memory = Room.inMemoryDatabaseBuilder(ctx, Store::class.java).build()
+        try {
+            val d = memory.catalog()
+            memory.runInTransaction {
+                repeat(801) { i ->
+                    val state = when (i) {
+                        0, 1 -> "Completed"
+                        2 -> "Paused"
+                        else -> "Queued"
+                    }
+                    d.put(Track(id = "t$i", video = false, title = "$i", artist = "Test",
+                        asset = if (i < 2) "saved$i" else null))
+                    d.put(Transfer(id = "j$i", root = "tree", video = false, title = "$i",
+                        artist = "Test", youtube = null, batch = "a", target = "t$i", state = state, created = 1L))
+                }
+            }
+            Assert.assertEquals(0, d.resumeBatch("a", "wrong folder"))
+            Assert.assertEquals(1, d.resumeBatch("a", "tree"))
+            Assert.assertEquals("j2", d.next()!!.id)
+            d.status("j2", "Running")
+            d.resolved("j2", "first")
+            Assert.assertEquals("j3", d.nextSong("a", listOf("j2"))!!.id)
+            Assert.assertNull(d.nextSong("b", listOf("j2")))
+            d.status("j3", "Running")
+            d.status("j4", "Canceled")
+            d.status("j5", "Failed")
+            d.pauseBatch("a")
+            Assert.assertNull(d.next())
+            d.put(d.track("t6")!!.copy(asset = "correction"))
+            Assert.assertEquals(796, d.resumeBatch("a", "tree"))
+            Assert.assertEquals(0, d.resumeBatch("a", "tree"))
+            Assert.assertEquals("first", d.next()!!.youtube)
+            val counts = runBlocking { d.jobs().first() }.groupingBy { it.state }.eachCount()
+            Assert.assertEquals(mapOf("Completed" to 2, "Queued" to 796, "Canceled" to 1,
+                "Failed" to 1, "Paused" to 1), counts)
+            report("801 jobs verified. Resume preserves completed tracks, canceled jobs, failures and corrections.")
+        } finally { memory.close() }
+    }
+
+    @Test fun parallelImport() {
+        fixture()
+        val folder = root()
+        val batch = uuid()
+        val provider = Local().apply { block = true }
+        val items = List(6) { i ->
+            val track = Track(video = false, title = "Batch $i", artist = "Fixture", query = "Batch $i")
+            dao.put(track)
+            Transfer(root = folder, video = false, title = track.title, artist = track.artist,
+                youtube = null, target = track.id, batch = batch).also { dao.put(it) }
+        }
+        val before = dao.allAssets().size
+        DownloadService.testProvider = provider
+        try {
+            open()
+            ctx.startTransfers()
+            waitFor { provider.downloads.size >= 3 }
+            Assert.assertEquals(3, provider.downloads.size)
+            Assert.assertEquals(3, items.count { dao.job(it.id)?.state == "Running" })
+            click("Downloads")
+            click("Pause import")
+            waitFor { items.all { !File(ctx.cacheDir, it.id).exists() } }
+            Assert.assertEquals(before, dao.allAssets().size)
+            Assert.assertTrue(items.all { dao.job(it.id)?.state == "Paused" })
+            provider.block = false
+            click("Resume import")
+            waitFor(180) { items.all { dao.job(it.id)?.state == "Completed" } }
+            Assert.assertEquals(6, provider.queries.size)
+            Assert.assertEquals(6, provider.queries.toSet().size)
+            Assert.assertEquals(before + 6, dao.allAssets().size)
+            Assert.assertEquals(6, items.map { dao.asset(dao.track(it.target!!)!!.asset!!)!!.uri }.toSet().size)
+            Assert.assertTrue(items.all { dao.job(it.id)?.provisional == null })
+            report("Three simultaneous streams paused and cleaned up. Six downloads resumed into six verified files with no repeat searches.")
+        } finally {
+            provider.block = false
+            dao.pauseBatch(batch)
+            DownloadService.testProvider = null
+        }
+    }
+
     @Test fun legacyReimport() {
         val memory = Room.inMemoryDatabaseBuilder(ctx, Store::class.java).build()
         try {

@@ -13,6 +13,7 @@ val Context.settings by preferencesDataStore("settings")
 val folderKey = stringPreferencesKey("library")
 val wifiKey = booleanPreferencesKey("wifi")
 val pendingKey = stringPreferencesKey("pending")
+val slotsKey = intPreferencesKey("importParallelism")
 
 @Entity
 data class Track(
@@ -53,7 +54,7 @@ data class Asset(
     @Query("SELECT * FROM Track ORDER BY rowid") fun tracks(): Flow<List<Track>>
     @Query("SELECT * FROM Asset") fun assets(): Flow<List<Asset>>
     @Query("SELECT * FROM Playlist ORDER BY title") fun lists(): Flow<List<Playlist>>
-    @Query("SELECT * FROM Entry ORDER BY position, rowid") fun entries(): Flow<List<Entry>>
+    @Query("SELECT e.* FROM Entry e LEFT JOIN ImportRow r ON r.id=e.id ORDER BY e.position, COALESCE(r.rowid, e.rowid), e.rowid") fun entries(): Flow<List<Entry>>
     @Query("SELECT track FROM Favorite") fun favorites(): Flow<List<String>>
     @Query("SELECT * FROM Transfer ORDER BY created DESC") fun jobs(): Flow<List<Transfer>>
     @Query("SELECT * FROM Track WHERE id=:id") fun track(id: String): Track?
@@ -62,10 +63,21 @@ data class Asset(
     @Query("SELECT * FROM Track") fun allTracks(): List<Track>
     @Query("SELECT * FROM Transfer WHERE id=:id") fun job(id: String): Transfer?
     @Query("SELECT * FROM Transfer WHERE state='Queued' ORDER BY created, rowid LIMIT 1") fun next(): Transfer?
+    @Query("""SELECT * FROM Transfer WHERE state='Queued' AND batch=:batch AND video=0
+        AND id NOT IN (:busy) AND target NOT IN (SELECT target FROM Transfer WHERE id IN (:busy) AND target IS NOT NULL)
+        ORDER BY created, rowid LIMIT 1""")
+    fun nextSong(batch: String, busy: List<String>): Transfer?
+    @Query("UPDATE Transfer SET state='Paused',reason=:reason,progress=0 WHERE batch=:batch AND state IN ('Queued','Running')")
+    fun pauseBatch(batch: String, reason: String = "Paused by you")
+    @Query("""UPDATE Transfer SET state='Queued',reason='',progress=0
+        WHERE batch=:batch AND root=:root AND state='Paused'
+        AND target IN (SELECT id FROM Track WHERE asset IS NULL)
+        AND target NOT IN (SELECT target FROM Transfer WHERE target IS NOT NULL AND state IN ('Running','Queued'))""")
+    fun resumeBatch(batch: String, root: String): Int
     @Query("SELECT * FROM Transfer WHERE provisional IS NOT NULL") fun unfinished(): List<Transfer>
     @Query("UPDATE Transfer SET state='Paused',reason=:why WHERE state='Queued'") fun pauseAll(why: String)
     @Query("UPDATE Transfer SET state=:state,reason=:reason,progress=0 WHERE id=:id AND state!='Completed'") fun status(id: String, state: String, reason: String = "")
-    @Query("UPDATE Transfer SET progress=:value WHERE id=:id") fun progress(id: String, value: Int)
+    @Query("UPDATE Transfer SET youtube=:youtube WHERE id=:id AND state='Running'") fun resolved(id: String, youtube: String)
     @Query("UPDATE Transfer SET provisional=:uri WHERE id=:id") fun journal(id: String, uri: String?)
     @Query("SELECT * FROM Playback WHERE `key`=1") fun playback(): Playback?
     @Query("DELETE FROM Favorite WHERE track=:id") fun unfavorite(id: String)

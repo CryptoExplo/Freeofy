@@ -1,0 +1,1 @@
+Import up to three songs at once on unmetered Wi-Fi. Pause and resume a whole import from Downloads without selecting the CSV again. Active transfers appear first. Progress updates and large folder lookups use less work. Backup restore prefers the original path when several files match.

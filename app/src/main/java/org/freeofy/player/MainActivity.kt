@@ -78,7 +78,6 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     val lists by remember { dao.lists() }.collectAsStateWithLifecycle(emptyList())
     val favorites by remember { dao.favorites() }.collectAsStateWithLifecycle(emptyList())
     val entries by remember { dao.entries() }.collectAsStateWithLifecycle(emptyList())
-    val jobs by remember { dao.jobs() }.collectAsStateWithLifecycle(emptyList())
     val files = remember(assets) { assets.associateBy { it.id } }
     val songs = remember(tracks) { tracks.associateBy { it.id } }
     var page by rememberSaveable { mutableIntStateOf(if (shared == null) 0 else 1) }
@@ -339,10 +338,18 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                         withContext(Dispatchers.Main) { choose() }
                     }
                 }
-                2 -> Downloads(jobs, { job, state -> work {
+                2 -> Downloads(dao, root, songLimit(prefs[slotsKey] ?: MAX_SONGS, true),
+                    setSlots = { n -> work { ctx.settings.edit { it[slotsKey] = n } } },
+                    control = { batch, resume -> work {
+                        if (resume && root != null) {
+                            dao.resumeBatch(batch, root)
+                            ctx.startTransfers()
+                        } else if (!resume) dao.pauseBatch(batch)
+                    } },
+                    change = { job, state -> work {
                     dao.status(job.id, state)
                     if (state == "Queued") ctx.startTransfers()
-                } }, { job -> songs[job.target]?.let { replace(it) } })
+                } }, manual = { job -> songs[job.target]?.let { replace(it) } })
                 4 -> AppearanceScreen { page = 3 }
                 else -> Column(Modifier.verticalScroll(rememberScrollState())) {
                     Heading("Settings")
@@ -365,7 +372,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                         Switch(prefs[wifiKey] == true, { on -> work { ctx.settings.edit { it[wifiKey] = on } } })
                     }
                     Heading("About Freeofy")
-                    Text("0.1.1  ·  GPL-3.0-or-later\n\nPlayback, playlists and imports stay on this device. Search and saving send queries and video requests to YouTube and its media hosts. No account, ads or analytics. Use only authorized media.\n\nRemoving a playlist leaves your files intact. Clearing app data removes local edits and queues. Your selected folder and exported backups remain.", color = Muted)
+                    Text("${BuildConfig.VERSION_NAME}  ·  GPL-3.0-or-later\n\nPlayback, playlists and imports stay on this device. Search and saving send queries and video requests to YouTube and its media hosts. No account, ads or analytics. Use only authorized media.\n\nRemoving a playlist leaves your files intact. Clearing app data removes local edits and queues. Your selected folder and exported backups remain.", color = Muted)
                     Spacer(Modifier.height(24.dp))
                 }
             }

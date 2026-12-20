@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.*
@@ -104,20 +105,61 @@ import java.io.File
     }
 }
 
-@Composable fun Downloads(jobs: List<Transfer>, change: (Transfer,String) -> Unit, manual: (Transfer) -> Unit) {
-    Heading("Downloads")
-    if (jobs.isEmpty()) Text("Saved audio and video will appear here.", color = Muted)
-    else Text("${jobs.count { it.state == "Completed" }} of ${jobs.size} complete · ${jobs.count { it.state == "Failed" }} failed", color = Muted)
+@Composable fun Downloads(dao: Catalog, root: String?, slots: Int, setSlots: (Int) -> Unit,
+                          control: (String, Boolean) -> Unit, change: (Transfer,String) -> Unit,
+                          manual: (Transfer) -> Unit) {
+    val jobs by remember(dao) { dao.jobs() }.collectAsStateWithLifecycle(emptyList())
+    val ordered = remember(jobs) {
+        jobs.sortedBy { when (it.state) {
+            "Running" -> 0
+            "Failed" -> 1
+            "Paused" -> 2
+            "Queued" -> 3
+            else -> 4
+        } }
+    }
+    val batches = remember(jobs, root) {
+        jobs.filter { it.batch != null && it.root == root }.groupBy { requireNotNull(it.batch) }
+            .filterValues { batch -> batch.any { it.state in setOf("Queued", "Running", "Paused") } }
+    }
     LazyColumn {
-        items(jobs, key = { it.id }) { job ->
+        item("summary") {
+            Heading("Downloads")
+            if (jobs.isEmpty()) Text("Saved audio and video will appear here.", color = Muted)
+            else Text("${jobs.count { it.state == "Completed" }} of ${jobs.size} complete · ${jobs.count { it.state == "Failed" }} failed", color = Muted)
+            if (batches.isNotEmpty()) {
+                Text("Songs at once on unmetered Wi-Fi", Modifier.padding(top = 12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (n in 1..MAX_SONGS) FilterChip(slots == n, { setSlots(n) }, { Text(n.toString()) })
+                }
+                Text("Other connections use one at a time. Changes apply as songs finish.", color = Muted)
+            }
+        }
+        items(batches.keys.toList(), key = { "batch-$it" }) { id ->
+            val batch = batches.getValue(id)
+            val active = batch.count { it.state == "Running" }
+            val paused = batch.count { it.state == "Paused" }
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                Text("Import · ${batch.count { it.state == "Completed" }} of ${batch.size} saved · $active active", color = Lilac)
+                Text(batch.last().title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (active == 0 || paused > 0) Button({ control(id, true) }) { Text("Resume import") }
+                    if (active > 0 || batch.any { it.state == "Queued" })
+                        OutlinedButton({ control(id, false) }) { Text("Pause import") }
+                }
+            }
+        }
+        items(ordered, key = { it.id }) { job ->
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(Rounded).background(Panel).padding(14.dp)) {
                 Text(job.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text((if (job.video) "Video" else "Audio") + " · " +
-                    (if (job.state == "Running") "${phase(job.progress)} · ${job.progress}%" else job.state), color = Lilac)
+                val kind = if (job.video) "Video" else "Audio"
                 if (job.state == "Running") {
-                    if (job.progress <= 1) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    else LinearProgressIndicator({ job.progress / 100f }, Modifier.fillMaxWidth())
-                }
+                    val progress by transferProgress.collectAsStateWithLifecycle()
+                    val value = progress[job.id] ?: job.progress
+                    Text("$kind · ${phase(value)} · $value%", color = Lilac)
+                    if (value <= 1) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else LinearProgressIndicator({ value / 100f }, Modifier.fillMaxWidth())
+                } else Text("$kind · ${job.state}", color = Lilac)
                 if (job.reason.isNotEmpty()) Text(job.reason, color = Muted)
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     if (job.state in listOf("Queued","Running")) TextButton({ change(job, "Paused") }) { Text("Pause") }

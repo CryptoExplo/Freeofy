@@ -1,20 +1,22 @@
-# Freeofy 0.1.1 for Android
+# Freeofy 0.1.2 for Android
 
 Freeofy opens on a local audio and video library. It runs without the Play Store, Google Play Services, an account, or a Freeofy server. The YouTube features require internet access. This is a development build. See [device evidence and open gates](verification/REPORT.md), [privacy](PRIVACY.md), and [source and license notes](NOTICE.md).
 
-## Update from 0.1.0
+## Update from 0.1.0, 0.1.1 or the 0.1.2 preview
 
-Open **Freeofy-0.1.1-debug.apk** in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. Room adds a Spotify identity table during upgrade. No new permissions are required.
+Open **Freeofy-0.1.2-debug.apk** (build 4) in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. The 0.1.1 database is unchanged. Upgrading from 0.1.0 adds a Spotify identity table. No new permissions are required.
+
+For an import in progress, open **Downloads → Resume import** on unmetered Wi-Fi. The default is three songs at once. Select one or two for a slower connection or if the provider limits requests. New limits apply as active songs finish. Other networks use one song at a time. Wi-Fi only mode is still respected. The app keeps completed songs and restarts any interrupted file. There is no need to select the CSV again. Failed and canceled items stay separate for individual retry.
 
 ## Try it
 
 Choose **Library → Choose library folder**. Select a writable local subfolder. On older Android versions you may need **Show internal storage** in the picker's overflow menu. Folder selection indexes supported existing files in place. **Import music** copies selected files into the tree. Settings can rescan after a file move or reselect unavailable storage.
 
-Tap a track to play, tap the mini-player for the queue, or use the row menu for favorites, playlists and edits. Audio uses a Media3 session. Video pauses when the app goes into the background. Export a JSON backup from Settings, then copy the ordinary media separately. Save relative M3U8 exports at the root of the selected folder. Restore JSON after rescanning the copied media.
+Tap a track to play, tap the mini-player for the queue, or use the row menu for favorites, playlists and edits. Audio uses a Media3 session. Video pauses when the app goes into the background. Export a JSON backup from Settings, then copy the ordinary media separately. Save relative M3U8 exports at the root of the selected folder. Restore JSON after rescanning the copied media. If the backup is restored first, a later scan prefers a matching file at the original path before using a byte-identical copy elsewhere.
 
 **Settings → Appearance & layout** changes the theme, accent, type, list or grid, library sorting and initial media tab, navigation order, mini-player, Now Playing and search results. Swipe the section selectors horizontally for more groups. Grid columns are a maximum. Fewer columns fit when space is limited or the font is large. Recently added uses local track insertion order. Playlist order stays manual. Reset appearance only clears appearance preferences.
 
-**Search** accepts words and HTTPS YouTube links, including individual watch links with playlist parameters. Saving queues an AAC/M4A or H.264/AAC MP4 in the chosen tree. The Android foreground service processes one item at a time. Pause or cancel in Downloads. Retry starts that item again. The progress indicator includes preparation and destination verification. Verified, seekable audio-only AAC in MP4 can be copied without remuxing. Combined files and separate video streams keep their original samples when muxed. Debug builds log local stage times, byte counts and throughput under FreeofyTiming. No cookies supplied by users, remote resolver, runtime code installation or extractor self-update. Only use media and services you are authorized to access and save. The release still needs terms and F-Droid review.
+**Search** accepts words and HTTPS YouTube links, including individual watch links with playlist parameters. Saving queues an AAC/M4A or H.264/AAC MP4 in the chosen tree. The Android foreground service overlaps up to three audio transfers from one import on unmetered Wi-Fi. Individual saves and videos run one at a time. Pause or cancel in Downloads. Retry starts that item again. The progress indicator includes preparation and destination verification. Verified, seekable audio-only AAC in MP4 can be copied without remuxing. Combined files and separate video streams keep their original samples when muxed. Debug builds log local stage times, byte counts and throughput under FreeofyTiming. No cookies supplied by users, remote resolver, runtime code installation or extractor self-update. Only use media and services you are authorized to access and save. The release still needs terms and F-Droid review.
 
 ## Command line build
 
@@ -38,7 +40,7 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.1, code 2. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.2, code 4. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
 
 ## Migration formats
 

@@ -1,0 +1,27 @@
+PASS    AppearanceTest.accents
+PASS    AppearanceTest.defaultsAndRecovery
+PASS    AppearanceTest.resetIsIsolated
+OPT-IN  LiveTest.media
+OPT-IN  LiveTest.catalog
+PASS    QueueTest.boundedImport801
+PASS    QueueTest.meteredMobileAndWifiLimits
+PASS    QueueTest.refillBeforeSlowJobAndKeepStandaloneExclusive
+PASS    RulesTest.spotify
+PASS    RulesTest.storage
+PASS    RulesTest.videoLinks
+PASS    RulesTest.bounds
+PASS    RulesTest.networkPolicy
+PASS    RulesTest.excelFormats
+PASS    RulesTest.appleReferences
+PASS    RulesTest.csv
+PASS    RulesTest.bulk
+PASS    RulesTest.spotifyCsv
+PASS    RulesTest.reviewAndRemap
+PASS    RulesTest.mediaRange
+PASS    TransferTest.completeFallbackOverwritesPrefix
+PASS    TransferTest.refuseChangedOrPartialBodies
+PASS    TransferTest.conditionalResume
+PASS    TransferTest.cancellationDoesNotRestart
+
+801 simulated songs, delay=6ms each, slots=1, peak=1, elapsed=12577ms
+801 simulated songs, delay=6ms each, slots=3, peak=3, elapsed=4176ms

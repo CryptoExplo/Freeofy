@@ -93,6 +93,30 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
         val seen = mutableSetOf<String>()
         val excluded = dao.unfinished().mapNotNull { it.provisional }.toSet()
         var failed = 0
+        val alternatives = mutableListOf<() -> Unit>()
+        fun index(file: DocumentFile, path: String, hash: String) {
+            val uri = file.uri.toString()
+            try {
+                val previous = byUri[uri]?.takeIf { it.hash == hash }
+                    ?: byHash[hash]?.singleOrNull()?.takeIf { it.id !in seen && (it.root != root ||
+                        DocumentFile.fromSingleUri(ctx, it.uri.toUri())?.exists() == false) }
+                if (previous != null) {
+                    val verified = if (previous.uri.isEmpty()) {
+                        val (detected, fileAsset) = read(file.uri, path, root, hash, file.length())
+                        require(restored[previous.id].orEmpty().all { it.video == detected.video })
+                        fileAsset.copy(id = previous.id)
+                    } else previous
+                    dao.put(verified.copy(root = root, uri = uri, path = path, present = true,
+                        owned = previous.owned && previous.uri == uri))
+                    seen += previous.id
+                } else {
+                    val (track, asset) = read(file.uri, path, root, hash, file.length())
+                    db.runInTransaction { dao.put(asset); dao.put(track) }
+                    seen += asset.id
+                }
+            } catch (e: SecurityException) { throw e }
+            catch (_: Exception) { failed++ }
+        }
         fun walk(dir: DocumentFile, prefix: String, depth: Int) {
             require(depth <= 48)
             for (file in dir.listFiles()) {
@@ -106,28 +130,18 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
                 if (uri in excluded || !Regex("(?i).+\\.(mp3|m4a|aac|flac|ogg|opus|wav|mp4|webm|mkv|3gp|m4v)").matches(name)) continue
                 try {
                     val hash = requireNotNull(resolver.openInputStream(file.uri)).digest()
-                    val previous = byUri[uri]?.takeIf { it.hash == hash }
-                        ?: byHash[hash]?.singleOrNull()?.takeIf { it.id !in seen && (it.root != root ||
-                            DocumentFile.fromSingleUri(ctx, it.uri.toUri())?.exists() == false) }
-                    if (previous != null) {
-                        val verified = if (previous.uri.isEmpty()) {
-                            val (detected, fileAsset) = read(file.uri, path, root, hash, file.length())
-                            require(restored[previous.id].orEmpty().all { it.video == detected.video })
-                            fileAsset.copy(id = previous.id)
-                        } else previous
-                        dao.put(verified.copy(root = root, uri = uri, path = path, present = true,
-                            owned = previous.owned && previous.uri == uri))
-                        seen += previous.id
-                    } else {
-                        val (track, asset) = read(file.uri, path, root, hash, file.length())
-                        db.runInTransaction { dao.put(asset); dao.put(track) }
-                        seen += asset.id
-                    }
+                    val missing = byHash[hash]?.singleOrNull()
+                    if (missing != null && missing.uri.isEmpty() && missing.id !in seen && missing.path != path) {
+                        // A later directory may contain the original file. Only use a
+                        // byte-identical copy for recovery if that path was not found.
+                        alternatives += { index(file, path, hash) }
+                    } else index(file, path, hash)
                 } catch (e: SecurityException) { throw e }
                 catch (_: Exception) { failed++ }
             }
         }
         walk(tree, "", 0)
+        alternatives.forEach { it() }
         folder(root)
         known.filter { it.id !in seen && it.present }.forEach { dao.put(it.copy(present = false)) }
         failed
@@ -143,6 +157,37 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
             val (track, _) = read(uri, name, root, uuid(), stage.length())
             publish(root, stage, track, name.substringAfterLast('.'), file.type ?: "application/octet-stream")
         } finally { stage.delete() }
+    }
+
+    // DocumentFile.findFile normally queries each child's name separately. Fetch names
+    // and IDs together, especially for the growing artist and album directories.
+    private fun childIds(parent: DocumentFile): Map<String, String>? {
+        val id = DocumentsContract.Document.COLUMN_DOCUMENT_ID
+        val name = DocumentsContract.Document.COLUMN_DISPLAY_NAME
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(parent.uri,
+            DocumentsContract.getDocumentId(parent.uri))
+        return try {
+            resolver.query(uri, arrayOf(id, name), null, null, null)?.use { rows ->
+                val idColumn = rows.getColumnIndexOrThrow(id)
+                val nameColumn = rows.getColumnIndexOrThrow(name)
+                val names = mutableMapOf<String, String>()
+                while (rows.moveToNext()) {
+                    val label = rows.getString(nameColumn) ?: return null
+                    names[label] = rows.getString(idColumn) ?: return null
+                }
+                if (rows.extras.getBoolean(DocumentsContract.EXTRA_LOADING)) null else names
+            }
+        } catch (e: SecurityException) { throw e }
+          catch (_: RuntimeException) { null } // Fall back for providers without this projection.
+    }
+
+    private fun subfolder(parent: DocumentFile, name: String): DocumentFile {
+        val ids = childIds(parent)
+        val existing = if (ids == null) parent.findFile(name) else ids[name]?.let { id ->
+            parent.listFiles().firstOrNull { DocumentsContract.getDocumentId(it.uri) == id }
+                ?: parent.findFile(name)
+        }
+        return requireNotNull(existing ?: parent.createDirectory(name)).also { require(it.isDirectory) }
     }
 
     suspend fun publish(root: String, stage: File, track: Track, extension: String, mime: String,
@@ -162,14 +207,13 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
             if (capacity != null && capacity > 0 && capacity < stage.length()) throw Failure(Problem.SPACE)
             val parts = if (track.video) listOf("Video", segment(track.artist))
                 else listOf("Audio", segment(track.artist), segment(track.album.ifBlank { "Unknown Album" }))
-            val dir = parts.fold(tree) { parent, part ->
-                requireNotNull(parent.findFile(part) ?: parent.createDirectory(part)).also { require(it.isDirectory) }
-            }
+            val dir = parts.fold(tree, ::subfolder)
+            val names = childIds(dir)
             val ext = segment(extension).lowercase()
             val base = segment(track.title)
             var name = "$base.$ext"
             var suffix = 0
-            while (dir.findFile(name) != null) name = "$base -${++suffix}.$ext"
+            while (names?.containsKey(name) ?: (dir.findFile(name) != null)) name = "$base -${++suffix}.$ext"
             val dest = dir.createFile(mime, name) ?: throw IOException()
             var committed = false
             try {
