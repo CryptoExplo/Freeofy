@@ -72,5 +72,15 @@ dialog::backdrop { background: #03060eb8 }
 dialog h2 { margin-top: 0; overflow-wrap: anywhere }
 dialog button, dialog input { width: 100%; margin-top: 8px }
 dialog button { background: #ffffff08; overflow-wrap: anywhere }
+#transfer { display: flex; align-items: center; justify-content: space-between; margin: 0 5%; padding: 4px 15px; background: #187bff25; color: var(--blue); border-radius: 12px }
+#transfer[hidden] { display: none }
+dialog.wide { width: min(550px,90vw) }
+dialog .actions { display: flex; gap: 8px }
+dialog .hit { padding: 14px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere }
+dialog .hit p { margin: 4px 0 }
+dialog .hit button { padding: 8px 14px }
+dialog input { color: white }
+dialog input::placeholder { color: var(--dim) }
+dialog .error { color: #ffb9a8 }
 output { position: fixed; bottom: 112px; left: 50%; transform: translateX(-50%); padding: 14px 22px; width: max-content; max-width: 80% }
 @media (max-height: 650px) { aside { padding-top: 12px } .brand, .section { margin-block: 5px } nav button { padding-block: 8px } }

@@ -162,6 +162,16 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
         failed
     }
 
+    internal suspend fun importSynced(root: String, stage: File, title: String, artist: String): Track {
+        val (detected, _) = read(Uri.fromFile(stage), stage.name, root, uuid(), stage.length(), extractArt = false)
+        val track = detected.copy(title = title.ifBlank { detected.title }, artist = artist.ifBlank { detected.artist })
+        val mime = if (stage.extension == "webm" && !track.video) "audio/webm" else
+            android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(stage.extension) ?: "application/octet-stream"
+        val job = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]!!
+        publish(root, stage, track, stage.extension, mime, check = { if (!job.isActive) throw kotlinx.coroutines.CancellationException() })
+        return track
+    }
+
     suspend fun copy(uri: Uri, root: String) {
         val file = requireNotNull(DocumentFile.fromSingleUri(ctx, uri))
         val name = file.name ?: error("Missing filename")

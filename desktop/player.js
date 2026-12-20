@@ -4,6 +4,8 @@ const $ = id => document.getElementById(id)
 const media = $('media')
 const dialog = $('dialog')
 const icons = {
+  download: 'M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4',
+  phone: 'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M11 18h2',
   library: 'M4 4v16M9 4v16M14 5l5 15', music: 'M9 17V5l12-2v12M9 17a3 3 0 1 1-3-3h3M21 15a3 3 0 1 1-3-3h3',
   video: 'M3 5h18v14H3zM10 9l5 3-5 3z', heart: 'M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5Z',
   disc: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
@@ -51,6 +53,7 @@ function notice(message, persistent = false) {
   if (!persistent) timer = setTimeout(() => { $('notice').hidden = true }, 4700)
 }
 function popup(title, body, choices) {
+  dialog.classList.remove('wide')
   dialog.replaceChildren(el('h2', title))
   if (body) dialog.append(body)
   for (const [label, action] of choices) {
@@ -108,6 +111,7 @@ async function openFolder(choose) {
     $('folder').title = 'Change library folder'
     navigate('Library')
     updatePlayer()
+    setTimeout(automaticSync, 500)
     if (data.skipped) notice('Skipped ' + data.skipped + ' unreadable folders.')
   } catch { notice('Could not read the folder. Reconnect the drive or choose another folder.') }
   finally { busy = false }
@@ -184,7 +188,8 @@ function render() {
   $('welcome').hidden = !!key
   $('search').disabled = !key
   $('heading').hidden = !key
-  for (const id of ['new', 'rescan', 'restore']) $(id).disabled = !key
+  for (const id of ['new', 'restore']) $(id).disabled = !key
+  for (const id of ['youtube', 'phone', 'rescan']) $(id).disabled = !key || busy && !$('transfer').hidden
   $('views').replaceChildren()
   $('lists').replaceChildren()
   for (const [name, glyph] of Object.entries(views)) {
@@ -357,7 +362,7 @@ $('edit').onclick = () => editList(group)
 $('start').onclick = $('folder').onclick = () => openFolder(true)
 $('rescan').onclick = () => openFolder(false)
 $('about').onclick = () => popup('Freeofy Desktop', el('p',
-  'Version 0.1.0 · AGPL-3.0-only. Your library and playlists stay on this computer. Source opens in your browser.'),
+  'Version 0.2.0-dev · AGPL-3.0-only. YouTube requests use your installed yt-dlp. Optional phone sync shares media and favorites over your local network. Source opens in your browser.'),
   [['View source', freeofy.source], ['Read license', freeofy.license]])
 $('restore').onclick = async () => {
   if (busy) return
@@ -378,6 +383,130 @@ $('restore').onclick = async () => {
     }]])
   } catch { notice('Choose a Freeofy version 1 JSON backup up to 16 MB.') }
 }
+let phoneStatus = ''
+freeofy.onProgress(message => { $('progress').textContent = message })
+$('cancel').onclick = () => freeofy.cancel()
+async function transfer(data, automatic = false) {
+  if (busy || !key) return
+  busy = true
+  $('transfer').hidden = false
+  $('progress').textContent = data.mode === 'phone' ? 'Checking phone…' : 'Contacting YouTube…'
+  for (const id of ['youtube', 'phone', 'rescan', 'folder']) $(id).disabled = true
+  const before = new Set(favorites)
+  try {
+    if (data.mode === 'phone') Object.assign(data, { favorites: [...before], baseline: state.syncedFavorites || [] })
+    const result = await freeofy.transfer(data)
+    if (data.mode === 'phone') phoneStatus = result.error || result.message
+    if (result.error) {
+      if (!automatic) notice(result.error)
+      return
+    }
+    if (result.results) return youtubeDialog(data.query, result.results)
+    for (const track of result.added || []) {
+      index.set(track.id, track)
+      tracks.push(track)
+    }
+    if (result.next) {
+      for (const [id, on] of result.changes) {
+        if (before.has(id) !== favorites.has(id)) continue
+        if (on) favorites.add(id)
+        else favorites.delete(id)
+      }
+      state.syncedFavorites = result.next
+      state.labels = [...new Map([...state.labels, ...result.labels])]
+      applyLabels()
+      save()
+    }
+    if (result.added?.length || result.changes?.length) {
+      tracks.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }))
+      render()
+    }
+    if (!automatic || result.received || result.sent) notice(result.message)
+  } catch { notice('Transfer interrupted. Check storage and try again.') }
+  finally {
+    busy = false
+    $('transfer').hidden = true
+    for (const id of ['youtube', 'phone', 'rescan', 'folder']) $(id).disabled = false
+  }
+}
+function field(name, value, length) {
+  const input = el('input')
+  input.placeholder = name
+  input.setAttribute('aria-label', name)
+  input.value = value || ''
+  input.maxLength = length
+  return input
+}
+function youtubeDialog(query = '', results) {
+  const body = el('div')
+  const input = field('Keywords or YouTube video link', query, 500)
+  const search = button('search', 'Search YouTube', () => start('search'), 'Search YouTube')
+  search.className = 'primary'
+  function start(mode, id) {
+    dialog.close()
+    transfer({ query: id ? 'https://youtu.be/' + id : input.value.trim(), mode })
+  }
+  function formats(id) {
+    const row = el('div')
+    row.className = 'actions'
+    for (const [mode, name] of [['audio', 'Save audio'], ['video', 'Save video']]) {
+      row.append(button('download', name, () => start(mode, id), name))
+    }
+    return row
+  }
+  const direct = formats()
+  input.oninput = () => {
+    direct.hidden = !input.value.trim().startsWith('https://')
+    search.disabled = !input.value.trim()
+  }
+  input.oninput()
+  input.onkeydown = event => { if (event.key === 'Enter') search.click() }
+  body.append(input, search, direct, el('p', 'Requires yt-dlp and Deno or Node.js. Only save media you’re authorized to download.'))
+  if (results && !results.length) body.append(el('p', 'No videos found. Try another search.'))
+  for (const hit of results || []) {
+    const row = el('div')
+    row.className = 'hit'
+    row.append(el('strong', hit.title), el('p', [hit.channel, hit.duration && clock(hit.duration)].filter(Boolean).join(' · ')), formats(hit.id))
+    body.append(row)
+  }
+  popup('YouTube', body, [])
+  dialog.classList.add('wide')
+  dialog.scrollTop = 0
+  input.focus()
+}
+$('youtube').onclick = () => youtubeDialog($('search').value)
+$('phone').onclick = async () => {
+  const saved = await freeofy.phoneState()
+  const body = el('div')
+  const choices = []
+  if (saved.other || saved.error) body.append(el('p', saved.error || 'Paired with another library. Select it to resume.'))
+  else {
+    const host = field('Phone IPv4 address', saved.host, 15)
+    const code = field('Eight-digit pairing code', '', 8)
+    code.inputMode = 'numeric'
+    body.append(el('p', saved.host ? phoneStatus || (saved.auto ? 'Automatic sync is on.' : 'Review your first sync.') :
+      'On the same Wi-Fi, open Freeofy on Android and choose Settings → Pair desktop. Enter the address and code shown there.'), host)
+    if (!saved.host) body.append(code)
+    if (!saved.persistent) body.append(el('p', 'No secure keyring available. Pairing will last only for this session.'))
+    body.append(el('p', 'While both apps are open, missing files copy both ways and favorites stay in sync. Playlists and albums stay local.'))
+    choices.push([saved.host ? 'Sync now' : 'Pair phone', () => transfer({ mode: 'phone', host: host.value.trim(), code: code.value.trim() })])
+  }
+  if (saved.host || saved.other || saved.error) choices.push(['Forget phone', async () => {
+    if (await freeofy.forget()) {
+      delete state.syncedFavorites
+      phoneStatus = ''
+      save()
+      notice('Forgot phone. Choose Unlink desktop on Android before pairing again.')
+    }
+  }])
+  popup('Phone sync', body, choices)
+}
+async function automaticSync() {
+  if (busy || !key || dialog.open) return
+  const saved = await freeofy.phoneState()
+  if (saved.auto && !busy && !dialog.open) await transfer({ mode: 'phone' }, true)
+}
+setInterval(automaticSync, 45000)
 render()
 updatePlayer()
 openFolder(false)

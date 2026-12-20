@@ -10,8 +10,7 @@ const types = new Map(Object.entries({
   '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.ogv': 'video/ogg'
 }))
 
-async function scan(root) {
-  const { parseFile } = await import('music-metadata')
+async function listMedia(root) {
   const tracks = []
   let skipped = 0
   async function walk(dir) {
@@ -30,6 +29,14 @@ async function scan(root) {
     }
   }
   await walk(root)
+  return { tracks, skipped }
+}
+
+async function scan(root, known = new Set()) {
+  const { parseFile } = await import('music-metadata')
+  const result = await listMedia(root)
+  const { skipped } = result
+  const tracks = result.tracks.filter(t => !known.has(t.id))
   const pending = tracks.values()
   async function readTags() {
     for (const track of pending) {
@@ -123,4 +130,4 @@ function importBackup(data, tracks) {
   }
 }
 
-module.exports = { scan, mediaResponse, importBackup }
+module.exports = { scan, listMedia, mediaResponse, importBackup }

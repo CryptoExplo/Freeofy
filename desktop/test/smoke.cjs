@@ -43,12 +43,20 @@ app.on('browser-window-created', (_, window) => {
     try {
       await waitFor('!busy && !welcome.hidden')
       assert.equal(await run('tracks.length'), 0)
+      assert.equal(await run('$("youtube").disabled && $("phone").disabled'), true)
       if (process.env.FREEOFY_TEST_SCREEN) {
         await delay(700)
         fs.writeFileSync(process.env.FREEOFY_TEST_SCREEN, (await page.capturePage()).toPNG())
       }
       await run('start.click()')
       await waitFor('tracks.length === 2 && document.querySelectorAll(".row").length === 2')
+      await run('$("youtube").click()')
+      await waitFor('dialog.open && dialog.querySelector("input") !== null')
+      await run('dialog.querySelector("input").value = "https://youtu.be/abcdefghijk"; dialog.querySelector("input").oninput()')
+      assert.equal(await run('dialog.querySelector(".actions").hidden'), false)
+      await run('dialog.close(); $("phone").click()')
+      await waitFor('dialog.open && dialog.querySelectorAll("input").length === 2')
+      await run('dialog.close()')
       await run('document.querySelector(".row button").click()')
       await waitFor('media.currentTime > 0 && !media.paused')
       await run('seek.value = 500; seek.oninput()')

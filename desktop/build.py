@@ -19,7 +19,8 @@ RUNTIMES = {
     "linux": "fac4e412c83c71d4fe78c098aba46486db84e76e7511bce28dfe914ee2c737a3",
 }
 APP = ["index.html", "style.css", "mark.svg", "player.js", "main.cjs",
-       "preload.cjs", "library.cjs", "package.json"]
+       "preload.cjs", "library.cjs", "package.json", "media-files.cjs",
+       "youtube.cjs", "sync.cjs", "transfers.cjs"]
 
 
 def digest(file):

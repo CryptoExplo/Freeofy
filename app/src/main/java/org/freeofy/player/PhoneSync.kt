@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package org.freeofy.player
+
+import android.content.Context
+import android.os.SystemClock
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import androidx.core.net.toUri
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.*
+import java.net.*
+import java.security.*
+import java.security.cert.X509Certificate
+import javax.net.ssl.*
+
+internal val syncRoot = stringPreferencesKey("desktopRoot")
+internal val syncPeer = stringPreferencesKey("desktopPeer")
+private const val PORT = 39521
+private const val KEY = "FreeofySyncTLS"
+private val formats = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "mp4", "webm", "m4v")
+private const val MAX_SYNC_FILE = 16L * 1024 * 1024 * 1024
+
+private fun identity(): Pair<SSLContext, String> {
+    val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    if (!store.containsAlias(KEY)) {
+        val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore")
+        generator.initialize(KeyGenParameterSpec.Builder(KEY, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
+            // Conscrypt passes an already hashed handshake to Android Keystore.
+            .setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256,
+                KeyProperties.DIGEST_SHA384, KeyProperties.DIGEST_SHA512)
+            .build())
+        generator.generateKeyPair()
+    }
+    val certificate = store.getCertificate(KEY) as X509Certificate
+    val manager = object : X509ExtendedKeyManager() {
+        override fun chooseServerAlias(type: String, issuers: Array<out Principal>?, socket: Socket?) =
+            KEY.takeIf { type == "EC" }
+        override fun getCertificateChain(alias: String) = arrayOf(certificate)
+        override fun getPrivateKey(alias: String) = store.getKey(KEY, null) as PrivateKey
+        override fun chooseClientAlias(types: Array<out String>?, issuers: Array<out Principal>?, socket: Socket?) = null
+        override fun getClientAliases(type: String?, issuers: Array<out Principal>?) = null
+        override fun getServerAliases(type: String?, issuers: Array<out Principal>?) = arrayOf(KEY)
+    }
+    val tls = SSLContext.getInstance("TLS").apply { init(arrayOf(manager), null, null) }
+    val fingerprint = certificate.encoded.inputStream().digest().take(16).uppercase().chunked(4).joinToString(" ")
+    return tls to fingerprint
+}
+
+private fun localAddress(ctx: Context): Inet4Address? {
+    val manager = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+    val network = manager.activeNetwork ?: return null
+    val caps = manager.getNetworkCapabilities(network) ?: return null
+    if (!caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) &&
+        !caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)) return null
+    return manager.getLinkProperties(network)?.linkAddresses?.map { it.address }
+        ?.filterIsInstance<Inet4Address>()?.firstOrNull { it.isSiteLocalAddress }
+}
+
+// One listener per visible activity. Closing both sockets interrupts blocking I/O on stop or unlink.
+internal class PhoneSync(private val ctx: Context, private val root: String, private val status: (String) -> Unit) {
+    private val db = Store.get(ctx)
+    private val dao = db.catalog()
+    private val library = Library(ctx)
+    @Volatile private var server: SSLServerSocket? = null
+    @Volatile private var client: SSLSocket? = null
+
+    fun close() {
+        runCatching { server?.close() }
+        runCatching { client?.close() }
+    }
+
+    suspend fun run() {
+        val (tls, fingerprint) = identity()
+        var peer = ctx.settings.data.first()[syncPeer]
+        val code = (10000000 + SecureRandom().nextInt(90000000)).toString()
+        val expires = SystemClock.elapsedRealtime() + 300000
+        var attempts = 0
+        while (currentCoroutineContext().isActive) {
+            if (peer == null && (attempts >= 5 || SystemClock.elapsedRealtime() >= expires)) {
+                status("Pairing expired. Stop pairing and start again.")
+                return
+            }
+            val address = localAddress(ctx)
+            if (address == null) {
+                status("Connect to a private Wi-Fi network to sync.")
+                delay(3000)
+                continue
+            }
+            val host = address.hostAddress
+            var message = if (peer == null) "Enter $host and code $code on your computer within 5 minutes.\nConfirm this fingerprint on the computer\n$fingerprint"
+                else "Automatic sync on · $host"
+            status(message)
+            (tls.serverSocketFactory.createServerSocket() as SSLServerSocket).use { listener ->
+                server = listener
+                listener.reuseAddress = true
+                listener.enabledProtocols = listener.supportedProtocols.filter { it == "TLSv1.2" || it == "TLSv1.3" }.toTypedArray()
+                listener.bind(InetSocketAddress(address, PORT), 2)
+                listener.soTimeout = 2000
+                while (currentCoroutineContext().isActive && address == localAddress(ctx)) {
+                    if (peer == null && (attempts >= 5 || SystemClock.elapsedRealtime() >= expires)) break
+                    val socket = try { listener.accept() as SSLSocket } catch (_: SocketTimeoutException) { continue }
+                    client = socket
+                    socket.use session@{
+                        if (!it.inetAddress.isSiteLocalAddress) return@session
+                        try {
+                            currentCoroutineContext().ensureActive()
+                            it.soTimeout = 10000
+                            it.startHandshake()
+                            val input = DataInputStream(it.inputStream.buffered())
+                            val output = DataOutputStream(it.outputStream.buffered())
+                            if (peer == null) it.soTimeout = 60000
+                            val hello = input.message()
+                            require(hello.getInt("version") == 1)
+                            val token = hello.getString("token")
+                            require(token.matches(Regex("[0-9a-f]{64}")))
+                            val hash = token.byteInputStream().digest()
+                            if (peer == null) {
+                                attempts++
+                                require(hello.getString("code") == code && SystemClock.elapsedRealtime() < expires)
+                                ctx.settings.edit { prefs ->
+                                    check(prefs[folderKey] == root && prefs[syncRoot] == root)
+                                    prefs[syncPeer] = hash
+                                }
+                                peer = hash
+                                message = "Paired · $host"
+                            } else require(MessageDigest.isEqual(hash.toByteArray(), peer!!.toByteArray()))
+                            it.soTimeout = 120000
+                            status("Checking libraries…")
+                            exchange(input, output)
+                            message = "Up to date · $host"
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) {
+                            if (peer != null) message = "Waiting for desktop · $host · Check storage and Wi-Fi if sync stalls."
+                        }
+                        status(message)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun exchange(input: DataInputStream, output: DataOutputStream) {
+        val songs = dao.allTracks().associateBy { it.asset }
+        val assets = dao.allAssets().filter { it.present && it.root == root && it.id in songs &&
+            it.size in 1..MAX_SYNC_FILE && it.format.lowercase() in formats }.associateBy { it.hash }
+        val ids = assets.mapValues { songs.getValue(it.value.id).id }.toMutableMap()
+        val stars = dao.favorites().first().toSet()
+        val items = JSONArray()
+        for ((hash, a) in assets) {
+            val song = songs.getValue(a.id)
+            items.put(JSONObject().put("hash", hash).put("size", a.size).put("ext", a.format.lowercase())
+                .put("title", song.name.take(256)).put("artist", song.by.take(256))
+                .put("video", song.video).put("favorite", song.id in stars))
+        }
+        output.send(JSONObject().put("items", items))
+        while (true) {
+            val request = input.message()
+            currentCoroutineContext().ensureActive()
+            val prefs = ctx.settings.data.first()
+            check(prefs[folderKey] == root && prefs[syncRoot] == root && prefs[syncPeer] != null)
+            val hash = request.optString("hash")
+            when (request.getString("op")) {
+                "ping" -> continue
+                "get" -> {
+                    status("Sending media to desktop…")
+                    val asset = assets.getValue(hash)
+                    requireNotNull(ctx.contentResolver.openInputStream(asset.uri.toUri())).use {
+                        it.transferExactly(output, asset.size)
+                    }
+                    output.flush()
+                    continue
+                }
+                "put" -> {
+                    status("Receiving media from desktop…")
+                    require(hash !in ids && hash.matches(Regex("[a-f0-9]{64}")))
+                    val ext = request.getString("ext")
+                    require(ext in formats)
+                    val size = request.getLong("size")
+                    require(size in 1..MAX_SYNC_FILE && size < ctx.cacheDir.usableSpace)
+                    val stage = File.createTempFile("sync-", ".$ext", ctx.cacheDir)
+                    try {
+                        stage.outputStream().use { input.transferExactly(it, size) }
+                        require(stage.inputStream().digest() == hash)
+                        val track = library.importSynced(root, stage, request.getString("title").take(256),
+                            request.getString("artist").take(256))
+                        ids[hash] = track.id
+                    } finally { stage.delete() }
+                }
+                "favorites" -> {
+                    val add = request.getJSONArray("add")
+                    val remove = request.getJSONArray("remove")
+                    db.runInTransaction {
+                        for (i in 0 until add.length()) dao.put(Favorite(ids.getValue(add.getString(i))))
+                        for (i in 0 until remove.length()) dao.unfavorite(ids.getValue(remove.getString(i)))
+                    }
+                }
+                "done" -> { output.send(JSONObject().put("ok", true)); return }
+                else -> error("Unsupported sync request")
+            }
+            output.send(JSONObject().put("ok", true))
+        }
+    }
+}
+
+internal fun InputStream.transferExactly(out: OutputStream, size: Long) {
+    val buffer = ByteArray(131072)
+    var remaining = size
+    while (remaining > 0) {
+        val count = read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+        if (count < 0) throw EOFException()
+        out.write(buffer, 0, count)
+        remaining -= count
+    }
+}
+
+internal fun DataInputStream.message(): JSONObject {
+    val length = readInt()
+    require(length in 1..8388608)
+    return JSONObject(String(ByteArray(length).also { readFully(it) }, Charsets.UTF_8))
+}
+
+private fun DataOutputStream.send(value: JSONObject) {
+    val bytes = value.toString().toByteArray()
+    require(bytes.size <= 33554432)
+    writeInt(bytes.size)
+    write(bytes)
+    flush()
+}

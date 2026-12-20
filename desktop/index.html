@@ -11,6 +11,10 @@
   <aside>
     <strong class="brand"><img src="mark.svg" alt="">Freeofy</strong>
     <nav id="views"></nav>
+    <nav>
+      <button id="youtube" data-icon="download">YouTube</button>
+      <button id="phone" data-icon="phone">Phone sync</button>
+    </nav>
     <div class="section">Playlists<button id="new" title="New playlist" data-icon="add"></button></div>
     <nav id="lists"></nav>
     <nav>
@@ -24,6 +28,7 @@
       <button id="rescan" title="Rescan folder" data-icon="refresh"></button>
       <button id="folder" data-icon="folder"><span id="folderName">Choose folder</span></button>
     </header>
+    <div id="transfer" hidden><span id="progress" role="status"></span><button id="cancel">Cancel</button></div>
     <div id="scroll">
       <section id="welcome" hidden>
         <div class="record"></div>

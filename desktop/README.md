@@ -1,4 +1,4 @@
-# Freeofy Desktop 0.1.0
+# Freeofy Desktop
 
 Freeofy plays local music and videos on 64-bit Windows and Linux. Both downloads are portable and unsigned. Extract the whole archive before opening Freeofy. Keep the files together.
 
@@ -13,7 +13,24 @@ Search filters the current view. Click a track to start a queue from that view. 
 
 To bring over an Android library, copy its whole folder to your computer without renaming files. Select that folder in Freeofy, click Import backup, and open the JSON backup made in Android Settings. Review the match count before importing. Freeofy matches exact relative paths, including case. It does not verify file hashes. Only matched tracks contribute titles, favorites, playlists and albums. Repeated imports add new copies of lists. The backup does not contain the songs.
 
-This first desktop release has no YouTube downloads, account migration, phone pairing or network sync. The player works offline. Opening View source uses your default browser.
+## YouTube downloads
+
+These features require the updated builds from this source tree. The published desktop 0.1.0 and Android 0.1.13 downloads predate desktop transfers.
+
+Install a current [official yt-dlp executable](https://github.com/yt-dlp/yt-dlp#installation) and [Deno or Node.js](https://github.com/yt-dlp/yt-dlp/wiki/EJS) on your PATH, then restart Freeofy. On Windows the executable is named `yt-dlp.exe`, on Linux `yt-dlp`. For a Python installation include yt-dlp-ejs. Optional FFmpeg enables merging higher resolution H.264 video and AAC audio. Without it, video needs a combined stream. These tools are installed separately. Local playback and phone sync work without them.
+
+Choose a library, open **YouTube** and enter keywords or paste an HTTPS video link. Choose **Save audio** (M4A or WebM) or **Save video** (MP4 or WebM). Only download material you have permission to save. Each save handles a single video, including links containing playlist parameters. Public availability and compatible formats vary. Freeofy shows progress and a Cancel button. Finished files appear under Audio or Video without stopping playback.
+
+## Automatic phone sync
+
+1. Choose a library on each device. Use a private Wi-Fi or Ethernet network with direct access between devices. Open Android **Settings → Pair desktop**. Grant local network access if prompted.
+2. In **Phone sync** on Windows or Linux, enter the phone's IPv4 address and eight-digit code within five minutes. Compare the four fingerprint groups with the phone before clicking **Matches**. Review transfer counts and sizes and choose **Start sync**.
+3. Keep Freeofy visible on Android and running on the computer. After the initial merge, the computer checks on launch and about every 45 seconds while idle. **Sync now** checks immediately. If the phone address changes, update it there. Allow local TCP port 39521 if a firewall blocks the connection. Guest Wi-Fi can isolate devices.
+4. To disconnect, use **Forget phone** on desktop and **Unlink desktop** on Android. Each device supports one active pairing. Switching to another library suspends the pairing. On Linux without a secure keyring, pair again after restarting the desktop app.
+
+Sync copies missing files both ways and merges favorites. Later favorite changes propagate in either direction. Files with identical SHA-256 hashes share one transfer. Nothing is deleted and a file removed from just one library may be copied back. Finished transfers survive interruptions. The next check retries incomplete files from the start. Keep space for temporary files. Supported extensions are MP3, M4A, AAC, FLAC, OGG, Opus, WAV, MP4, WebM and M4V, up to 16 GiB per file. Use **Rescan folder** on Android after changes made outside Freeofy.
+
+Synced copies get new safe filenames. Folder paths, custom playlists, albums, artwork overrides and later title edits are not mirrored. To import lists from a backup, copy the original folder structure before the first sync. Keep independent backups.
 
 ## Privacy and updates
 
@@ -21,7 +38,7 @@ The app starts empty. Folder selection, favorites, playlists and imported metada
 
 ## Source and notices
 
-Freeofy code is licensed under AGPL-3.0-only. See resources/app/LICENSE.txt in the archive and the corresponding source at https://github.com/CryptoExplo/Freeofy/tree/desktop-v0.1.0
+Freeofy code is licensed under AGPL-3.0-only. See resources/app/LICENSE.txt in the archive and the matching source linked from each [release](https://github.com/CryptoExplo/Freeofy/releases).
 
 The distribution uses Electron 45.8.2 (MIT). See LICENSE and LICENSES.chromium.html in the archive for Electron, Chromium, FFmpeg and other runtime notices. Runtime sources are at https://github.com/electron/electron/tree/v45.8.2 and https://releases.electronjs.org/release/v45.8.2 for component revisions. The music-metadata reader and its dependencies retain their MIT or BSD-3-Clause licenses under resources/app/node_modules. The lockfile records exact versions, upstream archives and integrity checks.
 

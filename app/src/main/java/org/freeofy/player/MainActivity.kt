@@ -28,6 +28,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.datastore.preferences.core.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import kotlinx.coroutines.*
@@ -73,6 +75,20 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     val scope = rememberCoroutineScope()
     val look = LocalLook.current
     val root = prefs[folderKey]
+    val syncOn = root != null && prefs[syncRoot] == root
+    var syncStatus by remember { mutableStateOf("") }
+    LaunchedEffect(syncOn, root) {
+        if (!syncOn) return@LaunchedEffect
+        ctx.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val sync = PhoneSync(ctx.applicationContext, root) { syncStatus = it }
+            val worker = launch(Dispatchers.IO) {
+                try { sync.run() }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { syncStatus = "Sync unavailable. Check local network permission and restart pairing." }
+            }
+            try { worker.join() } finally { worker.cancel(); sync.close() }
+        }
+    }
     val largeImport = prefs[largeImportKey] == true
     LaunchedEffect(largeImport, root) {
         // On return after Android reclaimed the process, pick up interrupted
@@ -164,6 +180,14 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
         }
     }
     val notification = rememberLauncherForActivityResult(RequestPermission()) {}
+    fun enableSync() {
+        if (root != null) work {
+            ctx.settings.edit { it.remove(syncPeer); it[syncRoot] = root }
+        }
+    }
+    val localNetwork = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+        if (granted) enableSync() else message("Local network access is needed for desktop sync.")
+    }
     fun enqueue(data: String, folder: String) {
         if (android.os.Build.VERSION.SDK_INT >= 33) notification.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         work {
@@ -540,6 +564,19 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                         TextButton({ migrations.launch(arrayOf("*/*")) }) { Text("Migrate a music library") }
                         TextButton({ export.launch("Freeofy.json") }) { Text("Back up albums, playlists and favorites") }
                         TextButton({ restore.launch(arrayOf("*/*")) }) { Text("Restore JSON backup") }
+                        Text("Desktop sync", color = Accent)
+                        Text("Automatically copy media and sync favorites both ways while Freeofy is open on this Wi-Fi. Files are never deleted.", color = Muted)
+                        if (syncOn) {
+                            Text(syncStatus)
+                            TextButton({ work { ctx.settings.edit { it.remove(syncPeer); it.remove(syncRoot) } } }) {
+                                Text(if (prefs[syncPeer] == null) "Stop pairing" else "Unlink desktop")
+                            }
+                        } else TextButton({
+                            syncStatus = "Starting pairing…"
+                            if (android.os.Build.VERSION.SDK_INT >= 37)
+                                localNetwork.launch(android.Manifest.permission.ACCESS_LOCAL_NETWORK)
+                            else enableSync()
+                        }) { Text("Pair desktop") }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Wi-Fi only for downloads", Modifier.weight(1f))
@@ -556,7 +593,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                             message(source)
                         }
                     }) { Text("Source code on GitHub") }
-                    Text("A new installation starts with an empty library. Playback, playlists and imports stay on this device. Search and saving send queries and video requests to YouTube and its media hosts. No account, ads or analytics. Use only authorized media.\n\nRemoving a playlist leaves your files intact. Clearing app data removes local edits and queues. Your selected folder and exported backups remain.", color = Muted)
+                    Text("A new installation starts empty. Optional desktop sync shares media and favorites with your paired computer on the local network. Search and saving send queries and video requests to YouTube and its media hosts. No account, ads or analytics. Use only authorized media.\n\nRemoving a playlist leaves your files intact. Clearing app data removes local edits and queues. Your selected folder and exported backups remain.", color = Muted)
                     Spacer(Modifier.height(24.dp))
                 }
             }

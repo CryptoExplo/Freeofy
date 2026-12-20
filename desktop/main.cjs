@@ -5,6 +5,7 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { createHash, randomUUID } = require('node:crypto')
 const { scan, mediaResponse, importBackup } = require('./library.cjs')
+const { transfers } = require('./transfers.cjs')
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'freeofy', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true }
@@ -24,6 +25,13 @@ async function serve(request) {
     } catch { return new Response(null, { status: 404 }) }
   }
   return new Response(null, { status: 404 })
+}
+
+async function refresh() {
+  const { tracks: added } = await scan(root, new Set(tracks.map(track => track.id)))
+  const start = tracks.length
+  tracks = tracks.concat(added)
+  return added.map((track, i) => ({ ...track, url: '/media/' + generation + '/' + (start + i) }))
 }
 
 async function loadFolder(choose) {
@@ -77,15 +85,23 @@ app.whenReady().then(async () => {
   win.setMenu(null)
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', event => event.preventDefault())
+  let loading = false
+  const jobs = transfers(win, () => loading ? null : root, refresh)
+  async function load(choose) {
+    if (jobs.busy() || loading) return null
+    loading = true
+    try { return await loadFolder(choose) } finally { loading = false }
+  }
   const actions = {
-    choose: () => loadFolder(true), scan: () => loadFolder(false), restore,
-    source: () => shell.openExternal('https://github.com/CryptoExplo/Freeofy/tree/desktop-v' + require('./package.json').version),
+    ...jobs.actions,
+    choose: () => load(true), scan: () => load(false), restore,
+    source: () => shell.openExternal('https://github.com/CryptoExplo/Freeofy/tree/main/desktop'),
     license: () => shell.openPath(path.join(__dirname, 'LICENSE.txt'))
   }
   for (const [action, handler] of Object.entries(actions)) {
-    ipcMain.handle(action, event => {
+    ipcMain.handle(action, (event, data) => {
       if (event.senderFrame !== win.webContents.mainFrame) throw Error('Invalid sender')
-      return handler()
+      return handler(data)
     })
   }
   await win.loadURL('freeofy://app/index.html')

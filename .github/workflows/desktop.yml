@@ -49,7 +49,7 @@ jobs:
           {
             echo "Extract the full Windows ZIP and run Freeofy.exe, or extract the Linux tar.gz and run ./Freeofy/Freeofy. Both are unsigned x64 builds."
             echo
-            echo "Local audio and video, search, favorites, playlists, albums and Android JSON backup import. YouTube downloads and phone sync are not included."
+            echo "YouTube audio and video downloads require yt-dlp and Deno or Node.js on PATH. Automatic media and favorite sync requires a Freeofy Android build with Pair desktop. See the desktop guide for setup."
             echo
             echo "[Corresponding source](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA) · [Desktop guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/desktop/README.md)"
             echo

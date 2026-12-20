@@ -2,11 +2,19 @@
 
 ## Windows and Linux
 
-Freeofy Desktop scans a folder you select and keeps the folder location, playlists, favorites and imported metadata in your local application profile. It reads your files in place. An Android backup import matches the relative paths in the JSON to files in that folder. Playback, search and import work offline. Opening **View source** launches GitHub in your default browser. The app has no analytics or account service. See the [desktop guide](desktop/README.md) for profile locations.
+Freeofy Desktop scans a folder you select and keeps the folder location, playlists, favorites and imported metadata in your local application profile. An Android backup import matches the relative paths in the JSON to files in that folder. Playback, library search and import work offline. Opening **View source** launches GitHub in your default browser. The app has no analytics or account service. See the [desktop guide](desktop/README.md) for profile locations.
+
+When you use YouTube, Freeofy invokes your installed yt-dlp with your query or a single video URL. YouTube and its media hosts see the request and your network address. Freeofy disables yt-dlp configuration, plugins, remote components and its disk cache. It does not request browser cookies. The executable, its JavaScript runtime and optional FFmpeg are managed separately. Transfers use temporary folders in the selected library. A crash can leave hidden partial files there.
+
+## Optional Android and desktop sync
+
+Pairing enables a local TLS listener on the phone while the app is visible. The computer verifies the phone certificate using the fingerprint comparison and pins it for later connections. Android keeps a device key in Android Keystore and stores a digest of the pairing token. The desktop stores the phone address, certificate fingerprint, token and library identifier with Electron safeStorage when available. Without secure storage the pairing lasts for the session. The desktop profile also keeps hashes for synced favorites.
+
+After code verification, the phone shares a media inventory including hashes, sizes, titles, artists and favorite status for the selected library. Approving automatic sync allows the computer to exchange missing media, including embedded tags and covers, and favorite changes with the phone on the local network while both apps are open. No relay or account is involved. Forget the phone and unlink the desktop to stop future sync. Copies already made stay on each device.
 
 ## Android
 
-A fresh installation has an empty library and no preset user profile. Freeofy needs no account, developer backend, tracking SDK, ads or analytics. The library, player queue, favorites, migration rows, Spotify identity links, appearance preferences, transfer records, artwork and edits live in the app's local storage. The system folder picker grants access to the directory you select. Reselect the folder if the grant or card disappears. No general storage, camera or device pairing permission is requested.
+A fresh installation has an empty library and no preset user profile. Freeofy needs no account, developer backend, tracking SDK, ads or analytics. The library, player queue, favorites, migration rows, Spotify identity links, appearance preferences, transfer records, artwork and edits live in the app's local storage. The system folder picker grants access to the directory you select. Reselect the folder if the grant or card disappears. No general storage or camera permission is requested. Android 17 and newer ask for local network access when you select Pair desktop.
 
 Playback of a local file does not invoke the YouTube adapter. Use a local document provider for offline use. A network-backed document provider may contact its own servers independently of Freeofy.
 

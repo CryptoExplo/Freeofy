@@ -11,7 +11,7 @@ Play music and videos from a folder you choose. A fresh installation starts empt
 
 Both archives are portable and unsigned. Keep the extracted files together. [Desktop release and SHA-256 checksums](https://github.com/CryptoExplo/Freeofy/releases/tag/desktop-v0.1.0) · [System requirements and build instructions](desktop/README.md)
 
-Desktop supports local audio and video, search, albums, playlists, favorites and a queue. To bring over your Android library, copy the entire media folder, select it in Freeofy Desktop and use **Import backup** with your Android JSON export. Paths must match exactly. YouTube downloads and music service migration are currently Android features. Phone pairing and automatic sync are still planned.
+The published desktop 0.1.0 archives support local playback and Android backup import. **The current source builds** also support YouTube search and audio/video downloads using a local yt-dlp installation, plus automatic two-way sync of media and favorites on Windows and Linux. Choose **Settings → Pair desktop** in the matching Android build and **Phone sync** on the computer. Keep both apps open on the same private network. See [setup, requirements and limits](desktop/README.md#youtube-downloads). The public Android 0.1.13 APK predates pairing.
 
 ## [Download Freeofy for Android (APK)](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk)
 
@@ -142,4 +142,4 @@ The preview explains network and storage implications. One query uses each origi
 
 Freeofy is open source under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`) starting with 0.1.13. Earlier versions remain under GPL-3.0-or-later. See [third-party notices](NOTICE.md) and [the development plan](DEVELOPMENT_PLAN.md).
 
-The Android and desktop apps currently share library information through manual backup import. Neither app offers QR pairing or local network synchronization yet.
+Phone sync uses manual code pairing. Albums and playlists can still be imported using an Android JSON backup with an exact copy of the folder tree. Music service migration remains an Android feature.

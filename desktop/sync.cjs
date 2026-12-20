@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+const fs = require('node:fs/promises')
+const path = require('node:path')
+const tls = require('node:tls')
+const { isIPv4 } = require('node:net')
+const { once } = require('node:events')
+const { createHash, randomBytes } = require('node:crypto')
+const { listMedia } = require('./library.cjs')
+const { extensions, stageFile, publish } = require('./media-files.cjs')
+
+const maxSize = 16 * 1024 ** 3
+const digest = /^[0-9a-f]{64}$/
+
+function privateAddress(host) {
+  return typeof host === 'string' && isIPv4(host) && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
+}
+
+function validate(item) {
+  if (!digest.test(item.hash) || !Number.isSafeInteger(item.size) || item.size <= 0 ||
+      item.size > maxSize || !extensions.has(item.ext) || typeof item.video !== 'boolean' ||
+      typeof item.title !== 'string' || item.title.length > 256 ||
+      typeof item.artist !== 'string' || item.artist.length > 256 ||
+      typeof item.favorite !== 'boolean') throw Error('Invalid phone library')
+}
+
+// JSON commands are prefixed with a big-endian length. Media follows in bounded chunks.
+function channel(socket) {
+  const source = socket[Symbol.asyncIterator]()
+  let pending = Buffer.alloc(0)
+  async function read(size) {
+    const bytes = Buffer.allocUnsafe(size)
+    let offset = 0
+    while (offset < size) {
+      if (!pending.length) {
+        const next = await source.next()
+        if (next.done) throw Error('Transfer interrupted')
+        pending = next.value
+      }
+      const count = pending.copy(bytes, offset)
+      offset += count
+      pending = pending.subarray(count)
+    }
+    return bytes
+  }
+  async function receive() {
+    const size = (await read(4)).readUInt32BE()
+    if (!size || size > 32 * 1024 ** 2) throw Error('Invalid message size')
+    return JSON.parse((await read(size)).toString('utf8'))
+  }
+  function send(data) {
+    const bytes = Buffer.from(JSON.stringify(data))
+    const length = Buffer.alloc(4)
+    length.writeUInt32BE(bytes.length)
+    socket.write(Buffer.concat([length, bytes]))
+  }
+  async function ack() {
+    if ((await receive()).ok !== true) throw Error('Phone could not save changes')
+  }
+  return { read, receive, send, ack }
+}
+
+async function openTrack(root, id) {
+  const file = path.join(root, id)
+  if (await fs.realpath(file) !== file || !(await fs.lstat(file)).isFile()) throw Error('Library changed')
+  return fs.open(file, 'r')
+}
+
+async function inventory(root, cache, favorites, signal) {
+  const { tracks, skipped } = await listMedia(root)
+  if (skipped) throw Error('Could not read the whole library')
+  const result = new Map()
+  for (const track of tracks) {
+    signal.throwIfAborted()
+    const id = track.id
+    const ext = path.extname(id).slice(1).toLowerCase()
+    if (!extensions.has(ext)) continue
+    const file = await openTrack(root, id)
+    try {
+      const { size, mtimeMs, ctimeMs, ino } = await file.stat()
+      if (!size || size > maxSize) continue
+      const stamp = [size, mtimeMs, ctimeMs, ino].join('/')
+      let hash = cache.get(id)?.stamp === stamp ? cache.get(id).hash : null
+      if (!hash) {
+        const sha = createHash('sha256')
+        for await (const chunk of file.createReadStream({ autoClose: false, signal })) sha.update(chunk)
+        hash = sha.digest('hex')
+        cache.set(id, { stamp, hash })
+      }
+      if (!result.has(hash) || favorites.has(id)) result.set(hash, { id, item: {
+        hash, size, ext, title: track.title.slice(0, 256), artist: '', favorite: favorites.has(id)
+      } })
+    } finally { await file.close() }
+  }
+  return result
+}
+
+async function pull(root, wire, item, signal) {
+  return stageFile(root, async dir => {
+    wire.send({ op: 'get', hash: item.hash })
+    const source = path.join(dir, 'received')
+    const file = await fs.open(source, 'wx')
+    const sha = createHash('sha256')
+    try {
+      let remaining = item.size
+      while (remaining) {
+        const bytes = await wire.read(Math.min(remaining, 131072))
+        sha.update(bytes)
+        await file.writeFile(bytes)
+        remaining -= bytes.length
+      }
+    } finally { await file.close() }
+    if (sha.digest('hex') !== item.hash) throw Error('Media changed during sync')
+    return publish(root, source, item, item.hash.slice(0, 12), signal)
+  })
+}
+
+async function push(root, socket, wire, { id, item }, signal) {
+  const file = await openTrack(root, id)
+  try {
+    if ((await file.stat()).size !== item.size) throw Error('Library changed')
+    wire.send({ op: 'put', ...item })
+    for await (const chunk of file.createReadStream({ autoClose: false, signal, end: item.size - 1 })) {
+      if (!socket.write(chunk)) await once(socket, 'drain', { signal })
+    }
+    await wire.ack()
+  } finally { await file.close() }
+}
+
+// Initial union, then apply changes relative to the last successful shared snapshot.
+function mergeFavorites(local, remote, baseline) {
+  const next = new Set(baseline)
+  const add = [], remove = [], changes = []
+  for (const [hash, { id, item }] of local) {
+    const here = item.favorite
+    const there = remote.get(hash)?.favorite ?? here
+    const favorite = item.received ? there : here === there ? here : !baseline.has(hash)
+    if (favorite) next.add(hash)
+    else next.delete(hash)
+    if (here !== favorite) changes.push([id, favorite])
+    if ((remote.get(hash)?.favorite || false) !== favorite) (favorite ? add : remove).push(hash)
+  }
+  return { next: [...next], changes, add, remove }
+}
+
+async function sync({ socket, root, token, code, signal, cache, favorites, baseline, progress, approve, paired }) {
+  const wire = channel(socket)
+  wire.send({ version: 1, token, code })
+  const { items } = await wire.receive()
+  if (!Array.isArray(items) || items.length > 50000) throw Error('Invalid library')
+  const remote = new Map()
+  for (const item of items) {
+    validate(item)
+    remote.set(item.hash, item)
+  }
+  await paired()
+  progress('Comparing libraries…')
+  const ping = setInterval(() => wire.send({ op: 'ping' }), 25000)
+  let local, downloads, uploads
+  try {
+    local = await inventory(root, cache, favorites, signal)
+    downloads = [...remote.values()].filter(item => !local.has(item.hash))
+    uploads = [...local.values()].filter(({ item }) => !remote.has(item.hash))
+    if (approve && !await approve(downloads, uploads.map(entry => entry.item))) return null
+    signal.throwIfAborted()
+  } finally { clearInterval(ping) }
+  const labels = []
+  let count = 0
+  for (const item of downloads) {
+    progress('From phone · ' + (++count) + ' of ' + downloads.length)
+    const id = await pull(root, wire, item, signal)
+    local.set(item.hash, { id, item: { ...item, favorite: false, received: true } })
+    labels.push([id, { title: item.title, artist: item.artist }])
+  }
+  count = 0
+  for (const entry of uploads) {
+    progress('To phone · ' + (++count) + ' of ' + uploads.length)
+    await push(root, socket, wire, entry, signal)
+  }
+  const { add, remove, changes, next } = mergeFavorites(local, remote, baseline)
+  if (add.length || remove.length) {
+    wire.send({ op: 'favorites', add, remove })
+    await wire.ack()
+  }
+  wire.send({ op: 'done' })
+  await wire.ack()
+  return { labels, changes, next, received: downloads.length, sent: uploads.length }
+}
+
+async function connectPhone(options) {
+  const { host, pin, code, signal, confirmPin } = options
+  if (!privateAddress(host) || (!pin && !/^\d{8}$/.test(code))) throw Error('Check the phone address and code.')
+  // Android has a self-signed device certificate. Compare before sending any application data.
+  const socket = tls.connect({ host, port: 39521, minVersion: 'TLSv1.2', rejectUnauthorized: false, signal })
+  socket.on('error', () => {})
+  socket.setTimeout(10000, () => socket.destroy(Error('Phone timed out')))
+  try {
+    await once(socket, 'secureConnect', { signal })
+    socket.setTimeout(120000)
+    const fingerprint = socket.getPeerCertificate().fingerprint256.replaceAll(':', '')
+    if (pin ? fingerprint !== pin : !await confirmPin(fingerprint.slice(0, 16).match(/.{4}/g).join(' '))) {
+      throw Error('Phone fingerprint did not match.')
+    }
+    signal.throwIfAborted()
+    const token = pin ? options.token : randomBytes(32).toString('hex')
+    return await sync({ ...options, socket, token, paired: () => options.paired({ host, pin: fingerprint, token }) })
+  } finally { socket.destroy() }
+}
+
+module.exports = { connectPhone, sync, channel, mergeFavorites, privateAddress }
