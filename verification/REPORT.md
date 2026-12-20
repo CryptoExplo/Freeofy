@@ -1,29 +1,21 @@
-# Freeofy 0.1.5 for Android
+# Freeofy 0.1.6 for Android
 
-Install [build 7](../dist/Freeofy-0.1.5-debug.apk) over the previous debug app in the same Android profile. Keep its data and library folder. In **Downloads**, use **Retry failed** for the CSV batch and **Resume import** for paused rows. Tap **Retry** on a failed manual download. No new CSV selection is required.
+Install [build 8](../dist/Freeofy-0.1.6-debug.apk) over the existing debug app in the same Android profile. Open **Downloads** and tap **Resume import** once for each paused batch. Keep the library folder selected. You do not need to open the CSV again. **Retry failed** is available for songs that have exhausted their retries.
 
-## Reproducing the error on Android
+## Why a large import could stop
 
-The [previous checks](REPORT-0.1.4.md) used live media on a computer and local fixtures without covers on Android. That combination missed a failure while saving a real song. In a disposable Android 9 x86-64 guest, build 6 displayed the [reported video details error](0.1.5/manualOld.txt) after [receiving 5,633,473 bytes and preparing the audio](0.1.5/timingOld.txt). A [separate image test](0.1.5/artOld.txt) on that APK reproduced division by zero in Library.art. Android left the default image sample size at zero after reading the image dimensions.
+In build 7, a single network error could mark all queued transfers as paused. There was no ten-song cap. The exact event on the phone is unknown. A manual resume could restart the queue until the next interruption.
 
-Build 7 starts sampling at one, bounds the decoded image size and lets audio publication continue when artwork cannot be decoded or saved. It keeps cancellation and rate limits intact. A separate [CSV attempt on build 6](0.1.5/csvOld.txt) paused on a connection failure. Build 7 permits one fresh source lookup after transient media retries run out.
+Build 8 retries an interrupted song after 2 seconds and again after 8 seconds. It reuses an existing video match. A song that still fails is left for individual or batch retry while other songs continue. Freeofy waits for connectivity and honors Wi-Fi only mode. HTTP cooldowns are shared across import workers, with up to three automatic retries. Downloads shows the reason for the wait.
 
-## Live Android saves
+A deliberate pause, lost folder access, full storage, a provider verification challenge or a persistent rate limit can still require user action. If Android stops the foreground service, reopen Downloads and resume the import.
 
-The guest [updated in place](0.1.5/update.txt) from build 6 to 7. The [two existing jobs and cover decoding](0.1.5/updatedLive.txt) passed, followed by a [new one-row CSV](0.1.5/freshCsv.txt) with title and artist only. The tests used the app's foreground service and a writable Android library folder. All three saves had cover files, positive duration and a verified audio container. Each saved file's SHA-256 matched the library record.
+## Verification
 
-| Request | Saved duration | Saved bytes | Elapsed |
-| --- | ---: | ---: | ---: |
-| Phantom Liberty, failed manual job retried | 5:48 | 5,632,571 | 24.989 s |
-| Monkeys Spinning Monkeys, paused CSV job resumed | 2:10 | 2,107,571 | 12.382 s |
-| Falcon Jab by Ratatat, fresh CSV search and save | 3:55 | 3,806,045 | 22.058 s |
+The [offline tests](0.1.6/tests.txt) exercised 1,200 simulated jobs with one worker and again with three. The test injected temporary failures on every tenth song, cooldowns, a simulated Wi-Fi interruption and one persistent network failure. Each run finished song 1,200 with 1,199 successes and only the deliberately broken job left for retry. Separate checks cover pausing during a shared cooldown and reading both HTTP dates and numeric retry intervals. All 35 offline unit tests passed. Three opt-in host network tests were skipped.
 
-Elapsed time starts at service launch and includes post-save checks. [Existing job timings](0.1.5/timingNew.txt) and [fresh import timings](0.1.5/freshTiming.txt) show a second lookup for the manual song and the fresh CSV song. These are individual emulator runs. Speed and availability vary by device, connection and source. The physical phone and original export were unavailable. The test media stays out of the distribution.
+The disposable Android 9 emulator [updated from build 7 to 8](0.1.6/update.txt). The installed APK hash matches the distributed debug package. The [Android checks](0.1.6/androidTests.txt) used synthetic songs and an Android library folder. In a 24-row import with one resume, song 11 recovered from a connection error and song 21 recovered after a server cooldown. Song 16 exhausted its retries and failed alone. The service saved all other songs through the final row. See [how to repeat the checks](UPDATE_TESTS.md). Testing did not use the user's phone or personal CSV, or run 1,200 live YouTube requests. See the [0.1.5 report](REPORT-0.1.5.md) for the previous live transfer checks.
 
-## Regression and packaging checks
+The [build](0.1.6/build.txt) produced debug, test and unsigned release APKs. The app ID, signing certificate and permission list are unchanged from build 7. [Package checks](0.1.6/signatures.txt) passed. [Lint](0.1.6/lint.txt) reported zero errors and four storage capacity warnings. [Source verification](0.1.6/sources.txt) matched all 377 upstream source files against the pinned archives.
 
-The [Android regression suite](0.1.5/androidTests.txt) covers refreshing an interrupted transfer, retrying failed rows in an 801-job queue, cancellation, reimport, concurrent transfers and playlist occurrences. See the [test procedure](UPDATE_TESTS.md).
-
-The [build](0.1.5/build.txt) produced the debug, Android test and unsigned release APKs. Build 7 has the [same app ID and signing certificate](0.1.5/signatures.txt) as build 6 and requests the same permissions. The installed app and distributed debug APK had matching SHA-256 hashes. All 32 [offline unit tests](0.1.5/tests.txt) passed, with three opt-in host network tests skipped. [Lint](0.1.5/lint.txt) found zero errors and four storage capacity warnings. All [377 upstream files](0.1.5/sources.txt) matched the pinned archives.
-
-[Checksums](../dist/SHA256SUMS-0.1.5.txt) · [Source archive](../dist/Freeofy-source-0.1.5.zip) · [Test APK](../dist/Freeofy-0.1.5-androidTest.apk) · [Unsigned release](../dist/Freeofy-0.1.5-unsigned.apk)
+[Checksums](../dist/SHA256SUMS-0.1.6.txt) · [Source archive](../dist/Freeofy-source-0.1.6.zip) · [Test APK](../dist/Freeofy-0.1.6-androidTest.apk) · [Unsigned release](../dist/Freeofy-0.1.6-unsigned.apk)

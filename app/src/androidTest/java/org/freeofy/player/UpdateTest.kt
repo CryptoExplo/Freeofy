@@ -122,6 +122,56 @@ class UpdateTest {
         } finally { memory.close() }
     }
 
+    @Test fun continuousImport() {
+        fixture()
+        val root = root()
+        val oldSlots = runBlocking { ctx.settings.data.first()[slotsKey] }
+        val batch = uuid()
+        val local = Local()
+        val items = List(24) { i ->
+            val track = Track(video = false, title = "Test song ${i+1}", artist = "Fixture", query = "Song ${i+1}")
+            dao.put(track)
+            Transfer(root = root, video = false, title = track.title, artist = track.artist,
+                youtube = null, target = track.id, batch = batch, state = "Paused").also { dao.put(it) }
+        }
+        val attempts = mutableMapOf<String,Int>()
+        val matches = mutableListOf<String>()
+        DownloadService.testProvider = object : Provider by local {
+            override fun search(phrase: String): List<Hit> {
+                matches += phrase
+                return listOf(Hit(phrase, phrase, "Fixture", 4, null))
+            }
+            override fun resolveAudio(id: String): Sources {
+                val count = (attempts[id] ?: 0) + 1
+                attempts[id] = count
+                if (id == "Song 11" && count == 1 || id == "Song 16") throw Failure(Problem.NETWORK)
+                if (id == "Song 21" && count == 1) throw Failure(Problem.LIMIT, 1500)
+                return local.resolve(id)
+            }
+        }
+        try {
+            runBlocking { ctx.settings.edit { it[slotsKey] = 1 } }
+            open()
+            Assert.assertEquals(24, dao.resumeBatch(batch, root))
+            ctx.startTransfers()
+            waitFor(240) { dao.job(items.last().id)?.state == "Completed" }
+            val results = items.map { requireNotNull(dao.job(it.id)) }
+            Assert.assertEquals(23, results.count { it.state == "Completed" })
+            Assert.assertEquals("Failed", results[15].state)
+            Assert.assertTrue(results.all { it.provisional == null })
+            Assert.assertEquals(24, matches.size)
+            Assert.assertEquals(2, attempts["Song 11"])
+            Assert.assertEquals(3, attempts["Song 16"])
+            Assert.assertEquals(2, attempts["Song 21"])
+            Assert.assertEquals(23, local.downloads.size)
+            report("One resume. 24 matches, 23 saves. Song 11 recovered after a network error. Song 16 failed alone. Song 21 recovered after a cooldown. Song 24 completed.")
+        } finally {
+            dao.pauseBatch(batch)
+            DownloadService.testProvider = null
+            runBlocking { ctx.settings.edit { if (oldSlots == null) it.remove(slotsKey) else it[slotsKey] = oldSlots } }
+        }
+    }
+
     @Test fun parallelImport() {
         fixture()
         val folder = root()

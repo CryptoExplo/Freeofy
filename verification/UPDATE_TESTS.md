@@ -1,3 +1,13 @@
+# Repeating the 0.1.6 import checks
+
+Run the offline JVM suite including QueueTest.continuousImport1200 with one and three workers, QueueTest.cooldownSharedAndPauseHonored and TransferTest.httpCooldown. These tests use a simulated clock and do not contact YouTube.
+
+For the Android regression test, install build 7 in a disposable profile and grant a writable library folder. Update to build 8 and install the matching instrumentation APK. Start with no queued jobs and Wi-Fi only off. The test resumes 24 paused rows with a single worker and injects failures at positions 11, 16 and 21. Verify that the last song completes and only song 16 fails. The service uses test audio and the real publication path.
+
+```sh
+adb shell am instrument -w -r -e fixture synthetic -e class org.freeofy.player.UpdateTest#continuousImport org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
 # Repeating the 0.1.5 checks
 
 Use a disposable Android guest with a test folder and no personal media. Start with build 6 and a matching debug signing key. Install the build 7 Android test APK to run the cover test against the old app, then update the app in place and repeat. No network is required for this test. The corrected app must decode 320 and 1600 pixel test images, save readable JPEGs at most 768 pixels wide and reject malformed bytes.

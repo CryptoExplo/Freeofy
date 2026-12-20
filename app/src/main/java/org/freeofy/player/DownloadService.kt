@@ -51,6 +51,7 @@ class DownloadService : Service() {
     private val db by lazy { Store.get(this) }
     private val dao by lazy { db.catalog() }
     private val library by lazy { Library(this) }
+    private val recovery = ImportRecovery(android.os.SystemClock::elapsedRealtime)
     private var worker: Job? = null
     @Volatile private var lastStart = 0
     private val lastNotice = AtomicLong(0)
@@ -105,23 +106,59 @@ class DownloadService : Service() {
     }
 
     private suspend fun runJob(job: Transfer) {
+        val importing = job.batch != null && !job.video
+        fun current(): Transfer {
+            val row = dao.job(job.id)
+            if (stop.get() || row?.state != "Running") throw Failure(Problem.INTERRUPTED)
+            return row
+        }
+        fun waiting(message: String?) {
+            val previous = importWaits.value[job.id]
+            if (previous == message) return
+            importWaits.update { if (message == null) it - job.id else it + (job.id to message) }
+            if (message != null) {
+                transferProgress.update { it - job.id }
+                if (previous == null) getSystemService(NotificationManager::class.java).notify(42,
+                    notice(if (message.startsWith("Server")) "Server cooldown · import will resume automatically" else message))
+            }
+        }
         try {
-            download(job)
+            if (!importing) download(job)
+            else recovery.run(networkWait = {
+                current()
+                val prefs = settings.data.first()
+                if (job.root != prefs[folderKey]) throw Failure(Problem.FOLDER)
+                val manager = getSystemService(ConnectivityManager::class.java)
+                val caps = manager.getNetworkCapabilities(manager.activeNetwork)
+                when {
+                    prefs[wifiKey] == true && caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true ->
+                        "Waiting for Wi-Fi · import will resume automatically"
+                    BuildConfig.DEBUG && testProvider != null -> null
+                    caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) != true ||
+                        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) ->
+                        "Waiting for internet · import will resume automatically"
+                    else -> null
+                }
+            }, waiting = ::waiting) {
+                // Reload the match saved by a previous attempt. Never repeat a
+                // search that succeeded or use the stale Queued snapshot.
+                download(current())
+            }
         } catch (e: Exception) {
             val failure = classify(e, Problem.INTERNAL)
             db.runInTransaction {
                 if (dao.job(job.id)?.state == "Running") {
-                    val pause = failure in setOf(Problem.FOLDER, Problem.LIMIT, Problem.SPACE,
-                        Problem.NETWORK, Problem.INTERRUPTED)
+                    val blocked = failure in setOf(Problem.FOLDER, Problem.LIMIT, Problem.SPACE)
+                    val pause = blocked || failure == Problem.INTERRUPTED || (!importing && failure == Problem.NETWORK)
                     dao.status(job.id, if (pause) "Paused" else "Failed", failure.label)
-                    if (pause) {
+                    if (blocked) {
                         dao.pauseAll(failure.label)
-                        if (failure == Problem.LIMIT || failure == Problem.SPACE || failure == Problem.FOLDER)
-                            job.batch?.let { dao.pauseBatch(it, failure.label) }
+                        job.batch?.let { dao.pauseBatch(it, failure.label) }
                     }
                 }
             }
         } finally {
+            waiting(null)
             transferProgress.update { it - job.id }
         }
     }

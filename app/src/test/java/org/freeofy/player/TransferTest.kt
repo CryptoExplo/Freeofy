@@ -124,6 +124,14 @@ class TransferTest {
         }
         assertEquals("new file", file.readText())
     }
+    @Test fun httpCooldown() {
+        fun wait(value: String): Long? = reply("", 0).newBuilder().code(429)
+            .header("Date", "Wed, 21 Oct 2015 07:28:00 GMT")
+            .header("Retry-After", value).build().use { it.throttleFailure().retryAfterMs }
+        assertEquals(45000L, wait("45"))
+        assertEquals(120000L, wait("Wed, 21 Oct 2015 07:30:00 GMT"))
+        assertEquals(60000L, wait("unknown"))
+    }
     @Test fun retryBudgetAndRateLimit() {
         for ((status, count) in listOf(429 to 1, 503 to 3, 403 to 1)) {
             var calls = 0

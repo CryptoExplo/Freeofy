@@ -1,0 +1,43 @@
+AppearanceTest tests=3, skipped=0, failures=0, errors=0
+    pass accents
+    pass defaultsAndRecovery
+    pass resetIsIsolated
+LiveTest tests=3, skipped=3, failures=0, errors=0
+    skip media
+    skip audioOnly
+    skip catalog
+QueueTest tests=5, skipped=0, failures=0, errors=0
+    pass cooldownSharedAndPauseHonored
+    pass boundedImport801
+    pass meteredMobileAndWifiLimits
+    pass continuousImport1200
+    pass refillBeforeSlowJobAndKeepStandaloneExclusive
+RulesTest tests=13, skipped=0, failures=0, errors=0
+    pass spotify
+    pass storage
+    pass albumsAreMetadataOnly
+    pass videoLinks
+    pass bounds
+    pass networkPolicy
+    pass excelFormats
+    pass socketFailure
+    pass appleReferences
+    pass csv
+    pass bulk
+    pass spotifyCsv
+    pass reviewAndRemap
+TransferTest tests=14, skipped=0, failures=0, errors=0
+    pass invalidRangeOrResourceCannotBeAppended
+    pass rangeIgnoredMidTransferReplacesPrefix
+    pass completeFallbackOverwritesPrefix
+    pass optionalCoverCannotFailTheSong
+    pass refuseChangedOrPartialBodies
+    pass unsupportedRangesAndWeakValidatorsFallBackToSingleBody
+    pass boundedRequestsUseExactOffsetsAndShortFinalBlock
+    pass artworkSamplingNeverStartsAtZero
+    pass retryKeepsOnlyVerifiedPrefix
+    pass httpCooldown
+    pass retryBudgetAndRateLimit
+    pass conditionalResume
+    pass cancellationDoesNotRestart
+    pass errorsKeepSpecificCausesAndStages

@@ -1,0 +1,1 @@
+Long imports continue past individual connection failures. Freeofy retries temporary errors, waits for Wi-Fi or a server cooldown and shows why it is waiting. Tap Resume import once for an existing paused batch. Completed songs and playlist entries stay in place.

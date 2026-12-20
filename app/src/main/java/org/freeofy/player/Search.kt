@@ -137,11 +137,16 @@ import java.io.File
         }
         items(batches.keys.toList(), key = { "batch-$it" }) { id ->
             val batch = batches.getValue(id)
+            val waits by importWaits.collectAsStateWithLifecycle()
             val active = batch.count { it.state == "Running" }
             val paused = batch.count { it.state == "Paused" }
             val failed = batch.count { it.state == "Failed" }
             Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 Text("Import · ${batch.count { it.state == "Completed" }} of ${batch.size} saved · $active active", color = Lilac)
+                val wait = batch.firstNotNullOfOrNull { waits[it.id] }
+                val reason = batch.firstOrNull { it.state == "Paused" && it.reason.isNotBlank() }?.reason
+                if (wait != null) Text(wait, color = Lilac)
+                else if (active == 0 && reason != null) Text(reason, color = Muted)
                 Text(batch.last().title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (failed > 0) Button({ retryFailed(id) }) { Text("Retry failed ($failed)") }
@@ -159,7 +164,8 @@ import java.io.File
                 if (job.state == "Running") {
                     val progress by transferProgress.collectAsStateWithLifecycle()
                     val value = progress[job.id] ?: job.progress
-                    Text("$kind · ${phase(value)} · $value%", color = Lilac)
+                    val waits by importWaits.collectAsStateWithLifecycle()
+                    Text(waits[job.id] ?: "$kind · ${phase(value)} · $value%", color = Lilac)
                     if (value <= 1) LinearProgressIndicator(Modifier.fillMaxWidth())
                     else LinearProgressIndicator({ value / 100f }, Modifier.fillMaxWidth())
                 } else Text("$kind · ${job.state}", color = Lilac)

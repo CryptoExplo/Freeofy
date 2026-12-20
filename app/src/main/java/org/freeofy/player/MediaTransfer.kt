@@ -10,6 +10,16 @@ import java.net.SocketTimeoutException
 // connections per song. A 200 always replaces the file, including after If-Range.
 internal const val MEDIA_BLOCK = 512 * 1024L
 
+// Only explicit HTTP throttling is eligible for automatic cooldown. An
+// extractor challenge has no retry interval and still requires user action.
+internal fun Response.throttleFailure(now: Long = System.currentTimeMillis()): Failure {
+    val seconds = header("Retry-After")?.trim()?.toLongOrNull()
+    val delay = seconds?.takeIf { it >= 0 }?.coerceAtMost(Long.MAX_VALUE / 1000)?.times(1000)
+        ?: headers.getDate("Retry-After")?.let { it.time - (headers.getDate("Date")?.time ?: now) }
+        ?: 60_000L
+    return Failure(if (code == 429) Problem.LIMIT else Problem.SERVER, delay.coerceAtLeast(1000L))
+}
+
 private fun Response.validator(): String? =
     header("ETag")?.takeIf { it.length > 2 && it.startsWith('"') && it.endsWith('"') }
         ?: header("Last-Modified")?.takeIf {
@@ -49,9 +59,10 @@ internal fun copyMedia(dest: File, report: (Int) -> Unit, blockSize: Long = MEDI
         response.use {
             val length = it.body.contentLength()
             when (it.code) {
-                429 -> throw Failure(Problem.LIMIT)
+                429 -> throw it.throttleFailure()
                 408, 500, 502, 503, 504 -> {
-                    if (it.header("Retry-After") != null || retries >= 2) throw Failure(Problem.SERVER)
+                    if (it.header("Retry-After") != null) throw it.throttleFailure()
+                    if (retries >= 2) throw Failure(Problem.SERVER)
                     retry()
                     return@use
                 }

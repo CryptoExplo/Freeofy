@@ -51,6 +51,63 @@ class QueueTest {
         assertEquals(6, completed.size)
     }
 
+    @Test fun continuousImport1200() = runBlocking {
+        for (slots in listOf(1, 3)) {
+            val pending = ArrayDeque((1..1200).map { song(it) })
+            var clock = 0L
+            val recovery = ImportRecovery({ clock }) { clock += it; yield() }
+            val completed = mutableSetOf<Int>()
+            val failed = mutableListOf<Int>()
+            var offline = 3
+            var retries = 0
+            drainQueue({ slots }, { pending.removeFirstOrNull() }) { row ->
+                val n = row.id.toInt()
+                var count = 0
+                try {
+                    recovery.run({ if (n == 101 && offline-- > 0) "Wi-Fi" else null }, {}) {
+                        yield()
+                        count++
+                        if (n == 611 || (n % 10 == 0 && count == 1)) throw Failure(Problem.NETWORK)
+                        if (n % 97 == 0 && count == 1) throw Failure(Problem.LIMIT, 60_000)
+                        assertTrue(completed.add(n))
+                    }
+                } catch (e: Failure) {
+                    assertEquals(Problem.NETWORK, e.problem)
+                    failed += n
+                }
+                retries += count - 1
+            }
+            assertEquals(listOf(611), failed)
+            assertEquals(1199, completed.size)
+            assertTrue(1200 in completed)
+            assertTrue(offline < 0)
+            assertEquals(120 + 12 - 1 + 2, retries)
+        }
+    }
+
+    @Test fun cooldownSharedAndPauseHonored() = runBlocking {
+        var clock = 0L
+        val recovery = ImportRecovery({ clock }) { clock += it }
+        var calls = 0
+        try {
+            recovery.run({ if (clock >= 1000) throw Failure(Problem.INTERRUPTED) else null }, {}) {
+                calls++
+                during(Problem.SEARCH) { throw java.io.IOException(Failure(Problem.LIMIT, 5000)) }
+            }
+            fail("Paused while waiting")
+        } catch (e: Failure) { assertEquals(Problem.INTERRUPTED, e.problem) }
+        assertEquals(1, calls)
+        recovery.run({ null }, {}) { assertEquals(5000L, clock) }
+        for (problem in listOf(Problem.FOLDER, Problem.SPACE, Problem.LIMIT, Problem.PRIVATE, Problem.SAVE)) {
+            var attempts = 0
+            try {
+                recovery.run({ null }, {}) { attempts++; throw Failure(problem) }
+                fail()
+            } catch (e: Failure) { assertEquals(problem, e.problem) }
+            assertEquals(1, attempts)
+        }
+    }
+
     @Test fun meteredMobileAndWifiLimits() {
         for (slots in -1..5) {
             assertEquals(1, songLimit(slots, false))

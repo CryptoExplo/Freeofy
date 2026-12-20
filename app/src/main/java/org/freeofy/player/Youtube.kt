@@ -31,7 +31,7 @@ enum class Problem(val label: String) {
     FORMAT("No compatible AAC / H.264 stream."), SPACE("Free up storage, then retry."),
     FOLDER("Reselect your library folder."), INTERRUPTED("Transfer stopped."), NO_RESULT("No video results.")
 }
-class Failure(val problem: Problem) : IOException(problem.name)
+class Failure(val problem: Problem, val retryAfterMs: Long? = null) : IOException(problem.name)
 fun classify(error: Throwable, fallback: Problem = Problem.EXTRACT): Problem {
     for (cause in generateSequence(error) { it.cause }.take(12)) {
         when (cause) {
@@ -118,10 +118,8 @@ object Youtube : Downloader(), Provider {
                 }
             }
             val response = http.newCall(builder.method(method, data?.toRequestBody()).build()).execute()
-            if (response.code == 429) {
-                response.close()
-                throw Failure(Problem.LIMIT)
-            }
+            if (response.code == 429 || (response.code in 500..599 && response.header("Retry-After") != null))
+                response.use { throw it.throttleFailure() }
             if (!response.isRedirect) return response
             response.close()
             val next = response.header("Location")?.let(target::resolve) ?: throw Failure(Problem.LINK)
