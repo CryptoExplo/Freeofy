@@ -31,7 +31,7 @@ fun classify(error: Throwable): Problem {
             is Failure -> return cause.problem
             is ReCaptchaException -> return Problem.LIMIT
             is SecurityException -> return Problem.FOLDER
-            is UnknownHostException, is SocketTimeoutException, is ConnectException -> return Problem.NETWORK
+            is UnknownHostException, is SocketTimeoutException, is SocketException, is EOFException -> return Problem.NETWORK
         }
         when (cause.javaClass.simpleName) {
             "PrivateContentException" -> return Problem.PRIVATE
@@ -71,6 +71,9 @@ fun publicIp(ip: InetAddress): Boolean {
     return bytes[0] in 1..223 && !(bytes[0] == 100 && bytes[1] in 64..127) &&
         !(bytes[0] == 198 && bytes[1] in 18..19)
 }
+
+internal fun exactRange(offset: Long, total: Long, length: Long, header: String?): Boolean =
+    offset >= 0 && offset < total && length == total - offset && header == "bytes $offset-${total - 1}/$total"
 
 interface Provider {
     fun search(phrase: String): List<Hit>
@@ -153,24 +156,69 @@ object Youtube : Downloader(), Provider {
         return Sources(hit, audio, video(stream.videoStreams), video(stream.videoOnlyStreams))
     }
 
+    // Resume only an interrupted read, never a pause, cancellation, 429 or failed write.
+    // The same resource must be returned with a strong validator and an exact byte range.
     override fun transfer(url: String, dest: File, report: (Int) -> Unit) {
-        request(url).use { response ->
-            if (response.code !in 200..206) throw Failure(Problem.UNAVAILABLE)
-            val size = response.body.contentLength()
-            if (size > 0 && dest.parentFile!!.usableSpace < size * 2 + 8388608) throw Failure(Problem.SPACE)
-            val input = response.body.byteStream()
-            dest.outputStream().buffered().use { output ->
-                val buf = ByteArray(128 * 1024)
-                var bytes = 0L
-                while (true) {
-                    val n = input.read(buf)
-                    if (n == -1) break
-                    output.write(buf, 0, n)
-                    bytes += n
-                    report(if (size > 0) (bytes * 100 / size).toInt() else 0)
+        timed("network", dest) { copyStream(dest, report) { headers -> request(url, headers = headers) } }
+    }
+
+    internal fun copyStream(dest: File, report: (Int) -> Unit,
+                            fetch: (Map<String,List<String>>) -> okhttp3.Response) {
+        var size = -1L
+        var offset = 0L
+        var identity: String? = null
+        var resolved: okhttp3.HttpUrl? = null
+        var restarts = 0
+        val buf = ByteArray(128 * 1024)
+        while (true) {
+            val headers = if (offset == 0L) emptyMap() else mapOf(
+                "Range" to listOf("bytes=$offset-"), "If-Range" to listOf(requireNotNull(identity)))
+            fetch(headers).use { response ->
+                if (response.code != 200 && response.code != 206) throw Failure(Problem.UNAVAILABLE)
+                val length = response.body.contentLength()
+                val validator = response.header("ETag")?.takeIf { it.length > 2 && it.startsWith('"') && it.endsWith('"') }
+                    ?: response.header("Last-Modified")?.takeIf {
+                        val modified = response.headers.getDate("Last-Modified")?.time
+                        val date = response.headers.getDate("Date")?.time
+                        modified != null && date != null && date - modified >= 60000L
+                    }
+                if (offset > 0 && response.code == 206) {
+                    if (resolved != response.request.url || identity != validator ||
+                        !exactRange(offset, size, length, response.header("Content-Range")))
+                        throw Failure(Problem.NETWORK)
+                } else {
+                    // A server ignoring If-Range returns a complete 200. Discard the old prefix.
+                    if (response.code == 206 && !exactRange(0, length, length, response.header("Content-Range")))
+                        throw Failure(Problem.NETWORK)
+                    offset = 0
+                    size = length
+                    identity = validator
+                    resolved = response.request.url
                 }
-                if (bytes == 0L || size >= 0 && size != bytes) throw Failure(Problem.NETWORK)
+                if (size > 0 && size > (dest.parentFile!!.usableSpace + offset - 8388608L) / 2)
+                    throw Failure(Problem.SPACE)
+                if (offset > 0 && dest.length() != offset) throw Failure(Problem.INTERRUPTED)
+                val input = response.body.byteStream()
+                FileOutputStream(dest, offset > 0).buffered().use { output ->
+                    while (true) {
+                        val n = try { input.read(buf) } catch (e: IOException) {
+                            if (e is java.io.InterruptedIOException && e !is SocketTimeoutException) throw e
+                            if (offset !in 1 until size) throw Failure(Problem.NETWORK)
+                            break
+                        }
+                        if (n == -1) break
+                        if (size >= 0 && n > size - offset) throw Failure(Problem.NETWORK)
+                        if (size < 0 && offset % 8388608 < n && dest.parentFile!!.usableSpace < 16777216)
+                            throw Failure(Problem.SPACE)
+                        output.write(buf, 0, n)
+                        offset += n
+                        report(if (size > 0) (offset * 100 / size).toInt() else 0)
+                    }
+                }
             }
+            if (offset > 0 && (size < 0 || offset == size)) break
+            if (offset == 0L || identity == null || ++restarts > 2) throw Failure(Problem.NETWORK)
+            report((offset * 100 / size).toInt())
         }
     }
 }

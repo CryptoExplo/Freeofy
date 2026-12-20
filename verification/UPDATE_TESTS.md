@@ -1,0 +1,30 @@
+# Repeating the 0.1.1 checks
+
+Use a disposable Android profile and a folder containing only synthetic files. The opt-in cases write to that folder and to the test profile's library. Do not run them on a personal library. Use the [base device procedure](DEVICE_TESTS.md) for SDK setup and the four-second tone.
+
+## Upgrade and migration
+
+1. Install the signed 0.1.0 debug APK. Select Download/FreeofyTest containing loop.m4a, favorite Freeofy Loop and add it to a playlist called Before. Put the synthetic [Drive.csv](../app/src/androidTest/assets/Drive.csv) in Download. Compare APK certificates with apksigner. Use `adb install -r -t` for both 0.1.1 debug and its Android test APK.
+2. Run the tests with the template below. For the initial import, open Drive.csv in the picker if the system opens another folder. The test uses the app's real foreground service and a controlled in-process provider with two search results and local AAC bytes. It verifies the original query, first result, placement, reimport, replacement and reimport again. A rerun on the same profile verifies reuse. The identity test uses an isolated in-memory database.
+3. Run the offline, backup, queue save and queue restore cases in DEVICE_TESTS.md. Force-stop the app between save and restore. Test the interruption case. For the two process-death cases pass `-e fixture synthetic` in both runs and `-e recoveryId fixture` for the first. Stop just after STAGING_STARTED. Pass `-e resume true` for the next run.
+4. Run stylePersistence three times with `-e style save`, `-e style restore`, then `-e style reset`. Stop the process between runs. Check the customized screen before resetting, including the initial Video tab, new tab order, audio grid, mini-player and ability to get to Settings with icon labels hidden.
+
+```sh
+adb shell am instrument -w -r -e fixture synthetic -e class org.freeofy.player.UpdateTest#upgrade,org.freeofy.player.UpdateTest#legacyReimport,org.freeofy.player.UpdateTest#pickerImport org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -r -e fixture synthetic -e class org.freeofy.player.UpdateTest#interruption org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+## Local media benchmark
+
+Generate fixtures on the test host. Use the same bytes for both paths. The dedicated Android-x86 test guest allowed test-only access to /data/local/tmp. On a device that disallows it, put fixtures in the debug app's private cache using run-as and adjust the test source location. No app storage permissions are necessary.
+
+```sh
+ffmpeg -f lavfi -i sine=frequency=440:sample_rate=44100:duration=600 -c:a aac -b:a 128k -movflags faststart long011.m4a
+ffmpeg -f lavfi -i testsrc2=size=320x180:rate=12:duration=300 -c:v libx264 -threads 2 -preset veryfast -bf 0 -crf 30 -g 24 -pix_fmt yuv420p -movflags faststart picture011.mp4
+ffmpeg -i long011.m4a -t 300 -c copy sound011.m4a
+adb push app/src/androidTest/assets/tone.m4a /data/local/tmp/loop.m4a
+adb push long011.m4a picture011.mp4 sound011.m4a /data/local/tmp/
+adb shell am instrument -w -r -e class org.freeofy.player.TimingTest#compare -e bench synthetic org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+The BENCH records contain case, path, run number, input bytes, staging ms, preparation ms, publication including verification ms, total ms, output bytes and duration ms. Baseline.kt contains copies of the original mux and publication paths in the Android test package only. Both paths use the same guest, folder provider, in-memory Room database and inputs. No internet, search, image retrieval or notification/UI latency is included. Probe each retained output independently and decode it in full. The optional host LiveTest uses FREEOFY_VIDEO_ID from the project test procedure and FREEOFY_COMPARE=1 to compare overlapping versus sequential streams with a digest check. Run live requests only where authorized.

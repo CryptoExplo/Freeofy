@@ -36,8 +36,8 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
 
 @Composable fun Labels(name: String, by: String, modifier: Modifier) {
     Column(modifier.padding(horizontal = 12.dp)) {
-        Text(name, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(by, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, fontWeight = LocalLook.current.weight, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (by.isNotEmpty()) Text(by, style = MaterialTheme.typography.bodySmall, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -69,11 +69,14 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
     }
 }
 
-@Composable fun IconKey(label: String, onClick: () -> Unit) {
-    IconButton(onClick, Modifier.size(48.dp).semantics { contentDescription = label }) { DrawIcon(label) }
+@Composable fun IconKey(label: String, onClick: () -> Unit) = IconKey(label, label, onClick)
+
+@Composable fun IconKey(label: String, description: String, onClick: () -> Unit) {
+    IconButton(onClick, Modifier.size(48.dp).semantics { contentDescription = description }) { DrawIcon(label) }
 }
 
-@Composable fun Cover(track: Track?, dp: Int) {
+@Composable fun Cover(track: Track?, dp: Int, player: Boolean = false) {
+    val a = LocalLook.current
     val dir = LocalContext.current.filesDir
     val name = track?.editArt ?: track?.art
     val image by produceState<ImageBitmap?>(null, name) {
@@ -82,7 +85,14 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
     val palettes = listOf(listOf(Color(0xff8871ff),Color(0xff392978)),listOf(Color(0xff369f97),Color(0xff233556)),
         listOf(Color(0xffe5896d),Color(0xff673454)))
     val colors = palettes[(track?.id?.hashCode() ?: 0).mod(3)]
-    Box(Modifier.size(dp.dp).clip(RoundedCornerShape((dp / 5).coerceAtMost(26).dp)).background(Brush.linearGradient(colors)),
+    val shape = when {
+        player && a.on(Setting.RoundPlayer) -> androidx.compose.foundation.shape.CircleShape
+        player && a.on(Setting.Corners) -> RectangleShape
+        !player && a[Setting.Shape] == 2 -> androidx.compose.foundation.shape.CircleShape
+        !player && (a[Setting.Shape] == 1 || a.on(Setting.Corners)) -> RectangleShape
+        else -> RoundedCornerShape((dp / 5).coerceAtMost(26).dp)
+    }
+    Box(Modifier.size(dp.dp).aspectRatio(1f).clip(shape).background(Brush.linearGradient(colors)),
         contentAlignment = Alignment.Center) {
         val bitmap = image
         if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -97,7 +107,7 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
 }
 
 @Composable fun OrderButtons(index: Int, size: Int, move: (Int) -> Unit, remove: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
         if (index > 0) IconKey("Up") { move(index - 1) }
         if (index + 1 < size) IconKey("Down") { move(index + 1) }
         TextButton(remove) { Text("Remove") }
@@ -107,6 +117,8 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable fun NowPlaying(t: Track, player: Player, playing: Boolean, elapsed: Long, tracks: Map<String,Track>,
                            favorite: Boolean, close: () -> Unit, toggle: () -> Unit, star: () -> Unit, more: () -> Unit) {
+    val a = LocalLook.current
+    var expanded by rememberSaveable(a.on(Setting.Queue)) { mutableStateOf(a.on(Setting.Queue)) }
     var full by rememberSaveable { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -130,8 +142,8 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
         if (t.video) {
             screen(Modifier.fillMaxWidth().aspectRatio(16/9f))
             TextButton({ full = true }) { Text("Full screen") }
-        } else Cover(t, 230)
-        Text(t.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+        } else Cover(t, listOf(148,230,340)[a[Setting.PlayerArt]], player = true)
+        Text(t.name, style = MaterialTheme.typography.titleLarge, fontWeight = a.weight, modifier = Modifier.padding(top = 14.dp))
         Text(t.by, color = Muted)
         Slider(dragging ?: elapsed.toFloat().coerceIn(0f, duration.toFloat()), { dragging = it },
             Modifier.semantics { contentDescription = "Seek" }, valueRange = 0f..duration.toFloat(),
@@ -142,7 +154,7 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconKey("Previous") { player.seekToPrevious() }
             FilledIconButton(toggle, Modifier.size(60.dp).semantics { contentDescription = if (playing) "Pause" else "Play" }) {
-                DrawIcon(if (playing) "Pause" else "Play", Ink)
+                DrawIcon(if (playing) "Pause" else "Play", MaterialTheme.colorScheme.onPrimary)
             }
             IconKey("Next") { player.seekToNextMediaItem() }
         }
@@ -162,13 +174,17 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
                 Text("Repeat " + listOf("off","one","all")[player.repeatMode])
             }
         }
-        Text("Queue", Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge)
-        key(refresh, player.mediaItemCount) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically) {
+            Text("Queue · ${player.mediaItemCount}", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            Text(if (expanded) "Collapse" else "Expand", color = Lilac)
+        }
+        if (expanded) key(refresh, player.mediaItemCount) {
             for (i in 0 until player.mediaItemCount) {
                 val queued = tracks[player.getMediaItemAt(i).mediaId] ?: continue
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(queued.name, Modifier.weight(1f).clickable { player.seekToDefaultPosition(i) }.padding(vertical = 14.dp),
-                        color = if (i == player.currentMediaItemIndex) Lilac else Color.White, maxLines = 2)
+                        color = if (i == player.currentMediaItemIndex) Lilac else MaterialTheme.colorScheme.onSurface, maxLines = 2)
                     OrderButtons(i, player.mediaItemCount, { player.moveMediaItem(i, it); refresh++ },
                         { player.removeMediaItem(i); refresh++; if (player.mediaItemCount == 0) close() })
                 }

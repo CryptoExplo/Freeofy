@@ -1,0 +1,25 @@
+PASS    AppearanceTest.accents
+PASS    AppearanceTest.defaultsAndRecovery
+PASS    AppearanceTest.resetIsIsolated
+OPT-IN  LiveTest.media
+OPT-IN  LiveTest.catalog
+PASS    RulesTest.spotify
+PASS    RulesTest.storage
+PASS    RulesTest.videoLinks
+PASS    RulesTest.bounds
+PASS    RulesTest.networkPolicy
+PASS    RulesTest.excelFormats
+PASS    RulesTest.appleReferences
+PASS    RulesTest.csv
+PASS    RulesTest.bulk
+PASS    RulesTest.spotifyCsv
+PASS    RulesTest.reviewAndRemap
+PASS    RulesTest.mediaRange
+PASS    TransferTest.completeFallbackOverwritesPrefix
+PASS    TransferTest.refuseChangedOrPartialBodies
+PASS    TransferTest.conditionalResume
+PASS    TransferTest.cancellationDoesNotRestart
+
+Separate opt-in host runs
+PASS    LiveTest.catalog · 16–18 video results
+PARTIAL LiveTest.media · resolved 2 AAC and 6 AVC streams, 0 combined. Consecutive runs encountered socket failures while downloading. A separate concurrent two-stream attempt also failed to complete. No complete live pair or speed claim.

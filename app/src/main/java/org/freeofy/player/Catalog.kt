@@ -41,6 +41,8 @@ data class Asset(
 )
 @Entity data class Playback(@PrimaryKey val key: Int = 1, val queue: String, val current: Int,
     val position: Long, val repeat: Int, val shuffle: Boolean)
+// An additive alias keeps old CSV source keys and corrected track pointers intact.
+@Entity data class SpotifyLink(@PrimaryKey val identity: String, val track: String, val legacy: String)
 @Entity data class ImportBatch(@PrimaryKey val id: String = uuid(), val count: Int)
 @Entity data class ImportRow(@PrimaryKey val id: String, val batch: String, val track: String,
     val playlist: String?, val position: Int, val done: Boolean = false)
@@ -48,10 +50,10 @@ data class Asset(
 @Dao interface Catalog {
     @Insert(onConflict = OnConflictStrategy.IGNORE) fun insertList(value: Playlist)
     @Query("SELECT COUNT(*) FROM Transfer WHERE target=:id AND state IN ('Running','Queued','Paused')") fun active(id: String): Int
-    @Query("SELECT * FROM Track") fun tracks(): Flow<List<Track>>
+    @Query("SELECT * FROM Track ORDER BY rowid") fun tracks(): Flow<List<Track>>
     @Query("SELECT * FROM Asset") fun assets(): Flow<List<Asset>>
     @Query("SELECT * FROM Playlist ORDER BY title") fun lists(): Flow<List<Playlist>>
-    @Query("SELECT * FROM Entry ORDER BY position") fun entries(): Flow<List<Entry>>
+    @Query("SELECT * FROM Entry ORDER BY position, rowid") fun entries(): Flow<List<Entry>>
     @Query("SELECT track FROM Favorite") fun favorites(): Flow<List<String>>
     @Query("SELECT * FROM Transfer ORDER BY created DESC") fun jobs(): Flow<List<Transfer>>
     @Query("SELECT * FROM Track WHERE id=:id") fun track(id: String): Track?
@@ -72,6 +74,9 @@ data class Asset(
     @Query("DELETE FROM Entry WHERE id=:id") fun remove(id: String)
     @Query("SELECT * FROM ImportRow WHERE track=:id AND done=0") fun pending(id: String): List<ImportRow>
     @Query("SELECT * FROM ImportRow WHERE id=:id") fun row(id: String): ImportRow?
+    @Query("SELECT * FROM SpotifyLink") fun links(): List<SpotifyLink>
+    @Query("SELECT * FROM ImportRow") fun imported(): List<ImportRow>
+    @Upsert fun put(value: SpotifyLink)
     @Upsert fun put(value: Track)
     @Upsert fun put(value: Asset)
     @Upsert fun put(value: Favorite)
@@ -84,7 +89,8 @@ data class Asset(
 }
 
 @Database(entities = [Track::class, Asset::class, Favorite::class, Playlist::class, Entry::class,
-    Transfer::class, Playback::class, ImportBatch::class, ImportRow::class], version = 1)
+    Transfer::class, Playback::class, ImportBatch::class, ImportRow::class, SpotifyLink::class],
+    version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
 abstract class Store : RoomDatabase() {
     abstract fun catalog(): Catalog
     companion object {

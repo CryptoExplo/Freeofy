@@ -3,25 +3,31 @@ package org.freeofy.player
 
 import com.grack.nanojson.*
 import org.w3c.dom.Element
-import java.io.ByteArrayInputStream
+import java.io.*
+import java.nio.charset.CharacterCodingException
 import java.text.Normalizer
 import java.util.zip.ZipInputStream
 import javax.xml.parsers.DocumentBuilderFactory
 
 data class SongRow(val provider: String, val title: String, val artist: String, val external: String?,
                    val list: String?, val position: Int, val origin: String) {
-    val identity get() = stable(provider + "/" + (external?.takeIf { it.isNotBlank() }
+    val identity get() = stable((if (provider == "CSV" && spotifyUri(external) != null) "Spotify" else provider) + "/" + (external?.takeIf { it.isNotBlank() }
         ?: listOf(title, artist).joinToString("\u001f") {
             Normalizer.normalize(it, Normalizer.Form.NFKC).lowercase().trim().replace(Regex("\\s+"), " ")
         }))
+    val legacy get() = copy(provider = "CSV", external = null).identity
     val query get() = "$title $artist"
 }
 
 data class Preview(val rows: List<SongRow>, val skipped: Int) {
-    fun summary(): String {
+    val counts by lazy {
         val songs = rows.distinctBy { it.identity }.size
         val playlists = rows.mapNotNull { it.list }.distinct().size
-        return "$songs distinct songs · $playlists playlists · $skipped skipped.\n\n" +
+        "$songs distinct " + (if (songs == 1) "song" else "songs") +
+            " · $playlists " + (if (playlists == 1) "playlist" else "playlists") + " · $skipped skipped"
+    }
+    fun summary(): String {
+        return "$counts.\n\n" +
             (if (rows.any { it.list == null }) "Songs without playlists go to Favorites.\n\n" else "") +
             "Each new title and artist goes to YouTube. The first video result is saved as audio. This uses network data and space in your library folder."
     }
@@ -31,28 +37,92 @@ object Imports {
     private const val LIMIT = 16 * 1024 * 1024
 
     fun read(files: List<Pair<String, ByteArray>>): Preview {
+        require(files.size <= 64 && files.sumOf { it.second.size.toLong() } <= MAX_SELECTION)
+        return combine(files.map { (name, data) ->
+            require(data.size <= MAX_FILE)
+            parse(name, data.inputStream(), null, name.lowercase())
+        })
+    }
+
+    fun combine(files: List<Review>): Preview {
+        val rows = files.flatMap { it.preview.rows }
+        val skipped = files.sumOf { it.preview.skipped }
+        require(rows.size + skipped <= MAX_ROWS)
+        // An ID-less row can share a verified match only when there is no ambiguity.
+        val matches = rows.filter { it.provider == "CSV" && it.external != null }.groupBy { it.legacy }
+            .mapValues { (_, group) -> group.map { it.external }.distinct().singleOrNull() }
+        return Preview(rows.map { row ->
+            if (row.provider == "CSV" && row.external == null) row.copy(external = matches[row.legacy]) else row
+        }, skipped)
+    }
+
+    fun review(files: List<Document>, mappings: Map<Int, Columns> = emptyMap()): List<Review> {
+        if (files.size > 64) return listOf(Review("Selection", issue = "Choose at most 64 files."))
+        var remaining = MAX_SELECTION
+        var rows = MAX_ROWS
+        val names = mutableMapOf<String, Int>()
+        return files.mapIndexed { index, doc ->
+            val file = doc.name.substringAfterLast('/').lowercase()
+            val occurrence = names.getOrDefault(file, 0)
+            names[file] = occurrence + 1
+            fun error(message: String) = Review(doc.name, issue = message)
+            try {
+                val result = doc.open().use { stream ->
+                    val bounded = object : FilterInputStream(stream) {
+                        var size = 0
+                        fun charge(n: Int) {
+                            if (n <= 0) return
+                            size += n
+                            remaining -= n
+                            if (size > MAX_FILE) throw ImportProblem("File exceeds 16 MiB.")
+                            if (remaining < 0) throw ImportProblem("Selection exceeds 32 MiB.")
+                        }
+                        override fun read() = super.read().also { if (it >= 0) charge(1) }
+                        override fun read(b: ByteArray, off: Int, len: Int) =
+                            super.read(b, off, len).also { charge(it) }
+                    }
+                    parse(doc.name, bounded, mappings[index], if (occurrence == 0) file else "$file#$occurrence")
+                }
+                val count = result.preview.rows.size + result.preview.skipped
+                if (count > rows) error("Selection exceeds 50,000 rows.")
+                else result.also { rows -= count; it.preview.counts }
+            } catch (e: ImportProblem) { error(requireNotNull(e.message)) }
+            catch (_: CharacterCodingException) { error("Unsupported encoding or invalid text. Use UTF-8 or BOM-marked UTF-16.") }
+            catch (_: java.util.zip.ZipException) { error("Malformed ZIP archive.") }
+            catch (_: IOException) { error("Unreadable file. Check access and try again.") }
+            catch (_: SecurityException) { error("Permission denied. Select this file again.") }
+            catch (_: Exception) { error("Malformed export. Check the file format.") }
+        }
+    }
+
+    private fun parse(name: String, stream: InputStream, mapping: Columns?, origin: String): Review {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        if (ext == "csv" || ext == "tsv") return csvReview(name, stream, mapping, origin)
+        if (ext !in listOf("xml", "json", "zip")) throw ImportProblem("Unsupported file. Choose CSV, TSV, Spotify JSON/ZIP or Apple XML.")
+        val data = stream.readNBytesCompat(LIMIT)
+        if (data.isEmpty()) throw ImportProblem("Empty file.")
+        if (ext == "zip" && (data.size < 4 || data[0] != 80.toByte() || data[1] != 75.toByte()))
+            throw ImportProblem("Malformed ZIP archive.")
+        val preview = structured(listOf(name to data))
+        return Review(name, preview, samples = preview.rows.take(3).map { listOf(it.title, it.artist, it.list.orEmpty()) },
+            reasons = if (preview.skipped > 0) listOf("Missing title or artist, non-track or unsupported record") else emptyList(),
+            issue = if (preview.rows.isEmpty()) "No supported music records in this export." else null)
+    }
+
+    private fun structured(files: List<Pair<String, ByteArray>>): Preview {
         val rows = mutableListOf<SongRow>()
         var skipped = 0
         var bytes = 0
         var count = 0
         fun add(row: SongRow) {
-            require(rows.size + skipped < 50000 && row.title.length <= 1024 && row.artist.length <= 1024)
+            if (rows.size + skipped >= MAX_ROWS) throw ImportProblem("More than 50,000 rows.")
+            if (row.title.length > 1024 || row.artist.length > 1024) throw ImportProblem("Title or artist exceeds 1,024 characters.")
             if (row.title.isBlank() || row.artist.isBlank()) skipped++ else rows += row
         }
         fun parse(name: String, data: ByteArray) {
             val file = name.substringAfterLast('/').lowercase()
             val text = data.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
             when {
-                file.endsWith(".csv") -> {
-                    val records = csv(text)
-                    val header = records.first().map { it.trim().lowercase() }
-                    require("title" in header && "artist" in header)
-                    records.drop(1).forEachIndexed { i, fields ->
-                        fun get(key: String) = fields.getOrNull(header.indexOf(key))?.trim().orEmpty()
-                        add(SongRow("CSV", get("title"), get("artist"), null, get("playlist").ifBlank { null },
-                            get("position").toIntOrNull() ?: i, "$file/$i"))
-                    }
-                }
                 file.endsWith(".xml") -> apple(text, file, ::add)
                 file.endsWith(".json") && !file.contains("history") -> {
                     val json = JsonParser.`object`().from(text)
@@ -60,8 +130,8 @@ object Imports {
                         val title = obj.getString("trackName") ?: obj.getString("track") ?: ""
                         val by = obj.getString("artistName") ?: obj.getString("artist") ?: ""
                         val id = obj.getString("trackUri") ?: obj.getString("uri")
-                        if (id != null && !id.startsWith("spotify:track:")) { skipped++; return }
-                        add(SongRow("Spotify", title, by, id, list, i, origin))
+                        if (id != null && !id.startsWith("spotify:track:") && spotifyUri(id) == null) { skipped++; return }
+                        add(SongRow("Spotify", title, by, spotifyUri(id), list, i, origin))
                     }
                     json.getArray("tracks").filterIsInstance<JsonObject>().forEachIndexed { i, item ->
                         song(item, null, i, "$file/library/$i")
@@ -83,9 +153,11 @@ object Imports {
             ZipInputStream(data.inputStream()).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
-                    require(++count <= 256 && !entry.name.startsWith("/") &&
+                    if (++count > 256) throw ImportProblem("ZIP contains more than 256 entries.")
+                    require(!entry.name.startsWith("/") &&
                         entry.name.split('/').none { it == ".." } && '\\' !in entry.name && ':' !in entry.name)
-                    val content = zip.readNBytesCompat(LIMIT - bytes)
+                    val content = try { zip.readNBytesCompat(LIMIT - bytes) }
+                    catch (_: IllegalArgumentException) { throw ImportProblem("ZIP expands beyond 16 MiB.") }
                     bytes += content.size
                     if (!entry.isDirectory && entry.name.substringAfterLast('/').lowercase()
                             .matches(Regex("""(yourlibrary|playlist[s]?)[_0-9]*\.json"""))) parse(entry.name, content)
@@ -96,34 +168,6 @@ object Imports {
     }
 
 
-
-    private fun csv(text: String): List<List<String>> {
-        val rows = mutableListOf<List<String>>()
-        var row = mutableListOf<String>()
-        val field = StringBuilder()
-        var quoted = false
-        var i = 0
-        fun end() { require(row.size < 64); row += field.toString(); field.clear() }
-        while (i < text.length) {
-            val c = text[i++]
-            when {
-                c == '"' && quoted && text.getOrNull(i) == '"' -> { field.append('"'); i++ }
-                c == '"' -> quoted = !quoted
-                quoted -> field.append(c)
-                c == ',' -> end()
-                c == '\n' || c == '\r' -> {
-                    end()
-                    if (row.any { it.isNotBlank() }) rows += row
-                    row = mutableListOf()
-                }
-                else -> field.append(c)
-            }
-            require(field.length < 4096 && rows.size <= 50001)
-        }
-        require(!quoted)
-        if (field.isNotEmpty() || row.isNotEmpty()) { end(); rows += row }
-        return rows
-    }
 
     private fun apple(text: String, file: String, add: (SongRow) -> Unit) {
         // A stock Music plist can declare Apple's public DTD. Never load it. Accept only
@@ -172,13 +216,33 @@ object Imports {
         val dao = db.catalog()
         val batch = ImportBatch(count = data.rows.size)
         db.runInTransaction {
-            dao.put(batch)
-            val existing = dao.allTracks().associateBy { it.source }
+            val tracks = dao.allTracks()
+            val existing = tracks.associateBy { it.source }
+            val byId = tracks.associateBy { it.id }.toMutableMap()
+            val links = dao.links()
+            val linked = links.associateBy { it.identity }
+            val claimed = links.mapTo(mutableSetOf()) { it.track }
+            val aliases = links.groupBy { it.legacy }
             val known = mutableSetOf<String>()
+            val prior = dao.imported()
+            val priorIds = prior.mapTo(mutableSetOf()) { it.id }
+            val positions = prior.groupingBy { Triple(it.track, it.playlist, it.position) }.eachCount().toMutableMap()
+            var written = false
             for ((key, occurrences) in data.rows.groupBy { it.identity }) {
                 val row = occurrences.first()
-                val track = existing[key] ?: Track(video = false, title = row.title, artist = row.artist,
-                    source = key, query = row.query).also { dao.put(it) }
+                val verified = row.provider != "Apple" && spotifyUri(row.external) != null
+                val legacy = row.legacy
+                val match = existing[key] ?: linked[key]?.let { byId[it.track] } ?: when {
+                    verified -> existing[legacy]?.takeUnless { it.id in claimed }
+                    row.provider == "CSV" -> aliases[legacy]?.singleOrNull()?.let { byId[it.track] }
+                    else -> null
+                }
+                val track = match ?: Track(video = false, title = row.title, artist = row.artist,
+                    source = key, query = row.query).also { dao.put(it); byId[it.id] = it }
+                if (verified && key !in linked) {
+                    claimed.add(track.id)
+                    dao.put(SpotifyLink(key, track.id, legacy))
+                }
                 var added = false
                 for (item in occurrences) {
                     val list = item.list?.let { title ->
@@ -186,8 +250,14 @@ object Imports {
                         if (known.add(id)) dao.insertList(Playlist(id, title, id))
                         id
                     }
-                    val id = stable(key + "/" + item.origin + "/" + list)
-                    if (dao.row(id) != null) continue
+                    val id = stable(track.source + "/" + item.origin + "/" + list)
+                    val position = Triple(track.id, list, item.position)
+                    val seen = positions.getOrDefault(position, 0)
+                    if (id in priorIds || (item.provider == "CSV" && seen > 0)) {
+                        if (seen > 0) positions[position] = seen - 1
+                        continue
+                    }
+                    if (!written) { dao.put(batch); written = true }
                     dao.put(ImportRow(id, batch.id, track.id, list, item.position))
                     added = true
                 }

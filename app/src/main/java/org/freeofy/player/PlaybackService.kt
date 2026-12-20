@@ -3,7 +3,7 @@ package org.freeofy.player
 
 import android.content.ComponentName
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.media3.common.*
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
@@ -12,7 +12,7 @@ import androidx.media3.session.SessionToken
 import kotlinx.coroutines.*
 
 fun Track.media(file: Asset) = MediaItem.Builder().setMediaId(id)
-    .setUri(Uri.parse(file.uri)).setMediaMetadata(MediaMetadata.Builder()
+    .setUri(file.uri.toUri()).setMediaMetadata(MediaMetadata.Builder()
         .setTitle(name).setArtist(by).setAlbumTitle(album)
         .setMediaType(if (video) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_MUSIC)
         .build()).build()

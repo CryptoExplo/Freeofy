@@ -18,11 +18,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.datastore.preferences.core.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
@@ -30,12 +33,6 @@ import androidx.media3.session.MediaController
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import org.json.JSONObject
-
-val Ink = Color(0xff101116)
-val Panel = Color(0xff1d1e28)
-val Lilac = Color(0xffb3a9ff)
-val Muted = Color(0xffaaa9bd)
-val Rounded = RoundedCornerShape(16.dp)
 
 class MainActivity : ComponentActivity() {
     private var controller by mutableStateOf<MediaController?>(null)
@@ -45,10 +42,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val shared = if (intent.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT) else null
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Lilac, onPrimary = Color(0xff24185f),
-                secondaryContainer = Color(0xff393460), onSecondaryContainer = Color.White,
-                background = Ink, surface = Ink, surfaceContainer = Panel, surfaceVariant = Panel)) {
-                Home(this, controller, shared)
+            val prefs by settings.data.collectAsStateWithLifecycle<Preferences?>(null)
+            prefs?.let { settings ->
+                FreeofyTheme(this, settings) { Home(this, controller, shared, settings) }
             }
         }
     }
@@ -70,12 +66,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun Home(ctx: MainActivity, player: Player?, shared: String?) {
+fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences) {
     val db = remember { Store.get(ctx) }
     val dao = remember { db.catalog() }
     val library = remember { Library(ctx) }
     val scope = rememberCoroutineScope()
-    val prefs by ctx.settings.data.collectAsStateWithLifecycle(emptyPreferences())
+    val look = LocalLook.current
     val root = prefs[folderKey]
     val tracks by remember { dao.tracks() }.collectAsStateWithLifecycle(emptyList())
     val assets by remember { dao.assets() }.collectAsStateWithLifecycle(emptyList())
@@ -86,17 +82,17 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?) {
     val files = remember(assets) { assets.associateBy { it.id } }
     val songs = remember(tracks) { tracks.associateBy { it.id } }
     var page by rememberSaveable { mutableIntStateOf(if (shared == null) 0 else 1) }
-    var video by rememberSaveable { mutableStateOf(false) }
+    var video by rememberSaveable(look[Setting.Start]) { mutableStateOf(look.on(Setting.Start)) }
     var group by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("") }
-    var sorted by rememberSaveable { mutableStateOf(false) }
+    val sorted = look[Setting.Sort]
     var now by rememberSaveable { mutableStateOf(false) }
     var action by rememberSaveable { mutableStateOf<String?>(null) }
     var dialog by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf(shared.orEmpty()) }
     var target by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<Preview?>(null) }
+    var documents by rememberSaveable { mutableStateOf<List<Uri>>(arrayListOf()) }
     var current by remember { mutableStateOf<String?>(null) }
     var playing by remember { mutableStateOf(false) }
     var elapsed by remember { mutableLongStateOf(0L) }
@@ -193,18 +189,8 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?) {
         }
     }
     val migrations = rememberLauncherForActivityResult(OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) work {
-            require(uris.size <= 64)
-            var remaining = 32 * 1024 * 1024
-            preview = Imports.read(uris.map { uri ->
-                val name = androidx.documentfile.provider.DocumentFile.fromSingleUri(ctx, uri)?.name.orEmpty()
-                val bytes = requireNotNull(ctx.contentResolver.openInputStream(uri)).use {
-                    it.readNBytesCompat(minOf(remaining, 16 * 1024 * 1024))
-                }
-                remaining -= bytes.size
-                name to bytes
-            })
-        }
+        if (uris.size > 64) problem = "Choose up to 64 files at a time."
+        else documents = ArrayList(uris)
     }
     val export = rememberLauncherForActivityResult(CreateDocument("application/json")) { uri ->
         if (uri != null) work { Backup.write(ctx, uri, tracks, files, favorites, lists, entries) }
@@ -215,11 +201,20 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?) {
     val restore = rememberLauncherForActivityResult(OpenDocument()) { uri ->
         if (uri != null) work { Backup.restore(ctx, uri, db) }
     }
-    val visible = remember(tracks, entries, favorites, filter, video, sorted, group) {
-        val pool = if (group.isNotEmpty() && group != "favorites")
-            entries.filter { it.playlist == group }.mapNotNull { songs[it.track] }
-        else tracks.filter { (it.asset != null || it.source == null) && it.video == video && (group.isBlank() || it.id in favorites) }
-            .sortedBy { (if (sorted) it.by else it.name).lowercase() }
+    val starred = remember(favorites) { favorites.toSet() }
+    val ordered = remember(entries, group, songs) { entries.filter { it.playlist == group && it.track in songs } }
+    val visible = remember(tracks, ordered, starred, filter, video, sorted, group, look[Setting.Order]) {
+        val pool = if (group.isNotEmpty() && group != "favorites") ordered.mapNotNull { songs[it.track] }
+        else {
+            val filtered = tracks.filter { (it.asset != null || it.source == null) && it.video == video &&
+                (group.isBlank() || it.id in starred) }
+            val sortedTracks = when (sorted) {
+                1 -> filtered.sortedBy { it.by.lowercase() }
+                2 -> filtered // Room queries by insertion rowid, including pre-upgrade tracks.
+                else -> filtered.sortedBy { it.name.lowercase() }
+            }
+            if (look.on(Setting.Order)) sortedTracks.asReversed() else sortedTracks
+        }
         pool.filter { (it.name + " " + it.by).contains(filter, true) }
     }
     fun play(index: Int) {
@@ -240,30 +235,29 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?) {
         page = 1
     }
     BackHandler(now || page != 0 || group.isNotEmpty()) {
-        when { now -> now = false; page != 0 -> page = 0; else -> group = "" }
+        when { now -> now = false; page == 4 -> page = 3; page != 0 -> page = 0; else -> group = "" }
     }
 
     Scaffold(bottomBar = {
         Column(Modifier.navigationBarsPadding().background(Ink)) {
             if (active != null && !now) {
-                Surface(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clickable { now = true },
-                    color = Color(0xff302d4a), shape = Rounded) {
-                    Row(Modifier.padding(start = 8.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Cover(active, 46)
-                        Labels(active.name, active.by, Modifier.weight(1f))
-                        IconKey(if (playing) "Pause" else "Play") { toggle() }
-                        IconKey("Next") { player?.seekToNextMediaItem() }
-                    }
+                Box(Modifier.padding(horizontal = 12.dp)) {
+                    MiniPlayer(active, playing, elapsed.toFloat() / (files[active.asset]?.duration ?: 1L).coerceAtLeast(1L),
+                        { now = true }, ::toggle, { player?.seekToPrevious() }, { player?.seekToNextMediaItem() })
                 }
             }
             if (!now) Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                listOf("Library", "Search", "Downloads", "Settings").forEachIndexed { i, label ->
-                    val color = if (page == i) Lilac else Muted
-                    Column(Modifier.weight(1f).clickable { page = i }.padding(vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
+                look.tabs.forEach { i ->
+                    val label = tabNames[i]
+                    val currentPage = page == i || (page == 4 && i == 3)
+                    val color = if (currentPage) Lilac else Muted
+                    Column(Modifier.weight(1f).heightIn(min = 48.dp)
+                        .selectable(currentPage, role = Role.Tab) { page = i }
+                        .semantics { if (!look.on(Setting.Labels)) contentDescription = label }
+                        .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         DrawIcon(label, color)
-                        Text(label, fontSize = 12.sp, color = color)
+                        if (look.on(Setting.Labels)) Text(label, fontSize = 12.sp, color = color,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -276,7 +270,8 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?) {
                 NowPlaying(active, player, playing, elapsed, songs, active.id in favorites,
                     { now = false }, { toggle() }, { favorite(active) }, { action = active.id })
             } else when (page) {
-                0 -> {
+                0 -> LibraryContent(visible, files, starred, ::play, { action = it }, header = {
+                    Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Heading(playlist?.title ?: if (group == "favorites") "Favorites" else "Library", Modifier.weight(1f))
                         if (group.isNotEmpty()) TextButton({ group = "" }) { Text("All") }
@@ -286,9 +281,9 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?) {
                         listOf("Audio","Video").forEachIndexed { i, label ->
                             val chosen = video == (i == 1)
                             Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(Rounded)
-                                .background(if (chosen) Color(0xff5e50c3) else Panel)
-                                .clickable { video = i == 1 }, contentAlignment = Alignment.Center) {
-                                Text(label, fontWeight = FontWeight.SemiBold)
+                                .background(if (chosen) MaterialTheme.colorScheme.primaryContainer else Panel)
+                                .selectable(chosen, role = Role.Tab) { video = i == 1 }, contentAlignment = Alignment.Center) {
+                                Text(label, fontWeight = FontWeight.SemiBold, color = if (chosen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }
@@ -306,10 +301,13 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?) {
                     if (tracks.isNotEmpty() || filter.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(filter, { filter = it }, Modifier.weight(1f), singleLine = true,
                             placeholder = { Text("Find in library") }, shape = Rounded)
-                        if (playlist == null) TextButton({ sorted = !sorted }) { Text(if (sorted) "Artist" else "Title") }
+                        if (playlist == null) TextButton({
+                            scope.launch { ctx.settings.edit { it[Setting.Sort.pref] = (sorted + 1) % 3 } }
+                        }) { Text(listOf("Title","Artist","Added")[sorted]) }
                     }
-                    if (visible.isEmpty()) {
-                        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
+                    }
+                }, empty = {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             Cover(null, 112)
                             Text(if (group.isNotEmpty() || filter.isNotEmpty()) "No matching items" else
@@ -325,27 +323,14 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?) {
                                 }) { Text("Import music") }
                             }
                         }
-                    } else LazyColumn(Modifier.weight(1f)) {
-                        itemsIndexed(visible) { i, t ->
-                            val asset = files[t.asset]
-                            Row(Modifier.fillMaxWidth().clickable { play(i) }.padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Cover(t, 56)
-                                Labels(t.name, if (asset?.present == true) t.by.ifBlank { "Unknown artist" }
-                                    else "Missing · tap to repair", Modifier.weight(1f))
-                                Text(time(asset?.duration ?: 0), color = Muted, fontSize = 12.sp)
-                                IconKey("More") { action = t.id }
-                            }
-                            if (playlist != null && filter.isEmpty()) {
-                                val ordered = entries.filter { it.playlist == group }
-                                OrderButtons(i, ordered.size, { to -> work {
-                                    val order = ordered.toMutableList().apply { add(to, removeAt(i)) }
-                                    db.runInTransaction { order.forEachIndexed { n, e -> dao.put(e.copy(position = n)) } }
-                                } }, { work { dao.remove(ordered[i].id) } })
-                            }
-                        }
+                }, order = { i ->
+                    if (playlist != null && filter.isEmpty() && i in ordered.indices) {
+                        OrderButtons(i, ordered.size, { to -> work {
+                            val order = ordered.toMutableList().apply { add(to, removeAt(i)) }
+                            db.runInTransaction { order.forEachIndexed { n, e -> dao.put(e.copy(position = n)) } }
+                        } }, { work { dao.remove(ordered[i].id) } })
                     }
-                }
+                })
                 1 -> Search(query, { query = it }, songs[target], { target = null }) { hit, mode ->
                     val data = JSONObject().put("id", hit.id).put("title", hit.title).put("artist", hit.artist)
                         .put("video", mode).put("target", target).toString()
@@ -358,10 +343,12 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?) {
                     dao.status(job.id, state)
                     if (state == "Queued") ctx.startTransfers()
                 } }, { job -> songs[job.target]?.let { replace(it) } })
+                4 -> AppearanceScreen { page = 3 }
                 else -> Column(Modifier.verticalScroll(rememberScrollState())) {
                     Heading("Settings")
+                    TextButton({ page = 4 }) { Text("Appearance & layout") }
                     Text("Library folder", color = Lilac)
-                    Text(root?.let { Uri.parse(it).lastPathSegment } ?: "No folder chosen", color = Muted)
+                    Text(root?.let { it.toUri().lastPathSegment } ?: "No folder chosen", color = Muted)
                     TextButton({ choose() }) { Text("Choose library folder") }
                     if (root != null) {
                         TextButton({ work {
@@ -378,7 +365,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?) {
                         Switch(prefs[wifiKey] == true, { on -> work { ctx.settings.edit { it[wifiKey] = on } } })
                     }
                     Heading("About Freeofy")
-                    Text("0.1.0  ·  GPL-3.0-or-later\n\nPlayback, playlists and imports stay on this device. Search and saving send queries and video requests to YouTube and its media hosts. No account, ads or analytics. Use only authorized media.\n\nRemoving a playlist leaves your files intact. Clearing app data removes local edits and queues. Your selected folder and exported backups remain.", color = Muted)
+                    Text("0.1.1  ·  GPL-3.0-or-later\n\nPlayback, playlists and imports stay on this device. Search and saving send queries and video requests to YouTube and its media hosts. No account, ads or analytics. Use only authorized media.\n\nRemoving a playlist leaves your files intact. Clearing app data removes local edits and queues. Your selected folder and exported backups remain.", color = Muted)
                     Spacer(Modifier.height(24.dp))
                 }
             }
@@ -401,13 +388,10 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?) {
     if (dialog.isNotEmpty()) ListDialog(dialog, lists, playlist, { dialog = "" },
         { group = it; filter = ""; dialog = "" }, { list -> work { dao.put(list) }; dialog = "" },
         { id -> work { db.runInTransaction { dao.clear(id); dao.deleteList(id) } }; dialog = ""; group = "" })
-    preview?.let { data ->
-        AlertDialog(onDismissRequest = { preview = null }, title = { Text("Review import") },
-            text = { Text(data.summary()) }, dismissButton = { TextButton({ preview = null }) { Text("Cancel") } },
-            confirmButton = { Button({
-                preview = null
-                work { Imports.start(db, requireNotNull(root), data); ctx.startTransfers() }
-                page = 2
-            }, enabled = data.rows.isNotEmpty()) { Text("Start import") } })
+    if (documents.isNotEmpty()) MigrationReview(documents, { documents = arrayListOf() }) { data ->
+        documents = arrayListOf()
+        work { Imports.start(db, requireNotNull(root), data); ctx.startTransfers() }
+        page = 2
     }
+
 }

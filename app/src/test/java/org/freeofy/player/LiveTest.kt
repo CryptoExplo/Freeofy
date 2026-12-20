@@ -3,6 +3,8 @@ package org.freeofy.player
 
 import org.junit.*
 import java.io.File
+import kotlinx.coroutines.*
+import kotlin.system.measureTimeMillis
 
 // Opt-in, with synthetic input only. Never print provider exception messages or request URLs.
 class LiveTest {
@@ -20,13 +22,36 @@ class LiveTest {
         val id = System.getenv("FREEOFY_VIDEO_ID")
         Assume.assumeTrue(!id.isNullOrEmpty())
         try {
-            val sources = Youtube.resolve(id!!)
+            val sources = timed("resolve") { Youtube.resolve(id!!) }
             println("AAC: ${sources.audio.size}, MP4: ${sources.combined.size}, AVC: ${sources.picture.size}")
             val dir = File("build/smoke").apply { mkdirs() }
             val audio = sources.audio.firstOrNull() ?: throw Failure(Problem.FORMAT)
             val video = (sources.combined + sources.picture).firstOrNull() ?: throw Failure(Problem.FORMAT)
-            Youtube.transfer(audio, File(dir, "audio.m4a")) {}
-            Youtube.transfer(video, File(dir, "video.mp4")) {}
+            val a = File(dir, "audio.m4a")
+            val v = File(dir, "video.mp4")
+            val a2 = File(dir, "pair.m4a")
+            val v2 = File(dir, "pair.mp4")
+            val compare = sources.combined.isEmpty() && System.getenv("FREEOFY_COMPARE") == "1"
+            if (compare) {
+                val parallel = measureTimeMillis {
+                    runBlocking {
+                        val one = async(Dispatchers.IO) { Youtube.transfer(audio, a2) {} }
+                        val two = async(Dispatchers.IO) { Youtube.transfer(video, v2) {} }
+                        awaitAll(one, two)
+                    }
+                }
+                println("Concurrent transfer ms=$parallel bytes=${a2.length() + v2.length()}")
+            }
+            val serial = measureTimeMillis {
+                Youtube.transfer(audio, a) {}
+                Youtube.transfer(video, v) {}
+            }
+            println("Serial transfer ms=$serial bytes=${a.length() + v.length()}")
+            if (compare) {
+                Assert.assertEquals(a.inputStream().digest(), a2.inputStream().digest())
+                Assert.assertEquals(v.inputStream().digest(), v2.inputStream().digest())
+                println("Both stream hashes identical")
+            }
         } catch (e: Exception) { Assert.fail("Resolve/transfer: ${classify(e)} (${e.javaClass.simpleName})") }
     }
 }

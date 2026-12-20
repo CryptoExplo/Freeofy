@@ -1,6 +1,10 @@
-# Freeofy for Android
+# Freeofy 0.1.1 for Android
 
 Freeofy opens on a local audio and video library. It runs without the Play Store, Google Play Services, an account, or a Freeofy server. The YouTube features require internet access. This is a development build. See [device evidence and open gates](verification/REPORT.md), [privacy](PRIVACY.md), and [source and license notes](NOTICE.md).
+
+## Update from 0.1.0
+
+Open **Freeofy-0.1.1-debug.apk** in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. Room adds a Spotify identity table during upgrade. No new permissions are required.
 
 ## Try it
 
@@ -8,7 +12,9 @@ Choose **Library → Choose library folder**. Select a writable local subfolder.
 
 Tap a track to play, tap the mini-player for the queue, or use the row menu for favorites, playlists and edits. Audio uses a Media3 session. Video pauses when the app goes into the background. Export a JSON backup from Settings, then copy the ordinary media separately. Save relative M3U8 exports at the root of the selected folder. Restore JSON after rescanning the copied media.
 
-**Search** accepts words and HTTPS YouTube links, including individual watch links with playlist parameters. Saving queues an AAC/M4A or H.264/AAC MP4 in the chosen tree. The Android foreground service processes one item at a time. Pause or cancel in Downloads. Retry starts that item again. No cookies supplied by users, remote resolver, runtime code installation or extractor self-update. Only use media and services you are authorized to access and save. The release still needs terms and F-Droid review.
+**Settings → Appearance & layout** changes the theme, accent, type, list or grid, library sorting and initial media tab, navigation order, mini-player, Now Playing and search results. Swipe the section selectors horizontally for more groups. Grid columns are a maximum. Fewer columns fit when space is limited or the font is large. Recently added uses local track insertion order. Playlist order stays manual. Reset appearance only clears appearance preferences.
+
+**Search** accepts words and HTTPS YouTube links, including individual watch links with playlist parameters. Saving queues an AAC/M4A or H.264/AAC MP4 in the chosen tree. The Android foreground service processes one item at a time. Pause or cancel in Downloads. Retry starts that item again. The progress indicator includes preparation and destination verification. Verified, seekable audio-only AAC in MP4 can be copied without remuxing. Combined files and separate video streams keep their original samples when muxed. Debug builds log local stage times, byte counts and throughput under FreeofyTiming. No cookies supplied by users, remote resolver, runtime code installation or extractor self-update. Only use media and services you are authorized to access and save. The release still needs terms and F-Droid review.
 
 ## Command line build
 
@@ -32,13 +38,14 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.0, code 1. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.1, code 2. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
 
 ## Migration formats
 
 * Select the account export in Settings after choosing a library folder. Spotify JSON supports tracks with track, artist and uri, or playlists with name and items[].track containing trackName, artistName and trackUri. The ZIP reader accepts YourLibrary.json and numbered Playlist/Playlists JSON variants. Listening history, episodes and unrelated ZIP files are ignored. Only synthetic variants have been tested.
 * Apple Music or iTunes support is partial. The importer reads UTF-8 XML property lists with Tracks, Name, Artist, Persistent ID, Playlists and Playlist Items containing Track ID. It strips the exact standard Apple PropertyList-1.0 public declaration before parsing. Other document types, entity declarations and comments are rejected. Only synthetic fixtures have been verified. No tabular format has been verified.
-* UTF-8 CSV requires title and artist. Optional playlist and position fields preserve occurrences. Quote fields containing commas. Without a playlist, successful matches appear in Favorites. Use CSV for Amazon Music until a native export is verified.
+* CSV and TSV support UTF-8, BOM-marked UTF-16, comma, semicolon and tab, Excel separator lines, escaped quotes and multiline fields. Title aliases include Track Name, Song Name, Title, Track Title and Name. Track-level artists take priority over album artists. Spotify track URIs and open.spotify.com track links with 22-character IDs are recognized. Optional playlist and position preserve repeated tracks. Use **Map columns** for other headers. Files without playlists go to Favorites and can also create a filename playlist. Each valid file is reviewed locally before **Start import**. Unsupported files are excluded and skipped rows are counted by reason.
+* Select up to 64 files, 16 MiB each and 32 MiB in total. A preview accepts up to 50,000 data rows. CSV fields allow 4,096 characters and up to 64 columns. Title and artist are limited to 1,024 characters each. Each Spotify ZIP is limited to 256 members and 16 MiB expanded. Use CSV for Amazon Music until a native export is verified.
 
 ```csv
 title,artist,playlist,position

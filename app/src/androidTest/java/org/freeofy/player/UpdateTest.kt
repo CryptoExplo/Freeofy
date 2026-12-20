@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.freeofy.player
+
+import android.content.Intent
+import android.os.Bundle
+import android.os.SystemClock
+import androidx.datastore.preferences.core.*
+import androidx.room.Room
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.*
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.*
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+
+class UpdateTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val ctx = inst.targetContext
+    private val db = Store.get(ctx)
+    private val dao = db.catalog()
+    private val args = InstrumentationRegistry.getArguments()
+    private val device by lazy { UiDevice.getInstance(inst) }
+    private val input by lazy { Imports.read(listOf("Drive.csv" to inst.context.assets.open("Drive.csv").use { it.readBytes() })) }
+    private fun report(s: String) = inst.sendStatus(0, Bundle().apply { putString("stream", "\n$s\n") })
+    private fun waitFor(seconds: Int = 100, test: () -> Boolean) {
+        val limit = SystemClock.elapsedRealtime() + seconds * 1000
+        while (!test()) {
+            if (SystemClock.elapsedRealtime() > limit) Assert.fail("Timed out waiting for fixture")
+            Thread.sleep(500)
+        }
+    }
+    private fun open() = ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    private fun node(selector: BySelector) = requireNotNull(device.wait(Until.findObject(selector), 100000L)) { "Missing $selector" }
+    private fun click(text: String) = node(By.text(text)).click()
+    private fun root() = runBlocking { requireNotNull(ctx.settings.data.first()[folderKey]) }
+    private fun fixture() = Assume.assumeTrue(args.getString("fixture") == "synthetic")
+    private inner class Local : Provider {
+        val queries = CopyOnWriteArrayList<String>()
+        val downloads = CopyOnWriteArrayList<String>()
+        @Volatile var block = false
+        override fun search(phrase: String): List<Hit> {
+            queries += phrase
+            return listOf(Hit("first", "Midnight", "Ana, Jo", 4, null), Hit("second", "New match", "Ana, Jo", 4, null))
+        }
+        override fun resolve(id: String) = Sources(Hit(id, if (id == "first") "Midnight" else "New match",
+            "Ana, Jo", 4, null), listOf(id), emptyList(), emptyList())
+        override fun transfer(url: String, dest: File, report: (Int) -> Unit) {
+            downloads += url
+            inst.context.assets.open("tone.m4a").use { src -> dest.outputStream().use { out ->
+                val bytes = ByteArray(1024)
+                while (true) {
+                    val n = src.read(bytes)
+                    if (n < 0) break
+                    out.write(bytes, 0, n)
+                    while (block) { report(5); Thread.sleep(80) }
+                }
+            } }
+            report(100)
+        }
+    }
+
+    @Test fun legacyReimport() {
+        val memory = Room.inMemoryDatabaseBuilder(ctx, Store::class.java).build()
+        try {
+            val d = memory.catalog()
+            val noId = Preview(input.rows.map { it.copy(external = null) }, 0)
+            Imports.start(memory, "tree", noId)
+            val old = d.allTracks().single().copy(asset = "manual", editTitle = "Keep me")
+            d.put(old)
+            finishRows(d, old.id)
+            d.status(d.next()!!.id, "Completed")
+            Imports.start(memory, "tree", input)
+            Imports.start(memory, "tree", Preview(input.rows.map { it.copy(title = "Different title") }, 0))
+            Imports.start(memory, "tree", noId)
+            Assert.assertEquals(old, d.allTracks().single())
+            Assert.assertEquals(old.id, d.links().single().track)
+            Assert.assertEquals(3, d.imported().size)
+            Assert.assertNull(d.next())
+            val separate = input.rows.first().copy(external = "spotify:track:1234567890123456789013")
+            Imports.start(memory, "tree", Preview(listOf(separate), 0))
+            Assert.assertEquals(2, d.allTracks().size)
+            Assert.assertNotEquals(old.id, d.next()!!.target)
+        } finally { memory.close() }
+    }
+
+    @Test fun upgrade() {
+        fixture()
+        runBlocking {
+            val a = Appearance(ctx.settings.data.first())
+            Setting.entries.forEach { Assert.assertEquals(it.default, a[it]) }
+            val tone = dao.allTracks().first { it.title == "Freeofy Loop" }
+            val before = dao.lists().first().single { it.title == "Before" }
+            Assert.assertTrue(tone.id in dao.favorites().first())
+            Assert.assertEquals(tone.id, dao.entries().first().single { it.playlist == before.id }.track)
+            Assert.assertEquals(root(), dao.asset(tone.asset!!)!!.root)
+            report("0.1.0 favorite, playlist membership, asset, folder and default appearance verified.")
+        }
+    }
+
+    @Test fun pickerImport() {
+        fixture()
+        val provider = Local()
+        DownloadService.testProvider = provider
+        try {
+            val first = input.rows.first()
+            val initial = dao.allAssets().size
+            val existing = dao.allTracks().firstOrNull { it.source == first.identity && it.asset != null }
+            open()
+            click("Settings")
+            click("Migrate a music library")
+            report("Select Drive.csv in DocumentsUI if it is outside the current folder.")
+            click("Drive.csv")
+            node(By.textContains("1 distinct song · 2 playlists"))
+            Assert.assertTrue(provider.queries.isEmpty())
+            click("Start import")
+            waitFor { dao.allTracks().any { it.source == first.identity && it.asset != null } }
+            val t = dao.allTracks().single { it.source == first.identity }
+            val saved = requireNotNull(t.asset)
+            if (existing == null) {
+                Assert.assertEquals(listOf(first.query), provider.queries.toList())
+                Assert.assertEquals(listOf("first"), provider.downloads.toList())
+                Assert.assertEquals(initial + 1, dao.allAssets().size)
+                report("Initial import used one original query, first result and one audio asset.")
+            } else {
+                Assert.assertTrue(provider.queries.isEmpty() && provider.downloads.isEmpty())
+                Assert.assertEquals(existing.asset, saved)
+                Assert.assertEquals(initial, dao.allAssets().size)
+            }
+            fun verify(asset: String) = runBlocking {
+                Assert.assertEquals(1, dao.favorites().first().count { it == t.id })
+                val lists = dao.lists().first().associate { it.id to it.title }
+                val entries = dao.entries().first().filter { it.track == t.id }
+                Assert.assertEquals(listOf(1,2), entries.filter { lists[it.playlist] == "Drive" }.map { it.position })
+                Assert.assertEquals(1, entries.single { lists[it.playlist] == "Evening" }.position)
+                Assert.assertEquals(3, entries.size)
+                entries.forEach { Assert.assertEquals(asset, dao.track(it.track)?.asset) }
+            }
+            verify(saved)
+            Imports.start(db, root(), input)
+            Assert.assertNull(dao.next())
+            verify(saved)
+            report("UI preview, one favorite, three ordered entries and idempotent reimport verified.")
+            click("Library")
+            node(By.desc("Options for ${t.name}")).click()
+            click("Replace match")
+            node(By.desc("Search YouTube")).click()
+            click("New match")
+            click("Save audio")
+            waitFor { dao.track(t.id)?.asset != saved }
+            val updated = requireNotNull(dao.track(t.id)?.asset)
+            Assert.assertEquals("second", dao.asset(updated)?.youtube)
+            Imports.start(db, root(), input)
+            verify(updated)
+            Assert.assertNull(dao.next())
+            report("Replace match committed a new asset to all three occurrences and survived another import.")
+        } finally { DownloadService.testProvider = null }
+    }
+
+    @Test fun interruption() {
+        fixture()
+        val p = Local().apply { block = true }
+        DownloadService.testProvider = p
+        val initial = dao.allAssets().size
+        val job = Transfer(root = root(), video = false, youtube = "first", title = "Pause test", artist = "Synthetic")
+        try {
+            dao.put(job)
+            open()
+            ctx.startTransfers()
+            waitFor { File(ctx.cacheDir, job.id + "/a.mp4").length() > 0 }
+            dao.status(job.id, "Paused")
+            waitFor { !File(ctx.cacheDir, job.id).exists() }
+            Assert.assertEquals(initial, dao.allAssets().size)
+            Assert.assertNull(dao.job(job.id)?.provisional)
+            dao.status(job.id, "Queued")
+            ctx.startTransfers()
+            waitFor { File(ctx.cacheDir, job.id + "/a.mp4").length() > 0 }
+            dao.status(job.id, "Canceled")
+            waitFor { !File(ctx.cacheDir, job.id).exists() }
+            Assert.assertEquals(initial, dao.allAssets().size)
+            p.block = false
+            dao.status(job.id,"Queued")
+            ctx.startTransfers()
+            waitFor { dao.job(job.id)?.state == "Completed" }
+            Assert.assertEquals(initial + 1, dao.allAssets().size)
+            Assert.assertNull(dao.job(job.id)?.provisional)
+            report("Paused and canceled in-flight transfers cleaned up. Retry published one verified asset.")
+        } finally { p.block = false; DownloadService.testProvider = null }
+    }
+
+    @Test fun stylePersistence() {
+        fixture()
+        val stage = args.getString("style")
+        Assume.assumeTrue(stage in listOf("save","restore","reset"))
+        val original = root()
+        runBlocking {
+            val storage = ctx.settings
+            if (stage == "save") storage.edit { p ->
+                Setting.entries.forEach { p[it.pref] = (it.default + 1) % it.values.size }
+                p[stringPreferencesKey("appearance.tabs")] = "3102"
+                p[stringPreferencesKey("appearance.accent")] = "00AABB"
+            }
+            if (stage == "reset") storage.edit { clearAppearance(it) }
+            val a = Appearance(storage.data.first())
+            Setting.entries.forEach { s ->
+                Assert.assertEquals(if (stage == "reset") s.default else (s.default+1) % s.values.size, a[s])
+            }
+            Assert.assertEquals(if (stage == "reset") "B3A9FF" else "00AABB", a.accent)
+            Assert.assertEquals(if (stage == "reset") listOf(0,1,2,3) else listOf(3,1,0,2), a.tabs)
+            Assert.assertEquals(original, root())
+            report("Appearance $stage · all ${Setting.entries.size} controls, accent, tab order and folder verified.")
+        }
+    }
+}

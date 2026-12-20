@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.DocumentsContract
 import androidx.datastore.preferences.core.edit
 import androidx.documentfile.provider.DocumentFile
@@ -23,13 +24,16 @@ fun segment(raw: String): String {
     return if (safe.substringBefore('.').matches(Regex("(?i)con|prn|aux|nul|com[1-9]|lpt[1-9]"))) "_$safe" else safe
 }
 fun stable(value: String) = java.util.UUID.nameUUIDFromBytes(value.toByteArray()).toString()
-fun InputStream.digest(): String = use {
+fun InputStream.digest(progress: (Long) -> Unit = {}): String = use {
     val hash = MessageDigest.getInstance("SHA-256")
     val bytes = ByteArray(128 * 1024)
+    var total = 0L
     while (true) {
         val count = read(bytes)
         if (count < 0) break
         hash.update(bytes, 0, count)
+        total += count
+        progress(total)
     }
     hash.digest().joinToString("") { b -> "%02x".format(b) }
 }
@@ -37,7 +41,7 @@ fun InputStream.digest(): String = use {
 class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) {
     private val dao = db.catalog()
     private val resolver = ctx.contentResolver
-    private fun folder(root: String) = requireNotNull(DocumentFile.fromTreeUri(ctx, Uri.parse(root)))
+    private fun folder(root: String) = requireNotNull(DocumentFile.fromTreeUri(ctx, root.toUri()))
         .also { if (!it.canRead() || !it.canWrite()) throw SecurityException() }
 
     suspend fun choose(uri: Uri) {
@@ -104,7 +108,7 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
                     val hash = requireNotNull(resolver.openInputStream(file.uri)).digest()
                     val previous = byUri[uri]?.takeIf { it.hash == hash }
                         ?: byHash[hash]?.singleOrNull()?.takeIf { it.id !in seen && (it.root != root ||
-                            DocumentFile.fromSingleUri(ctx, Uri.parse(it.uri))?.exists() == false) }
+                            DocumentFile.fromSingleUri(ctx, it.uri.toUri())?.exists() == false) }
                     if (previous != null) {
                         val verified = if (previous.uri.isEmpty()) {
                             val (detected, fileAsset) = read(file.uri, path, root, hash, file.length())
@@ -136,15 +140,16 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
         try {
             if (file.length() > ctx.cacheDir.usableSpace) throw Failure(Problem.SPACE)
             requireNotNull(resolver.openInputStream(uri)).use { src -> stage.outputStream().use { src.copyTo(it) } }
-            val (track, _) = read(uri, name, root, stage.inputStream().digest(), stage.length())
+            val (track, _) = read(uri, name, root, uuid(), stage.length())
             publish(root, stage, track, name.substringAfterLast('.'), file.type ?: "application/octet-stream")
         } finally { stage.delete() }
     }
 
     suspend fun publish(root: String, stage: File, track: Track, extension: String, mime: String,
-                        job: Transfer? = null, check: () -> Unit = {}) {
+                        job: Transfer? = null, progress: (Int) -> Unit = {}, check: (Boolean) -> Unit = {}) {
         require(ctx.settings.data.first()[folderKey] == root)
-        val hash = stage.inputStream().digest()
+        val length = stage.length().also { require(it > 0) }
+        check(true)
         synchronized(scanLock) {
             val tree = folder(root)
             // Some document providers cannot report capacity. A failed write still rolls back.
@@ -164,30 +169,46 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
             val base = segment(track.title)
             var name = "$base.$ext"
             var suffix = 0
-            while (dir.findFile(name) != null) name = "$base -" + hash.take(8) + "-" + (++suffix) + ".$ext"
+            while (dir.findFile(name) != null) name = "$base -${++suffix}.$ext"
             val dest = dir.createFile(mime, name) ?: throw IOException()
             var committed = false
             try {
                 job?.let { dao.journal(it.id, dest.uri.toString()) }
-                requireNotNull(resolver.openOutputStream(dest.uri, "w")).use { out ->
-                    stage.inputStream().use { input ->
-                        val buffer = ByteArray(131072)
-                        while (true) {
-                            check()
-                            val n = input.read(buffer)
-                            if (n < 0) break
-                            out.write(buffer, 0, n)
+                val sha = MessageDigest.getInstance("SHA-256")
+                var copied = 0L
+                timed("publish", stage) {
+                    requireNotNull(resolver.openOutputStream(dest.uri, "w")).use { out ->
+                        stage.inputStream().use { input ->
+                            val buffer = ByteArray(131072)
+                            while (true) {
+                                check(false)
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                out.write(buffer, 0, n)
+                                sha.update(buffer, 0, n)
+                                copied += n
+                                progress(86 + (copied * 8 / length).toInt().coerceIn(0, 8))
+                            }
                         }
                     }
                 }
-                check()
-                require(hash == requireNotNull(resolver.openInputStream(dest.uri)).digest())
+                require(copied == length)
+                val hash = sha.digest().joinToString("") { b -> "%02x".format(b) }
+                check(true)
+                progress(95)
+                val verified = timed("verify", stage) {
+                    requireNotNull(resolver.openInputStream(dest.uri)).digest { bytes ->
+                        check(false)
+                        progress(95 + (bytes * 4 / length).toInt().coerceIn(0, 4))
+                    }
+                }
+                require(hash == verified)
                 val path = (parts + requireNotNull(dest.name)).joinToString("/")
                 val (detected, media) = read(dest.uri, path, root, hash, stage.length())
                 require(detected.video == track.video && media.duration > 0)
                 if (job != null) Containers.validate(ctx, dest.uri, track.video)
                 db.runInTransaction {
-                    check()
+                    check(true)
                     dao.put(media.copy(owned = true, youtube = job?.youtube))
                     val previous = dao.track(track.id)
                     dao.put(track.copy(asset = media.id, editTitle = previous?.editTitle,
@@ -207,7 +228,7 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
     fun recover() = synchronized(scanLock) {
         val protected = dao.allAssets().map { it.uri }.toSet()
         dao.unfinished().forEach { job ->
-            val uri = Uri.parse(job.provisional)
+            val uri = requireNotNull(job.provisional).toUri()
             if (uri.toString() !in protected && DocumentsContract.isDocumentUri(ctx, uri) &&
                 runCatching { DocumentsContract.deleteDocument(resolver, uri) }.getOrDefault(false)) {
                 dao.journal(job.id, null)

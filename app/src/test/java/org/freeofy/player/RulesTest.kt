@@ -24,6 +24,15 @@ class RulesTest {
             assertFalse(publicIp(InetAddress.getByName(it)))
         }
     }
+    @Test fun mediaRange() {
+        assertTrue(exactRange(60, 100, 40, "bytes 60-99/100"))
+        assertTrue(exactRange(0, 100, 100, "bytes 0-99/100"))
+        assertFalse(exactRange(60, 100, 40, "bytes 61-99/100"))
+        assertFalse(exactRange(60, 100, 40, "bytes 60-99/101"))
+        assertFalse(exactRange(60, 100, 39, "bytes 60-99/100"))
+        assertFalse(exactRange(0, -1, -1, null))
+        assertEquals(Problem.NETWORK, classify(java.net.SocketException()))
+    }
     @Test fun storage() {
         assertEquals("_CON.mp3", segment("CON.mp3. "))
         assertEquals("A_B_C", segment("A/B\\C"))
@@ -72,6 +81,60 @@ class RulesTest {
         assertEquals("A, B C", rows.first().query)
         assertEquals(3, rows.first().position)
         assertNull(rows.last().list)
+    }
+    @Test fun spotifyCsv() {
+        val data = java.io.File("src/androidTest/assets/Drive.csv").readBytes()
+        val p = Imports.read(listOf("Drive.csv" to data))
+        assertEquals("1 distinct song · 2 playlists · 0 skipped", p.counts)
+        assertEquals(listOf("Drive","Drive","Evening"), p.rows.map { it.list })
+        assertEquals(listOf(1,2,1), p.rows.map { it.position })
+        assertEquals("Night, Again Ana, Jo", p.rows.first().query)
+        val track = p.rows.first()
+        val json = read("YourLibrary.json", """{"tracks":[{"track":"X","artist":"Y","uri":"${track.external}"}]}""")
+        assertEquals(track.identity, json.rows.single().identity)
+        val url = "https://open.spotify.com/track/1234567890123456789012?si=q"
+        assertEquals(track.external, spotifyUri(url))
+        assertNull(spotifyUri(url.replace("spotify.com","spotify.com.invalid")))
+        assertNull(spotifyUri("spotify:track:short"))
+        val two = read("x.csv", "Spotify Track URL,Name,Artist\n$url,A,B\nspotify:track:1234567890123456789013,A,B")
+        assertEquals(2, two.rows.distinctBy { it.identity }.size)
+    }
+    @Test fun excelFormats() {
+        for (sep in listOf(",", ";", "\t")) for (charset in listOf(Charsets.UTF_8, Charsets.UTF_16LE, Charsets.UTF_16BE)) {
+            val data = "\uFEFF\r\nsep=$sep\r\n Album Artist" + sep + "TRACK_title" + sep + " ARTIST(S) " + sep + "Playlist\r\n" +
+                "No" + sep + "\"Café" + sep + "\"\"Live\"\"\r\nMix\"" + sep + "\"Ana, Jo\"" + sep + "Road\r\n\r\n"
+            val r = Imports.read(listOf("A.csv" to data.toByteArray(charset))).rows.single()
+            assertEquals("Café" + sep + "\"Live\"\r\nMix", r.title)
+            assertEquals("Ana, Jo", r.artist)
+            assertEquals("Road", r.list)
+        }
+        for (name in listOf("Track Name", "Song Name", "Title", "Name"))
+            for (artist in listOf("Artist Name(s)", "Artist Name", "Artist(s)", "Artists", "Artist"))
+                for (sep in listOf(";", "\t")) assertEquals("À Live J", read("mix.csv",
+                    name + sep + artist + "\r\nÀ Live" + sep + "J").rows.single().query)
+    }
+    @Test fun reviewAndRemap() {
+        fun file(name: String, s: String) = Document(name) { s.byteInputStream() }
+        val files = listOf(file("Drive.csv","Singer,Recording,Order\nB,A,4"),
+            file("empty.csv","\n"), file("bad.csv","Title,Artist\n\"open,x"), file("x.pdf","content"),
+            Document("lost.csv") { throw java.io.IOException() },
+            file("list.csv","Title,Artist\nA,B\nbad\nNo,\n,X\nE,F\nab\"c,x"))
+        val reviews = Imports.review(files)
+        assertFalse(reviews.first().columns!!.valid)
+        assertEquals("Singer", reviews.first().headers.first())
+        assertEquals(4, reviews.last().preview.skipped)
+        assertEquals(4, reviews.last().reasons.size)
+        listOf("Empty","Malformed","Unsupported","Unreadable").forEachIndexed { i, message ->
+            assertTrue(reviews[i+1].issue!!.startsWith(message))
+        }
+        val result = Imports.review(files, mapOf(0 to Columns(1,0,-1,2,true)))
+        val item = result.first().preview.rows.single()
+        assertEquals("Drive", item.list)
+        assertEquals(4, item.position)
+        assertEquals("A B", item.query)
+        assertEquals(3, Imports.combine(result).rows.size)
+        assertTrue(Imports.review(listOf(file("test.csv", "title,artist\n" + "x".repeat(4097) + ",y"))).single().issue!!.contains("4,096"))
+        assertTrue(Imports.review(listOf(file("test.csv","title,artist\n" + "x,y\n".repeat(50001)))).single().issue!!.contains("50,000"))
     }
     @Test fun bulk() {
         val data = (1..5000).joinToString("\n") { "Song $it,Artist,Set,$it" }

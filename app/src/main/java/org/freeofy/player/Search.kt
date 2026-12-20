@@ -46,9 +46,9 @@ import java.io.File
         results = emptyList()
         scope.launch {
             try {
-                if (id != null) selected = withContext(Dispatchers.IO) { Youtube.resolve(id).hit }
+                if (id != null) selected = withContext(Dispatchers.IO) { mediaProvider().resolve(id).hit }
                 else {
-                    results = withContext(Dispatchers.IO) { Youtube.search(text) }
+                    results = withContext(Dispatchers.IO) { mediaProvider().search(text) }
                     if (results.isEmpty()) problem = Problem.NO_RESULT.label
                 }
             } catch (e: Exception) { problem = classify(e).label }
@@ -63,7 +63,7 @@ import java.io.File
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search))
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Sends your search to YouTube", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodySmall)
-        Button({ submit() }, enabled = !busy && query.isNotBlank()) { Text("Search") }
+        Button({ submit() }, Modifier.semantics { contentDescription = "Search YouTube" }, enabled = !busy && query.isNotBlank()) { Text("Search") }
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (problem.isNotBlank()) Text(problem, color = MaterialTheme.colorScheme.error)
@@ -71,15 +71,15 @@ import java.io.File
         items(results) { hit ->
             Row(Modifier.fillMaxWidth().clickable { selected = hit }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Thumb(hit)
+                if (LocalLook.current.on(Setting.Results)) Thumb(hit)
                 Labels(hit.title, hit.artist, Modifier.weight(1f))
-                Text(time(hit.seconds * 1000), color = Muted, fontSize = 12.sp)
+                if (LocalLook.current.on(Setting.Results)) Text(time(hit.seconds * 1000), color = Muted, fontSize = 12.sp)
             }
         }
     }
     selected?.let { hit ->
         AlertDialog(onDismissRequest = { selected = null }, title = { Text(hit.title, maxLines = 3) }, text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Thumb(hit, true)
                 Text(hit.artist, Modifier.padding(vertical = 8.dp))
                 Text("Save only media you’re authorized to download.", color = Muted)
@@ -99,7 +99,7 @@ import java.io.File
         }
     }
     val width = if (large) Modifier.fillMaxWidth() else Modifier.width(94.dp)
-    Box(width.aspectRatio(16/9f).clip(RoundedCornerShape(10.dp)).background(Panel)) {
+    Box(width.aspectRatio(16/9f).clip(Rounded).background(Panel)) {
         bitmap?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
 }
@@ -112,8 +112,12 @@ import java.io.File
         items(jobs, key = { it.id }) { job ->
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(Rounded).background(Panel).padding(14.dp)) {
                 Text(job.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text((if (job.video) "Video" else "Audio") + " · " + job.state, color = Lilac)
-                if (job.state == "Running") LinearProgressIndicator({ job.progress / 100f }, Modifier.fillMaxWidth())
+                Text((if (job.video) "Video" else "Audio") + " · " +
+                    (if (job.state == "Running") "${phase(job.progress)} · ${job.progress}%" else job.state), color = Lilac)
+                if (job.state == "Running") {
+                    if (job.progress <= 1) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else LinearProgressIndicator({ job.progress / 100f }, Modifier.fillMaxWidth())
+                }
                 if (job.reason.isNotEmpty()) Text(job.reason, color = Muted)
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     if (job.state in listOf("Queued","Running")) TextButton({ change(job, "Paused") }) { Text("Pause") }

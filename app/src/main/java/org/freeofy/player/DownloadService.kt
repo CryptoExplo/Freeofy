@@ -15,7 +15,14 @@ fun Context.startTransfers() {
     startForegroundService(Intent(this, DownloadService::class.java))
 }
 
+internal fun mediaProvider(): Provider =
+    if (BuildConfig.DEBUG) DownloadService.testProvider ?: Youtube else Youtube
+
 class DownloadService : Service() {
+    companion object {
+        // In-process instrumentation may substitute a local fixture. No IPC or URL override.
+        @Volatile internal var testProvider: Provider? = null
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val db by lazy { Store.get(this) }
     private val dao by lazy { db.catalog() }
@@ -74,6 +81,7 @@ class DownloadService : Service() {
     }
 
     private suspend fun download(job: Transfer) {
+        val provider = mediaProvider()
         val prefs = settings.data.first()
         if (job.root != prefs[folderKey]) throw Failure(Problem.FOLDER)
         val wifi = prefs[wifiKey] == true
@@ -91,7 +99,7 @@ class DownloadService : Service() {
         }
         check(true)
         val previous = job.target?.let { dao.track(it) }
-        val id = job.youtube ?: Youtube.search(requireNotNull(previous?.query)).firstOrNull()?.id
+        val id = job.youtube ?: timed("search") { provider.search(requireNotNull(previous?.query)).firstOrNull()?.id }
             ?: throw Failure(Problem.NO_RESULT)
         db.runInTransaction {
             check(true)
@@ -107,42 +115,57 @@ class DownloadService : Service() {
             if (n != percent) {
                 percent = n
                 dao.progress(job.id, n)
-                getSystemService(NotificationManager::class.java).notify(42, notice("Saving media · $n%"))
+                getSystemService(NotificationManager::class.java).notify(42, notice("${phase(n)} · $n%"))
             }
         }
         try {
-            var sources = Youtube.resolve(id)
+            var sources = timed("resolve") { provider.resolve(id) }
             repeat(2) { attempt ->
                 try {
                     val combined = sources.combined.firstOrNull()
                     val aac = sources.audio.firstOrNull()
-                    if (job.video && combined != null) {
-                        Youtube.transfer(combined, output) { progress(it * 9 / 10) }
+                    progress(1)
+                    val prepared = if (job.video && combined != null) {
+                        provider.transfer(combined, output) { progress(1 + it * 73 / 100) }
+                        output
                     } else {
-                        Youtube.transfer(aac ?: combined ?: throw Failure(Problem.FORMAT), audio) {
-                            progress(if (job.video) it / 4 else it * 9 / 10)
+                        provider.transfer(aac ?: combined ?: throw Failure(Problem.FORMAT), audio) {
+                            progress(1 + if (job.video) it * 18 / 100 else it * 73 / 100)
                         }
                         if (job.video) {
-                            Youtube.transfer(sources.picture.firstOrNull() ?: throw Failure(Problem.FORMAT), video) {
-                                progress(25 + it * 65 / 100)
+                            check(true)
+                            provider.transfer(sources.picture.firstOrNull() ?: throw Failure(Problem.FORMAT), video) {
+                                progress(19 + it * 55 / 100)
                             }
                         }
-                        Containers.mux(audio, video.takeIf { job.video }, output) { check() }
+                        check(true)
+                        progress(75)
+                        if (!job.video && aac != null && timed("probe", audio) { Containers.canCopyAudio(audio) }) audio
+                        else {
+                            if (scratch.usableSpace < audio.length() + video.length() + 8388608L) throw Failure(Problem.SPACE)
+                            timed("mux", output) {
+                                Containers.mux(audio, video.takeIf { job.video }, output) { progress(75 + it / 10) }
+                            }
+                            output
+                        }
                     }
                     check(true)
+                    progress(85)
                     val hit = sources.hit
-                    val art = hit.image?.let { runCatching { library.art(Youtube.image(it).inputStream()) }.getOrNull() }
+                    val art = timed("artwork") {
+                        hit.image?.let { runCatching { library.art(Youtube.image(it).inputStream()) }.getOrNull() }
+                    }
                     val track = Track(id = previous?.id ?: uuid(), title = hit.title, artist = hit.artist,
                         video = job.video, source = previous?.source, query = previous?.query, art = art)
                     val ext = if (job.video) "mp4" else "m4a"
-                    library.publish(job.root, output, track, ext, if (job.video) "video/mp4" else "audio/mp4",
-                        job.copy(youtube = id)) { check(true) }
+                    library.publish(job.root, prepared, track, ext, if (job.video) "video/mp4" else "audio/mp4",
+                        job.copy(youtube = id), ::progress, ::check)
                     return
                 } catch (e: Failure) {
                     if (attempt > 0 || e.problem != Problem.UNAVAILABLE) throw e
                     delay(1500)
                     check(true)
-                    sources = Youtube.resolve(id)
+                    sources = timed("resolve") { provider.resolve(id) }
                 }
             }
         } finally {

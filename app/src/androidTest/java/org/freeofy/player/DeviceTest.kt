@@ -159,12 +159,13 @@ class DeviceTest {
         Assume.assumeTrue(args.getString("picker") == "true")
         val device = UiDevice.getInstance(inst)
         ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        val choose = device.wait(Until.findObject(By.text("Choose library folder")), 120000L)
+        val configured = runBlocking { ctx.settings.data.first()[folderKey] != null }
+        val choose = device.wait(Until.findObject(if (configured) By.desc("Folder") else By.text("Choose library folder")), 120000L)
         requireNotNull(choose).click()
         waitFor(90) { device.currentPackageName?.contains("documentsui") == true }
         report("DocumentsUI opened")
         // The tester chooses the prepared folder. Do not grant storage permission via adb.
-        waitFor(240) { runBlocking { ctx.settings.data.first()[folderKey] != null } }
+        waitFor(240) { device.currentPackageName == ctx.packageName && runBlocking { ctx.settings.data.first()[folderKey] != null } }
         report("Folder selection returned")
     }
 
@@ -209,10 +210,29 @@ class DeviceTest {
         } finally { inst.runOnMainSync { player.release() } }
     }
 
+    // Optional deterministic source for exercising real process death on an offline guest.
+    private fun useTone(hold: Boolean) {
+        if (args.getString("fixture") != "synthetic") return
+        DownloadService.testProvider = object : Provider {
+            override fun search(phrase: String): List<Hit> = error("No search expected")
+            override fun resolve(id: String) = Sources(Hit(id,"Recovery tone","Test Signal",4,null),
+                listOf("tone"), emptyList(), emptyList())
+            override fun transfer(url: String, dest: File, report: (Int) -> Unit) {
+                inst.context.assets.open("tone.m4a").use { input -> dest.outputStream().use { output ->
+                    output.write(input.read())
+                    while (hold) { report(1); Thread.sleep(100) }
+                    input.copyTo(output)
+                    report(100)
+                } }
+            }
+        }
+    }
+
     // Run against an isolated fixture tree only. Stop the process from adb once staging starts.
     @Test fun beginInterruptedReplacement() {
         val id = args.getString("recoveryId")
         Assume.assumeTrue(id != null)
+        useTone(true)
         val tree = root()
         val tone = dao.allTracks().first { it.title == "Freeofy Loop" }
         val old = dao.asset(tone.asset!!)!!
@@ -240,6 +260,7 @@ class DeviceTest {
 
     @Test fun resumeInterruptedReplacement() {
         Assume.assumeTrue(args.getString("resume") == "true")
+        useTone(false)
         val id = stable("test-song")
         val job = requireNotNull(dao.job(stable("test-transfer")))
         Assert.assertEquals("Paused", job.state)
@@ -264,6 +285,7 @@ class DeviceTest {
         Assert.assertEquals(inst.context.assets.open("tone.m4a").digest(),
             ctx.contentResolver.openInputStream(Uri.parse(dao.asset(old)!!.uri))!!.digest())
         Containers.validate(ctx, Uri.parse(dao.asset(saved)!!.uri), false)
+        DownloadService.testProvider = null
         report("Retry committed replacement. Shared original unchanged, favorite and all three entries retained.")
     }
 

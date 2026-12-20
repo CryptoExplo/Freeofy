@@ -27,8 +27,36 @@ object Containers {
         } finally { ex.release() }
     }
 
+    // A MIME label alone cannot distinguish ADTS, a combined stream or a truncated MP4.
+    // Probe both ends and require an actual seekable AAC track in an ISO media container.
+    fun canCopyAudio(file: File): Boolean {
+        val ex = MediaExtractor()
+        return try {
+            val magic = java.io.DataInputStream(file.inputStream()).use { it.readLong() }
+            if (magic.toInt() != 0x66747970) return false // ftyp
+            ex.setDataSource(file.path)
+            if (ex.trackCount != 1) return false
+            val f = ex.getTrackFormat(0)
+            if (f.getString(MediaFormat.KEY_MIME) != MediaFormat.MIMETYPE_AUDIO_AAC ||
+                f.getInteger(MediaFormat.KEY_CHANNEL_COUNT) <= 0 || f.getInteger(MediaFormat.KEY_SAMPLE_RATE) <= 0 ||
+                !f.containsKey("csd-0")) return false
+            val duration = f.getLong(MediaFormat.KEY_DURATION)
+            if (duration <= 0 || duration > Long.MAX_VALUE / 2) return false
+            ex.selectTrack(0)
+            val sample = ByteBuffer.allocate(128 * 1024)
+            fun readable() = ex.sampleTime >= 0 && ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED == 0 &&
+                ex.readSampleData(sample, 0) > 0
+            if (!readable() || ex.sampleTime > 500_000L) return false
+            val target = (duration - minOf(500_000L, duration / 10)).coerceAtLeast(0)
+            ex.seekTo(target, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            sample.clear()
+            readable() && ex.sampleTime in (target - 500_000L)..duration &&
+                (duration < 1_000_000 || ex.sampleTime > 0)
+        } catch (_: Exception) { false } finally { ex.release() }
+    }
+
     // Remux original AAC and AVC samples. Never transcode or rename video as audio.
-    fun mux(audio: File, video: File?, out: File, check: () -> Unit) {
+    fun mux(audio: File, video: File?, out: File, check: (Int) -> Unit) {
         val muxer = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         val sources = mutableListOf<MediaExtractor>()
         try {
@@ -45,18 +73,33 @@ object Containers {
             muxer.start()
             val buf = ByteBuffer.allocateDirect(4 * 1024 * 1024)
             val info = MediaCodec.BufferInfo()
+            val pts = LongArray(sources.size) { sources[it].sampleTime }
+            val duration = sources.maxOf { ex ->
+                val track = ex.sampleTrackIndex
+                if (track < 0) throw Failure(Problem.FORMAT)
+                val f = ex.getTrackFormat(track)
+                if (f.containsKey(MediaFormat.KEY_DURATION)) f.getLong(MediaFormat.KEY_DURATION) else 0L
+            }
+            var samples = 0
             while (true) {
-                check()
-                val index = sources.indices.filter { sources[it].sampleTime >= 0 }
-                    .minByOrNull { sources[it].sampleTime } ?: break
+                // Cache the head timestamp of each stream. Only the consumed stream advances.
+                val index = when {
+                    pts.size == 1 || pts[1] < 0 -> 0
+                    pts[0] < 0 || pts[1] < pts[0] -> 1
+                    else -> 0
+                }
+                val time = pts[index]
+                if (time < 0) break
                 val ex = sources[index]
+                if (samples++ % 32 == 0) check(if (duration > 0) (time * 100 / duration).toInt().coerceIn(0, 100) else 0)
                 buf.clear()
                 val size = ex.readSampleData(buf, 0)
-                require(size > 0 && ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED == 0)
-                val flags = if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
-                info.set(0, size, ex.sampleTime, flags)
+                val sampleFlags = ex.sampleFlags
+                require(size > 0 && sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED == 0)
+                val flags = if (sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                info.set(0, size, time, flags)
                 muxer.writeSampleData(tracks[index], buf, info)
-                ex.advance()
+                pts[index] = if (ex.advance()) ex.sampleTime else -1L
             }
             muxer.stop()
         } finally {

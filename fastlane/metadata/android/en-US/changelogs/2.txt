@@ -1,0 +1,1 @@
+Review Spotify CSV files, choose columns and preserve repeated playlist entries. Save compatible AAC without remuxing and follow preparation and verification progress. Customize the theme, library grid, tabs, mini-player and playback views in Appearance & layout.
