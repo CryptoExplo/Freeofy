@@ -77,7 +77,7 @@ private fun ReviewFile(file: Review, change: (Columns) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Panel, Rounded).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(file.name, style = MaterialTheme.typography.titleMedium)
-        Text(file.preview.counts, color = Lilac)
+        Text(file.preview.counts, color = Accent)
         file.issue?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         file.reasons.forEach { Text(it, color = Muted) }
         val c = file.columns
@@ -115,7 +115,7 @@ private fun ReviewFile(file: Review, change: (Columns) -> Unit) {
             Text("Sample rows", style = MaterialTheme.typography.labelLarge)
             if (c != null && !c.valid) {
                 header.forEachIndexed { i, key ->
-                    Text("${i+1} · ${key.take(60)}", color = Lilac)
+                    Text("${i+1} · ${key.take(60)}", color = Accent)
                     Text(file.samples.joinToString("  /  ") { it.getOrNull(i).orEmpty() }, maxLines = 3)
                 }
             } else file.preview.rows.take(3).forEach { row ->

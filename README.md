@@ -1,10 +1,16 @@
-# Freeofy 0.1.8 for Android
+# Freeofy 0.1.9 for Android
 
-Freeofy opens on a local audio and video library. It runs without the Play Store, Google Play Services, an account, or a Freeofy server. The YouTube features require internet access. This is a development build. See [device evidence and open gates](verification/REPORT.md), [privacy](PRIVACY.md), and [source and license notes](NOTICE.md).
+Home shows recent additions, favorites, playlists and shortcuts for local music and videos. It runs without the Play Store, Google Play Services, an account, or a Freeofy server. The YouTube features require internet access. This is a development build. See [device evidence and open gates](verification/REPORT.md), [privacy](PRIVACY.md), and [source and license notes](NOTICE.md).
 
-## Update from 0.1.0 through 0.1.7
+## Update from 0.1.0 through 0.1.8
 
-Open **Freeofy-0.1.8-debug.apk** (build 10) in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. The database schema is unchanged since 0.1.1. Upgrading from 0.1.0 adds a Spotify identity table. No new permissions are required.
+Open **Freeofy-0.1.9-debug.apk** (build 11) in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. The database schema is unchanged since 0.1.1. Upgrading from 0.1.0 adds a Spotify identity table. No new permissions are required.
+
+## Home and playback
+
+Tap a cover on Home to play from that row. Tap the mini-player to open Now Playing, use the plus button to save a favorite and tap Queue to reorder upcoming tracks. Library has audio, video, playlist and favorite filters. Open a playlist and tap Edit for reordering, removal, renaming or M3U8 export. The plus button in Library creates a playlist.
+
+Search filters local titles, artists and albums as you type. Genre tiles fill the search field. Submit a query to search YouTube. The default theme uses blue accents. Existing custom accents and the order of the previous tabs are retained. Reset appearance in Settings to apply the new defaults.
 
 ## Large import mode
 
@@ -64,7 +70,7 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.8, code 10. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.9, code 11. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
 
 ## Migration formats
 

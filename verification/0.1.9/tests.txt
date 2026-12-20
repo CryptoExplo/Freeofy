@@ -1,0 +1,6 @@
+org.freeofy.player.AppearanceTest   tests=3 skipped=0 failures=0 errors=0
+org.freeofy.player.LargeImportTest   tests=5 skipped=0 failures=0 errors=0
+org.freeofy.player.LiveTest   tests=3 skipped=3 failures=0 errors=0
+org.freeofy.player.QueueTest   tests=5 skipped=0 failures=0 errors=0
+org.freeofy.player.RulesTest   tests=13 skipped=0 failures=0 errors=0
+org.freeofy.player.TransferTest   tests=15 skipped=0 failures=0 errors=0

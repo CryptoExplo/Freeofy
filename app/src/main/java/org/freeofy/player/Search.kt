@@ -30,12 +30,14 @@ import kotlinx.coroutines.*
 import java.io.File
 
 @Composable fun Search(query: String, change: (String) -> Unit, target: Track?, clear: () -> Unit,
+                        saved: List<Track>, play: (List<Track>,Int) -> Unit, options: (String) -> Unit,
                         save: (Hit, Boolean) -> Unit) {
-    var results by remember { mutableStateOf(listOf<Hit>()) }
+    var results by remember(query) { mutableStateOf(listOf<Hit>()) }
     var selected by remember { mutableStateOf<Hit?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf("") }
+    var busy by remember(query) { mutableStateOf(false) }
+    var problem by remember(query) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    var request by remember { mutableStateOf<Job?>(null) }
     fun submit() {
         val text = query.trim()
         val id = youtubeId(text)
@@ -46,7 +48,7 @@ import java.io.File
         busy = true
         problem = ""
         results = emptyList()
-        scope.launch {
+        request = scope.launch {
             try {
                 if (id != null) selected = withContext(Dispatchers.IO) { mediaProvider().resolve(id).hit }
                 else {
@@ -57,19 +59,62 @@ import java.io.File
             finally { busy = false }
         }
     }
-    Heading("Search")
-    if (target != null) TextButton(clear) { Text("Replacing ${target.name} · Cancel") }
-    OutlinedTextField(query, change, Modifier.fillMaxWidth(), label = { Text("Search YouTube or paste a link") },
-        singleLine = true, shape = Rounded, keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-            onSearch = { if (!busy && query.isNotBlank()) submit() }),
-        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search))
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Sends your search to YouTube", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodySmall)
-        Button({ submit() }, Modifier.semantics { contentDescription = "Search YouTube" }, enabled = !busy && query.isNotBlank()) { Text("Search") }
+    val local = remember(query,saved,target) {
+        if (query.isBlank() || target != null) emptyList() else saved.filter {
+            listOf(it.name,it.by,it.album).any { text -> text.contains(query.trim(),true) }
+        }
     }
-    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (problem.isNotBlank()) Text(problem, color = MaterialTheme.colorScheme.error)
-    LazyColumn {
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    fun update(value: String) { request?.cancel(); change(value) }
+    fun search() {
+        focus.clearFocus()
+        keyboard?.hide()
+        if (!busy && query.isNotBlank()) submit()
+    }
+    LazyColumn(Modifier.fillMaxSize().imePadding(),contentPadding = PaddingValues(bottom = 20.dp)) {
+        item {
+            Heading("Search")
+            if (target != null) TextButton(clear) { Text("Replacing ${target.name} · Cancel") }
+            val transparent = Color.Transparent
+            TextField(query, ::update, Modifier.fillMaxWidth(),
+                placeholder = { Text("What do you want to listen to?",fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,maxLines = 1,overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { DrawIcon("Search",Color.Black) },
+                trailingIcon = if (query.isEmpty()) null else {{
+                    IconButton({ update("") },Modifier.semantics { contentDescription = "Clear search" }) {
+                        Text("×",fontSize = 24.sp,color = Color.Black)
+                    }
+                }},
+                singleLine = true, shape = RoundedCornerShape(5.dp),
+                colors = TextFieldDefaults.colors(focusedContainerColor = Color.White,unfocusedContainerColor = Color.White,
+                    focusedTextColor = Color.Black,unfocusedTextColor = Color.Black,focusedIndicatorColor = transparent,
+                    unfocusedIndicatorColor = transparent,focusedPlaceholderColor = Color.DarkGray,
+                    unfocusedPlaceholderColor = Color.DarkGray,cursorColor = Color(0xff0061cb)),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { search() }),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search))
+            if (query.isBlank()) {
+                SectionTitle("Browse all")
+                Browse { update(it) }
+            } else {
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp),verticalAlignment = Alignment.CenterVertically) {
+                    Text("Search YouTube or paste a link",Modifier.weight(1f),color = Muted,style = MaterialTheme.typography.bodySmall)
+                    Button(::search,Modifier.semantics { contentDescription = "Search YouTube" },enabled = !busy) { Text("Search") }
+                }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (problem.isNotBlank()) Text(problem,color = MaterialTheme.colorScheme.error)
+                if (local.isNotEmpty()) SectionTitle("In your library")
+            }
+        }
+        itemsIndexed(local) { index,track ->
+            Row(Modifier.fillMaxWidth().clickable { play(local,index) }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Cover(track,48)
+                Labels(track.name,track.by,Modifier.weight(1f))
+                IconKey("More","Options for ${track.name}") { options(track.id) }
+            }
+        }
+        if (results.isNotEmpty()) item { SectionTitle("YouTube") }
         items(results) { hit ->
             Row(Modifier.fillMaxWidth().clickable { selected = hit }.padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -162,10 +207,10 @@ import java.io.File
             val paused = batch.count { it.state == "Paused" }
             val failed = batch.count { it.state == "Failed" }
             Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                Text("Import · ${batch.count { it.state == "Completed" }} of ${batch.size} saved · $active active", color = Lilac)
+                Text("Import · ${batch.count { it.state == "Completed" }} of ${batch.size} saved · $active active", color = Accent)
                 val wait = batch.firstNotNullOfOrNull { waits[it.id] }
                 val reason = batch.firstOrNull { it.state == "Paused" && it.reason.isNotBlank() }?.reason
-                if (wait != null) Text(wait, color = Lilac)
+                if (wait != null) Text(wait, color = Accent)
                 else if (active == 0 && reason != null) Text(reason, color = Muted)
                 Text(batch.last().title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -188,10 +233,10 @@ import java.io.File
                     val progress by transferProgress.collectAsStateWithLifecycle()
                     val value = progress[job.id] ?: job.progress
                     val waits by importWaits.collectAsStateWithLifecycle()
-                    Text(waits[job.id] ?: "$kind · ${phase(value)} · $value%", color = Lilac)
+                    Text(waits[job.id] ?: "$kind · ${phase(value)} · $value%", color = Accent)
                     if (value <= 1) LinearProgressIndicator(Modifier.fillMaxWidth())
                     else LinearProgressIndicator({ value / 100f }, Modifier.fillMaxWidth())
-                } else Text("$kind · ${job.state}", color = Lilac)
+                } else Text("$kind · ${job.state}", color = Accent)
                 if (job.reason.isNotEmpty()) Text(job.reason, color = Muted)
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     if (job.state in listOf("Queued","Running")) TextButton({ change(job, "Paused") }) { Text("Pause") }

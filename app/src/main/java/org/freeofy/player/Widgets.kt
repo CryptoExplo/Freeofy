@@ -16,6 +16,8 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -41,8 +43,8 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
     }
 }
 
-@Composable fun DrawIcon(label: String, tint: Color = Lilac) {
-    Canvas(Modifier.size(24.dp)) {
+@Composable fun DrawIcon(label: String, tint: Color = Accent, side: Dp = 24.dp, filled: Boolean = false) {
+    Canvas(Modifier.size(side)) {
         val u = size.width / 24
         fun line(x: Int, y: Int, a: Int, b: Int) = drawLine(tint, Offset(x*u, y*u), Offset(a*u, b*u), 2*u, StrokeCap.Round)
         fun triangle(flip: Boolean) = drawPath(Path().apply {
@@ -52,6 +54,39 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
             close()
         }, tint)
         when (label) {
+            "Home" -> {
+                val house = Path().apply {
+                    moveTo(3*u,10*u); lineTo(12*u,2.5f*u); lineTo(21*u,10*u); lineTo(21*u,21*u)
+                    lineTo(15*u,21*u); lineTo(15*u,14*u); lineTo(9*u,14*u); lineTo(9*u,21*u)
+                    lineTo(3*u,21*u); close()
+                }
+                drawPath(house, tint, style = if (filled) androidx.compose.ui.graphics.drawscope.Fill
+                    else Stroke(2*u, join = StrokeJoin.Round))
+            }
+            "Create" -> { line(3,12,21,12); line(12,3,12,21) }
+            "Add", "Saved" -> {
+                if (label == "Saved") {
+                    drawCircle(tint,10*u)
+                    drawPath(Path().apply { moveTo(7*u,12*u); lineTo(11*u,16*u); lineTo(17*u,8*u) },
+                        if (tint.luminance() > .3f) Color.Black else Color.White, style = Stroke(2*u))
+                } else { drawCircle(tint,10*u,style=Stroke(2*u)); line(7,12,17,12); line(12,7,12,17) }
+            }
+            "Heart" -> drawPath(Path().apply {
+                moveTo(12*u,21*u); cubicTo(-10*u,6*u,7*u,-2*u,12*u,7*u)
+                cubicTo(17*u,-2*u,34*u,6*u,12*u,21*u)
+            }, tint)
+            "Shuffle" -> {
+                line(2,6,6,6); line(6,6,15,18); line(15,18,22,18)
+                line(2,18,6,18); line(6,18,9,14); line(12,10,15,6); line(15,6,22,6)
+                for (y in listOf(6,18)) { line(19,y-3,22,y); line(19,y+3,22,y) }
+            }
+            "Repeat", "Repeat one" -> {
+                line(3,12,3,6); line(3,6,19,6); line(16,3,19,6); line(16,9,19,6)
+                line(21,12,21,18); line(21,18,5,18); line(8,15,5,18); line(8,21,5,18)
+                if (label == "Repeat one") { line(12,10,12,14); line(10,11,12,10) }
+            }
+            "Queue" -> { line(3,5,21,5); line(3,12,15,12); line(3,19,15,19); line(20,12,20,19) }
+            "Arrow" -> { line(3,12,21,12); line(3,12,11,4); line(3,12,11,20) }
             "Library" -> { line(4,4,4,20); line(9,4,9,20); line(14,5,20,19) }
             "Search" -> { drawCircle(tint,7*u, Offset(10*u,10*u),style=Stroke(2*u)); line(15,15,21,21) }
             "Downloads" -> { line(12,3,12,16); line(6,10,12,16); line(18,10,12,16); line(4,21,20,21) }
@@ -60,7 +95,7 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
             "More" -> for (i in 0..2) drawCircle(tint, 1.6f*u, Offset(12*u,(5+7*i)*u))
             "Previous" -> { triangle(true); line(4,5,4,19) }
             "Next" -> { triangle(false); line(20,5,20,19) }
-            "Pause" -> { line(8,4,8,20); line(16,4,16,20) }
+            "Pause" -> { drawRect(tint,Offset(5*u,4*u),Size(5*u,16*u)); drawRect(tint,Offset(14*u,4*u),Size(5*u,16*u)) }
             "Play" -> triangle(false)
             "Back" -> { line(4,9,12,17); line(12,17,20,9) }
             "Up" -> { line(4,16,12,8); line(12,8,20,16) }
@@ -72,7 +107,7 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
 @Composable fun IconKey(label: String, onClick: () -> Unit) = IconKey(label, label, onClick)
 
 @Composable fun IconKey(label: String, description: String, onClick: () -> Unit) {
-    IconButton(onClick, Modifier.size(48.dp).semantics { contentDescription = description }) { DrawIcon(label) }
+    IconButton(onClick, Modifier.size(48.dp).semantics { contentDescription = description }) { DrawIcon(label, MaterialTheme.colorScheme.onSurface) }
 }
 
 @Composable fun Cover(track: Track?, dp: Int, player: Boolean = false) {
@@ -80,29 +115,21 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
     val dir = LocalContext.current.filesDir
     val name = track?.editArt ?: track?.art
     val image by produceState<ImageBitmap?>(null, name) {
+        value = null
         value = name?.let { withContext(Dispatchers.IO) { BitmapFactory.decodeFile(File(dir, it).path)?.asImageBitmap() } }
     }
-    val palettes = listOf(listOf(Color(0xff8871ff),Color(0xff392978)),listOf(Color(0xff369f97),Color(0xff233556)),
-        listOf(Color(0xffe5896d),Color(0xff673454)))
-    val colors = palettes[(track?.id?.hashCode() ?: 0).mod(3)]
     val shape = when {
         player && a.on(Setting.RoundPlayer) -> androidx.compose.foundation.shape.CircleShape
         player && a.on(Setting.Corners) -> RectangleShape
         !player && a[Setting.Shape] == 2 -> androidx.compose.foundation.shape.CircleShape
         !player && (a[Setting.Shape] == 1 || a.on(Setting.Corners)) -> RectangleShape
-        else -> RoundedCornerShape((dp / 5).coerceAtMost(26).dp)
+        else -> RoundedCornerShape(if (player) 6.dp else 3.dp)
     }
-    Box(Modifier.size(dp.dp).aspectRatio(1f).clip(shape).background(Brush.linearGradient(colors)),
+    Box(Modifier.size(dp.dp).aspectRatio(1f).clip(shape),
         contentAlignment = Alignment.Center) {
         val bitmap = image
         if (bitmap != null) Image(bitmap, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Canvas(Modifier.fillMaxSize()) {
-            val u = size.minDimension / 100
-            listOf(17, 37, 55, 26, 40, 18).forEachIndexed { i, h ->
-                val x = (23 + 11*i)*u
-                drawLine(Color.White.copy(alpha = .87f), Offset(x,(50-h/2)*u),Offset(x,(50+h/2)*u),5*u, StrokeCap.Round)
-            }
-        }
+        else Sleeve(track?.let { it.album.ifBlank { it.name }.hashCode() } ?: 0, Modifier.fillMaxSize())
     }
 }
 
@@ -111,85 +138,6 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
         if (index > 0) IconKey("Up") { move(index - 1) }
         if (index + 1 < size) IconKey("Down") { move(index + 1) }
         TextButton(remove) { Text("Remove") }
-    }
-}
-
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-@Composable fun NowPlaying(t: Track, player: Player, playing: Boolean, elapsed: Long, tracks: Map<String,Track>,
-                           favorite: Boolean, close: () -> Unit, toggle: () -> Unit, star: () -> Unit, more: () -> Unit) {
-    val a = LocalLook.current
-    var expanded by rememberSaveable(a.on(Setting.Queue)) { mutableStateOf(a.on(Setting.Queue)) }
-    var full by rememberSaveable { mutableStateOf(false) }
-    var refresh by remember { mutableIntStateOf(0) }
-    var dragging by remember { mutableStateOf<Float?>(null) }
-    val duration = player.duration.coerceAtLeast(1L)
-    @Composable fun screen(modifier: Modifier) {
-        AndroidView({ ctx -> PlayerView(ctx).apply { this.player = player } }, modifier,
-            update = { it.player = player })
-    }
-    BackHandler(full) { full = false }
-    if (full && t.video) {
-        screen(Modifier.fillMaxWidth().fillMaxHeight(.87f))
-        TextButton({ full = false }) { Text("Exit full screen") }
-        return
-    }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconKey("Back", close)
-            Text("Now playing", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-            IconKey("More", more)
-        }
-        if (t.video) {
-            screen(Modifier.fillMaxWidth().aspectRatio(16/9f))
-            TextButton({ full = true }) { Text("Full screen") }
-        } else Cover(t, listOf(148,230,340)[a[Setting.PlayerArt]], player = true)
-        Text(t.name, style = MaterialTheme.typography.titleLarge, fontWeight = a.weight, modifier = Modifier.padding(top = 14.dp))
-        Text(t.by, color = Muted)
-        Slider(dragging ?: elapsed.toFloat().coerceIn(0f, duration.toFloat()), { dragging = it },
-            Modifier.semantics { contentDescription = "Seek" }, valueRange = 0f..duration.toFloat(),
-            onValueChangeFinished = { dragging?.let { player.seekTo(it.toLong()) }; dragging = null })
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(time(elapsed)); Text(time(duration))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconKey("Previous") { player.seekToPrevious() }
-            FilledIconButton(toggle, Modifier.size(60.dp).semantics { contentDescription = if (playing) "Pause" else "Play" }) {
-                DrawIcon(if (playing) "Pause" else "Play", MaterialTheme.colorScheme.onPrimary)
-            }
-            IconKey("Next") { player.seekToNextMediaItem() }
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
-            TextButton(star) { Text(if (favorite) "Unfavorite" else "Favorite") }
-            TextButton({ player.shuffleModeEnabled = !player.shuffleModeEnabled; refresh++ }) {
-                Text(if (player.shuffleModeEnabled) "Shuffle on" else "Shuffle off")
-            }
-            TextButton({
-                player.repeatMode = when (player.repeatMode) {
-                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                    else -> Player.REPEAT_MODE_OFF
-                }
-                refresh++
-            }) {
-                Text("Repeat " + listOf("off","one","all")[player.repeatMode])
-            }
-        }
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { expanded = !expanded },
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("Queue · ${player.mediaItemCount}", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            Text(if (expanded) "Collapse" else "Expand", color = Lilac)
-        }
-        if (expanded) key(refresh, player.mediaItemCount) {
-            for (i in 0 until player.mediaItemCount) {
-                val queued = tracks[player.getMediaItemAt(i).mediaId] ?: continue
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(queued.name, Modifier.weight(1f).clickable { player.seekToDefaultPosition(i) }.padding(vertical = 14.dp),
-                        color = if (i == player.currentMediaItemIndex) Lilac else MaterialTheme.colorScheme.onSurface, maxLines = 2)
-                    OrderButtons(i, player.mediaItemCount, { player.moveMediaItem(i, it); refresh++ },
-                        { player.removeMediaItem(i); refresh++; if (player.mediaItemCount == 0) close() })
-                }
-            }
-        }
     }
 }
 

@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.*
     val touch = if (play != null) Modifier.clickable(onClickLabel = if (present) "Play" else "Repair", onClick = play) else Modifier
     @Composable fun meta() {
         if (a.on(Setting.Stars) && favorite)
-            Text("★", Modifier.semantics { contentDescription = "Favorite" }.padding(end = 4.dp), color = Lilac)
+            Text("★", Modifier.semantics { contentDescription = "Favorite" }.padding(end = 4.dp), color = Accent)
         if (a.on(Setting.Duration)) Text(time(duration), color = Muted, fontSize = 12.sp, maxLines = 1)
         if (more != null) IconKey("More", "Options for ${track.name}", more)
     }
@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.*
                 Column(Modifier.weight(1f)) {
                     Labels(track.name, subtitle, Modifier.fillMaxWidth())
                     if (narrow) Row(Modifier.padding(start = 12.dp)) {
-                        if (a.on(Setting.Stars) && favorite) Text("★ ", color = Lilac, modifier = Modifier.semantics { contentDescription = "Favorite" })
+                        if (a.on(Setting.Stars) && favorite) Text("★ ", color = Accent, modifier = Modifier.semantics { contentDescription = "Favorite" })
                         if (a.on(Setting.Duration)) Text(time(duration), color = Muted, fontSize = 12.sp)
                     }
                 }
@@ -59,7 +59,7 @@ import androidx.compose.ui.unit.*
     }
 }
 
-@Composable fun LibraryContent(visible: List<Track>, files: Map<String,Asset>, favorites: Set<String>,
+@Composable fun LibraryContent(visible: List<Track>, files: Map<String,Asset>, favorites: Set<String>, current: String?,
     play: (Int) -> Unit, options: (String) -> Unit, header: @Composable () -> Unit,
     empty: @Composable () -> Unit, order: @Composable (Int) -> Unit) {
     val a = LocalLook.current
@@ -73,8 +73,11 @@ import androidx.compose.ui.unit.*
             itemsIndexed(visible) { index, track ->
                 val asset = files[track.asset]
                 Column {
-                    LibraryTile(track, asset?.present == true, asset?.duration ?: 0, track.id in favorites,
-                        grid, { play(index) }, { options(track.id) })
+                    val tint = if (track.id == current) Accent else MaterialTheme.colorScheme.onSurface
+                    CompositionLocalProvider(LocalContentColor provides tint) {
+                        LibraryTile(track, asset?.present == true, asset?.duration ?: 0, track.id in favorites,
+                            grid, { play(index) }, { options(track.id) })
+                    }
                     order(index)
                 }
             }
@@ -91,16 +94,16 @@ import androidx.compose.ui.unit.*
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSecondaryContainer) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val expanded = (a.on(Setting.Mini) && (maxHeight > 420.dp || maxWidth < 460.dp)) || maxWidth < 270.dp
-                val tint = readableAccent(Lilac, mini)
+                val tint = MaterialTheme.colorScheme.onSecondaryContainer
                 @Composable fun controls() {
                     if (a.on(Setting.Previous)) MiniKey("Previous", previous, tint)
                     MiniKey(if (playing) "Pause" else "Play", toggle, tint)
                     if (a.on(Setting.Next)) MiniKey("Next", next, tint)
                 }
                 Column {
-                    Row(Modifier.padding(start = 8.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
+                    Row(Modifier.padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        if (a.on(Setting.MiniArt)) Cover(track, if (expanded) 58 else 46)
+                        if (a.on(Setting.MiniArt)) Cover(track, if (expanded) 58 else 42)
                         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                             Text(track.name, fontWeight = a.weight, maxLines = if (expanded) 2 else 1, overflow = TextOverflow.Ellipsis)
                             Text(track.by, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -109,8 +112,10 @@ import androidx.compose.ui.unit.*
                         if (!expanded) controls()
                     }
                     if (expanded) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { controls() }
-                    if (a.on(Setting.Progress)) LinearProgressIndicator({ fraction.coerceIn(0f, 1f) },
-                        Modifier.fillMaxWidth(), color = tint)
+                    if (a.on(Setting.Progress)) Box(Modifier.padding(horizontal = 7.dp)
+                        .fillMaxWidth().height(2.dp).background(tint.copy(.25f))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f)).background(tint))
+                    }
                 }
             }
         }
@@ -120,4 +125,34 @@ import androidx.compose.ui.unit.*
 @Composable private fun MiniKey(label: String, action: (() -> Unit)?, tint: androidx.compose.ui.graphics.Color) {
     if (action == null) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { DrawIcon(label, tint) }
     else IconButton(action, Modifier.size(48.dp).semantics { contentDescription = label }) { DrawIcon(label, tint) }
+}
+
+@Composable fun AddTracks(saved: List<Track>, close: () -> Unit, add: (List<String>) -> Unit) {
+    var selected by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(listOf<String>()) }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    val matches = remember(saved,query) {
+        saved.filter { it.name.contains(query,true) || it.by.contains(query,true) }
+    }
+    AlertDialog(onDismissRequest = close, title = { Text("Add tracks") }, text = {
+        Column {
+            if (saved.isEmpty()) Text("Save music to your library first.")
+            else {
+                OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("Title or artist") })
+                if (matches.isEmpty()) Text("No matching tracks", Modifier.padding(vertical = 14.dp))
+                LazyVerticalGrid(GridCells.Fixed(1),Modifier.heightIn(max = 360.dp)) {
+                    items(matches,key = { it.id }) { track ->
+                        val checked = track.id in selected
+                        Row(Modifier.fillMaxWidth().clickable {
+                            selected = if (checked) selected - track.id else selected + track.id
+                        }.padding(vertical = 6.dp),verticalAlignment = Alignment.CenterVertically) {
+                            Cover(track,40)
+                            Labels(track.name,track.by,Modifier.weight(1f))
+                            Checkbox(checked,null)
+                        }
+                    }
+                }
+            }
+        }
+    }, dismissButton = { TextButton(close) { Text("Cancel") } },
+        confirmButton = { Button({ add(selected) },enabled = selected.isNotEmpty()) { Text("Add (${selected.size})") } })
 }

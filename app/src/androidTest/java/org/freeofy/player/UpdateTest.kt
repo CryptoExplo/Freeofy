@@ -606,8 +606,8 @@ class UpdateTest {
             Setting.entries.forEach { s ->
                 Assert.assertEquals(if (stage == "reset") s.default else (s.default+1) % s.values.size, a[s])
             }
-            Assert.assertEquals(if (stage == "reset") "B3A9FF" else "00AABB", a.accent)
-            Assert.assertEquals(if (stage == "reset") listOf(0,1,2,3) else listOf(3,1,0,2), a.tabs)
+            Assert.assertEquals(if (stage == "reset") "429CFF" else "00AABB", a.accent)
+            Assert.assertEquals(if (stage == "reset") listOf(4,1,0,2,3) else listOf(4,3,1,0,2), a.tabs)
             Assert.assertEquals(original, root())
             report("Appearance $stage · all ${Setting.entries.size} controls, accent, tab order and folder verified.")
         }

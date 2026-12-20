@@ -1,0 +1,12 @@
+Installed APK SHA256 4e5fd2ed00b22418555a7a9f180fd107306c3cda2f63558077c1394999c5057c
+
+    versionCode=11 minSdk=26 targetSdk=37
+    versionName=0.1.9
+      state=PlaybackState {state=2, position=95694, buffered position=185922, speed=0.0, updated=694849, actions=7340029, custom actions=[], active item id=0, error=null}
+
+
+      state=PlaybackState {state=3, position=95694, buffered position=196301, speed=1.0, updated=716939, actions=7340027, custom actions=[], active item id=0, error=null}
+
+
+      state=PlaybackState {state=2, position=284897, buffered position=379785, speed=0.0, updated=734423, actions=7340029, custom actions=[], active item id=0, error=null}
+

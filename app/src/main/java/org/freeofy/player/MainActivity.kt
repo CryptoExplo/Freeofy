@@ -89,7 +89,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     val entries by remember { dao.entries() }.collectAsStateWithLifecycle(emptyList())
     val files = remember(assets) { assets.associateBy { it.id } }
     val songs = remember(tracks) { tracks.associateBy { it.id } }
-    var page by rememberSaveable { mutableIntStateOf(if (shared == null) 0 else 1) }
+    var page by rememberSaveable { mutableIntStateOf(if (shared == null) 4 else 1) }
     var video by rememberSaveable(look[Setting.Start]) { mutableStateOf(look.on(Setting.Start)) }
     var group by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("") }
@@ -102,6 +102,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     var busy by remember { mutableStateOf(false) }
     var documents by rememberSaveable { mutableStateOf<List<Uri>>(arrayListOf()) }
     var current by remember { mutableStateOf<String?>(null) }
+    var queueSource by rememberSaveable { mutableStateOf<String?>(null) }
     var playing by remember { mutableStateOf(false) }
     var elapsed by remember { mutableLongStateOf(0L) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -234,15 +235,29 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
         }
         pool.filter { filter.isBlank() || it.album.contains(filter, true) || (it.name + " " + it.by).contains(filter, true) }
     }
-    fun play(index: Int) {
-        val track = visible[index]
+    val saved = remember(tracks,files) { tracks.filter { files[it.asset]?.present == true } }
+    val librarySource = "$group/$video/$sorted/$filter/${look[Setting.Order]}"
+    fun playFrom(pool: List<Track>, index: Int, shuffle: Boolean? = null) {
+        val track = pool[index]
         if (files[track.asset]?.present != true) { choose(); return }
-        val queue = visible.mapIndexedNotNull { i, t -> files[t.asset]?.takeIf { it.present }?.let { i to t.media(it) } }
+        val queue = pool.mapIndexedNotNull { i, t -> files[t.asset]?.takeIf { it.present }?.let { i to t.media(it) } }
         if (player == null) { message("Player is starting"); return }
+        queueSource = if (pool === visible) librarySource else null
+        if (shuffle != null) player.shuffleModeEnabled = shuffle
         player.setMediaItems(queue.map { it.second }, queue.indexOfFirst { it.first == index }, 0)
         player.prepare()
         player.play()
         now = track.video
+    }
+    fun openLibrary(id: String, videos: Boolean) {
+        group = id
+        filter = ""
+        video = videos
+        page = 0
+    }
+    fun importFiles() {
+        if (root == null) { pendingImport = true; choose() }
+        else pickFiles.launch(arrayOf("audio/*","video/*"))
     }
     fun replace(track: Track) {
         target = track.id
@@ -251,29 +266,46 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
         now = false
         page = 1
     }
-    BackHandler(now || page != 0 || group.isNotEmpty()) {
-        when { now -> now = false; page == 4 -> page = 3; page != 0 -> page = 0; else -> group = "" }
+    fun back() {
+        when {
+            now -> now = false
+            page == 5 -> page = 3
+            page == 0 && group.isNotEmpty() -> openLibrary(if (playlist != null) "playlists" else "", video)
+            else -> page = 4
+        }
     }
-
-    Scaffold(bottomBar = {
-        Column(Modifier.navigationBarsPadding().background(Ink)) {
-            if (active != null && !now) {
-                Box(Modifier.padding(horizontal = 12.dp)) {
-                    MiniPlayer(active, playing, elapsed.toFloat() / (files[active.asset]?.duration ?: 1L).coerceAtLeast(1L),
+    BackHandler(now || page != 4) { back() }
+    val playerOpen = now && active != null && player != null
+    val background = when {
+        playerOpen -> lerp(Ink, Accent, .44f)
+        page == 0 && group.isNotEmpty() && group != "playlists" -> lerp(Ink, Accent, .35f)
+        page == 4 -> lerp(Ink, Accent, .14f)
+        else -> Ink
+    }
+    Scaffold(modifier = Modifier.background(Brush.verticalGradient(0f to background, .6f to Ink)),
+        containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface, bottomBar = {
+        Column(Modifier.background(if (playerOpen) Color.Transparent else Ink).navigationBarsPadding()) {
+            if (active != null && !playerOpen) {
+                Box(Modifier.padding(horizontal = 8.dp)) {
+                    MiniPlayer(active, playing, elapsed.toFloat() /
+                        (player?.duration?.takeIf { it > 0 } ?: files[active.asset]?.duration ?: 1L).coerceAtLeast(1L),
                         { now = true }, ::toggle, { player?.seekToPrevious() }, { player?.seekToNextMediaItem() })
                 }
             }
-            if (!now) Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            if (!playerOpen) Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
                 look.tabs.forEach { i ->
                     val label = tabNames[i]
-                    val currentPage = page == i || (page == 4 && i == 3)
-                    val color = if (currentPage) Lilac else Muted
+                    val currentPage = page == i || (page == 5 && i == 3)
+                    val color = if (currentPage) MaterialTheme.colorScheme.onSurface else Muted
                     Column(Modifier.weight(1f).heightIn(min = 48.dp)
-                        .selectable(currentPage, role = Role.Tab) { page = i }
+                        .selectable(currentPage, role = Role.Tab) {
+                            if (i == 0 && page == 0) openLibrary("",video) else page = i
+                        }
                         .semantics { if (!look.on(Setting.Labels)) contentDescription = label }
-                        .padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        DrawIcon(label, color)
-                        if (look.on(Setting.Labels)) Text(label, fontSize = 12.sp, color = color,
+                        .padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        DrawIcon(label, color, 26.dp, filled = currentPage)
+                        if (look.on(Setting.Labels)) Text(label, fontSize = 10.sp, lineHeight = 16.sp, color = color,
+                            fontWeight = if (currentPage) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -287,68 +319,108 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                 NowPlaying(active, player, playing, elapsed, songs, active.id in favorites,
                     { now = false }, { toggle() }, { favorite(active) }, { action = active.id })
             } else when (page) {
-                0 -> LibraryContent(visible, files, starred, ::play, { action = it }, header = {
-                    Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Heading(playlist?.title ?: if (group == "favorites") "Favorites" else "Library", Modifier.weight(1f))
-                        if (group.isNotEmpty()) TextButton({ group = "" }) { Text("All") }
-                        else IconKey("Folder") { choose() }
-                    }
-                    if (playlist == null) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(Rounded).background(Panel)) {
-                        listOf("Audio","Video").forEachIndexed { i, label ->
-                            val chosen = video == (i == 1)
-                            Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(Rounded)
-                                .background(if (chosen) MaterialTheme.colorScheme.primaryContainer else Panel)
-                                .selectable(chosen, role = Role.Tab) { video = i == 1 }, contentAlignment = Alignment.Center) {
-                                Text(label, fontWeight = FontWeight.SemiBold, color = if (chosen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+                4 -> Discover(saved,starred,lists,entries,songs,root != null,::choose,::importFiles,
+                    { dialog = "New playlist" },::openLibrary,
+                    { query = it; target = null; page = 1 }, { page = 3 },
+                    { pool, index -> playFrom(pool,index) }, { action = it })
+                0 -> key(group,video) {
+                    var editing by rememberSaveable { mutableStateOf(false) }
+                    var finding by rememberSaveable { mutableStateOf(filter.isNotEmpty()) }
+                    val detail = group.isNotEmpty() && group != "playlists"
+                    @Composable fun libraryHeader() {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Heading("Your Library", Modifier.weight(1f))
+                            IconKey("Folder",::choose)
+                            if (group != "playlists") IconKey("Search","Find in library") {
+                                finding = !finding
+                                if (!finding) filter = ""
                             }
+                            IconKey("Create","New playlist") { dialog = "New playlist" }
+                        }
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Pill("Audio", !video && group.isEmpty()) { openLibrary("",false) }
+                            Pill("Video", video && group.isEmpty()) { openLibrary("",true) }
+                            Pill("Playlists", group == "playlists") { openLibrary("playlists",video) }
+                            Pill("Favorites", false) { openLibrary("favorites",video) }
                         }
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (playlist == null) {
-                            FilterChip(group == "favorites", { group = if (group.isEmpty()) "favorites" else "" }, { Text("Favorites") })
-                            AssistChip({ dialog = "Playlists" }, { Text("Playlists") })
-                            if (root != null) AssistChip({ pickFiles.launch(arrayOf("audio/*","video/*")) }, { Text("Import music") })
+                    if (group == "playlists") {
+                        LazyColumn {
+                            item {
+                                libraryHeader()
+                                PlaylistRows(lists,entries,songs,{ dialog = "New playlist" }) { openLibrary(it,video) }
+                            }
+                        }
+                    } else LibraryContent(visible, files, starred, current, { playFrom(visible,it) }, { action = it }, header = {
+                        Column {
+                            if (!detail) libraryHeader()
+                            else {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconKey("Arrow","Back to library",::back)
+                                    Spacer(Modifier.weight(1f))
+                                    IconKey("Search","Find in playlist") { finding = !finding; if (!finding) filter = "" }
+                                    if (playlist != null) IconKey("Create","Add tracks") { dialog = "Add tracks" }
+                                    if (playlist != null) TextButton({ editing = !editing }) { Text(if (editing) "Done" else "Edit") }
+                                }
+                                Box(Modifier.fillMaxWidth().padding(vertical = 8.dp),contentAlignment = Alignment.Center) {
+                                    if (playlist == null) FavoriteArt(170) else Cover(songs[ordered.firstOrNull()?.track],170)
+                                }
+                                Text(playlist?.title ?: "Favorites", fontSize = 26.sp, lineHeight = 30.sp,
+                                    fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
+                                if (playlist == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Pill("Audio", !video) { openLibrary("favorites",false) }
+                                    Pill("Video", video) { openLibrary("favorites",true) }
+                                }
+                                if (playlist != null && editing) {
+                                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                                        TextButton({ dialog = "Rename playlist" }) { Text("Rename") }
+                                        TextButton({ m3u.launch(segment(playlist.title) + ".m3u8") }) { Text("M3U8") }
+                                        TextButton({ dialog = "Delete playlist?" }) { Text("Delete") }
+                                    }
+                                }
+                            }
+                            if (finding) OutlinedTextField(filter, { filter = it }, Modifier.fillMaxWidth(), singleLine = true,
+                                placeholder = { Text("Find in library") }, shape = Rounded)
+                            if (visible.isNotEmpty()) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (playlist == null) TextButton({
+                                        scope.launch { ctx.settings.edit { it[Setting.Sort.pref] = (sorted + 1) % Setting.Sort.values.size } }
+                                    }) { Text(if (sorted == 2) "Added" else Setting.Sort.values[sorted]) }
+                                    Text("${visible.size} tracks",color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                    Control("Shuffle","Shuffle play") {
+                                        val start = visible.indices.filter { files[visible[it].asset]?.present == true }.randomOrNull()
+                                        if (start != null) playFrom(visible,start,true) else choose()
+                                    }
+                                    val thisQueue = queueSource == librarySource && visible.any { it.id == current }
+                                    PlayButton(thisQueue && playing) {
+                                        if (thisQueue) toggle()
+                                        else playFrom(visible, visible.indexOfFirst { files[it.asset]?.present == true }.coerceAtLeast(0),false)
+                                    }
+                                }
+                            }
+                        }
+                    }, empty = {
+                        if (detail || filter.isNotEmpty()) {
+                            Text(when {
+                                filter.isNotEmpty() -> "No matching items"
+                                playlist == null -> "Tap + in the player to save a favorite."
+                                else -> "Tap + above to add tracks to this playlist."
+                            }, Modifier.padding(vertical = 20.dp),color = Muted)
                         } else {
-                            TextButton({ dialog = "Rename playlist" }) { Text("Rename") }
-                            TextButton({ m3u.launch(segment(playlist.title) + ".m3u8") }) { Text("M3U8") }
-                            TextButton({ dialog = "Delete playlist?" }) { Text("Delete") }
-                        }
-                    }
-                    if (tracks.isNotEmpty() || filter.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(filter, { filter = it }, Modifier.weight(1f), singleLine = true,
-                            placeholder = { Text("Find in library") }, shape = Rounded)
-                        if (playlist == null) TextButton({
-                            scope.launch { ctx.settings.edit { it[Setting.Sort.pref] = (sorted + 1) % Setting.Sort.values.size } }
-                        }) { Text(if (sorted == 2) "Added" else Setting.Sort.values[sorted]) }
-                    }
-                    }
-                }, empty = {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Cover(null, 112)
-                            Text(if (group.isNotEmpty() || filter.isNotEmpty()) "No matching items" else
-                                if (video) "Your video library" else "Your music, offline", style = MaterialTheme.typography.headlineSmall,
-                                modifier = Modifier.padding(vertical = 14.dp))
-                            if (group.isEmpty() && filter.isEmpty()) {
-                                Text("Choose a subfolder for your files and saved media.", color = Muted)
-                                Spacer(Modifier.height(16.dp))
-                                Button({ choose() }) { Text("Choose library folder") }
-                                OutlinedButton({
-                                    if (root == null) { pendingImport = true; choose() }
-                                    else pickFiles.launch(arrayOf("audio/*","video/*"))
-                                }) { Text("Import music") }
-                            }
+                            Spacer(Modifier.height(20.dp))
+                            Welcome(root != null,::choose,::importFiles)
                         }
                 }, order = { i ->
-                    if (playlist != null && filter.isEmpty() && i in ordered.indices) {
+                    if (editing && playlist != null && filter.isEmpty() && i in ordered.indices) {
                         OrderButtons(i, ordered.size, { to -> work {
                             val order = ordered.toMutableList().apply { add(to, removeAt(i)) }
                             db.runInTransaction { order.forEachIndexed { n, e -> dao.put(e.copy(position = n)) } }
                         } }, { work { dao.remove(ordered[i].id) } })
                     }
                 })
-                1 -> Search(query, { query = it }, songs[target], { target = null }) { hit, mode ->
+                }
+                1 -> Search(query, { query = it }, songs[target], { target = null }, saved,
+                    { pool,index -> playFrom(pool,index) }, { action = it }) { hit, mode ->
                     val data = JSONObject().put("id", hit.id).put("title", hit.title).put("artist", hit.artist)
                         .put("video", mode).put("target", target).toString()
                     if (root != null) enqueue(data, root) else work {
@@ -381,11 +453,11 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                     else if (root != null && dao.retryOne(job.id, root) > 0) ctx.startTransfers()
                     else withContext(Dispatchers.Main) { message("Check the library folder and active downloads.") }
                 } }, manual = { job -> songs[job.target]?.let { replace(it) } })
-                4 -> AppearanceScreen { page = 3 }
+                5 -> AppearanceScreen { page = 3 }
                 else -> Column(Modifier.verticalScroll(rememberScrollState())) {
                     Heading("Settings")
-                    TextButton({ page = 4 }) { Text("Appearance & layout") }
-                    Text("Library folder", color = Lilac)
+                    TextButton({ page = 5 }) { Text("Appearance & layout") }
+                    Text("Library folder", color = Accent)
                     Text(root?.let { it.toUri().lastPathSegment } ?: "No folder chosen", color = Muted)
                     TextButton({ choose() }) { Text("Choose library folder") }
                     if (root != null) {
@@ -423,8 +495,25 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                     else player.mediaItemCount, selected.media(file))
             }
         })
-    if (dialog.isNotEmpty()) ListDialog(dialog, lists, playlist, { dialog = "" },
-        { group = it; filter = ""; dialog = "" }, { list -> work { dao.put(list) }; dialog = "" },
+    if (dialog == "Add tracks") {
+        if (playlist != null) AddTracks(saved, { dialog = "" }) { ids ->
+            val start = (ordered.maxOfOrNull { it.position } ?: -1) + 1
+            work {
+                db.runInTransaction {
+                    ids.forEachIndexed { index, id ->
+                        dao.put(Entry(playlist = playlist.id, track = id, position = start + index))
+                    }
+                }
+            }
+            filter = ""
+            dialog = ""
+        }
+    } else if (dialog.isNotEmpty()) ListDialog(dialog, lists, playlist.takeUnless { dialog == "New playlist" }, { dialog = "" },
+        { group = it; filter = ""; dialog = "" }, { list ->
+            work { dao.put(list) }
+            if (dialog == "New playlist") openLibrary(list.id,false)
+            dialog = ""
+        },
         { id -> work { db.runInTransaction { dao.clear(id); dao.deleteList(id) } }; dialog = ""; group = "" })
     if (documents.isNotEmpty()) MigrationReview(documents, { documents = arrayListOf() }) { data ->
         documents = arrayListOf()

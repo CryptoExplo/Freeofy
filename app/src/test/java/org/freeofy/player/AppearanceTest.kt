@@ -13,14 +13,16 @@ class AppearanceTest {
         data[stringPreferencesKey("appearance.tabs")] = "1000"
         data[stringPreferencesKey("appearance.accent")] = "not rgb"
         val a = Appearance(data)
-        assertEquals("B3A9FF", a.accent)
-        assertEquals(listOf(0,1,2,3), a.tabs)
+        assertEquals("429CFF", a.accent)
+        assertEquals(listOf(4,1,0,2,3), a.tabs)
         for (s in Setting.entries) assertEquals(s.default, a[s])
         assertEquals(2, a[Setting.Theme])
         assertEquals(0, a[Setting.Start])
         assertEquals(0, a[Setting.Layout])
         assertTrue(a.on(Setting.Next))
-        assertTrue(a.on(Setting.Queue))
+        assertFalse(a.on(Setting.Queue))
+        assertTrue(a.on(Setting.Progress))
+        assertEquals(2, a[Setting.PlayerArt])
     }
 
     @Test fun resetIsIsolated() {
@@ -32,7 +34,7 @@ class AppearanceTest {
         data[stringPreferencesKey("appearance.accent")] = "121212"
         val a = Appearance(data)
         assertEquals("121212", a.accent)
-        assertEquals(listOf(3,2,1,0), a.tabs)
+        assertEquals(listOf(4,3,2,1,0), a.tabs)
         for (s in Setting.entries) assertEquals(s.values.lastIndex, a[s])
         clearAppearance(data)
         assertEquals(other.asMap(), data.asMap())
