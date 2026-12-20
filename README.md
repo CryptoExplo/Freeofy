@@ -2,21 +2,25 @@
 
 Play music and videos from a folder you choose. A fresh installation starts empty. No account is required.
 
-## Download Freeofy Desktop 0.4.0
+## Download Freeofy Desktop 0.5.0
 
 | Platform | Download | How to start |
 | --- | --- | --- |
-| Windows 10 or 11, x64 | [Freeofy for Windows (.zip)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.4.0/Freeofy-Windows-x64.zip) | Choose **Extract All**, then open **Freeofy.exe** inside the Freeofy folder. |
-| Linux, x86-64 | [Freeofy for Linux (.tar.gz)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.4.0/Freeofy-Linux-x64.tar.gz) | Extract the archive, then run `./Freeofy/Freeofy` from the extraction directory. |
+| Windows 10 or 11, x64 | [Freeofy-Setup.exe](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy-Setup.exe) | Run once, then use the Freeofy shortcut. |
+| Linux, x86-64 | [Freeofy.AppImage](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy.AppImage) | Keep it in a writable folder, allow execution in Properties or run `chmod +x Freeofy.AppImage`, then open it. |
 
-Both archives are portable and unsigned. Extract updates into a new folder and keep the files together. [Desktop release and SHA-256 checksums](https://github.com/CryptoExplo/Freeofy/releases/tag/desktop-v0.4.0) · [System requirements and build instructions](desktop/README.md)
+**Already using a portable copy?** Close it and switch once to the download above as the same user. Check your library, favorites and playlists before retiring old shortcuts or folders. Keep your music and backups separate. Freeofy leaves old portable copies alone.
 
-Open **Settings → About Freeofy** to confirm version 0.4.0. Choose a library folder to enable **Search YouTube**, **Downloads** and **Phone sync** in the left sidebar. Open the queue from the button beside the playing song.
+**Future updates** appear inside Freeofy. Choose **Update now**, keep listening during the download, then **Restart and update**. Use **Settings → Updates** to check manually or disable daily GitHub checks. Freeofy checks the signed release information and download hash. The desktop files have no OS code signature. [Setup and recovery](desktop/README.md#updates) · [Release and checksums](https://github.com/CryptoExplo/Freeofy/releases/tag/desktop-v0.5.0)
+
+Optional portable downloads are available for [Windows ZIP](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy-Windows-x64.zip) and [Linux tar.gz](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy-Linux-x64.tar.gz). They require extraction and offer a link to switch to the installer.
+
+Choose a library folder to enable **Search YouTube**, **Downloads** and **Phone sync** in the left sidebar. Open the queue from the button beside the playing song.
 
 - [Settings](desktop/README.md#settings) lets you customize appearance and layout, manage the library folder, back up or restore albums, playlists and favorites, pair your phone and restrict downloads to Wi-Fi.
 - [Migrate a music library](desktop/README.md#migrate-a-music-library) previews CSV, TSV, Spotify JSON or ZIP, and Apple Music XML exports locally. Review sample rows and download missing songs using YouTube.
 - [YouTube downloads](desktop/README.md#youtube-downloads) require yt-dlp and Deno or Node.js. Search or paste a video link to save audio or video.
-- [Automatic two-way sync](desktop/README.md#automatic-phone-sync) copies media and syncs favorites. Update Android to 0.1.15 for QR pairing and playlist and album imports.
+- [Automatic two-way sync](desktop/README.md#automatic-phone-sync) copies media and syncs favorites. Android 0.1.15 or newer supports QR pairing and playlist and album imports.
 
 ## [Download Freeofy for Android (APK)](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk)
 

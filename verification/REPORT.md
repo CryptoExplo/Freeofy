@@ -7,7 +7,7 @@ Build 18 adds in-app updates for the production-signed GitHub APK. It keeps `org
 - Both the downloaded public 0.1.15 APK and the signed 0.1.16 APK passed apksigner verification with certificate SHA-256 `c892bba1cb067a81725f51890b44dcba4c0365c6b803669820a2296dc705433b`.
 - Signed APK SHA-256 is `e3bb38f9c47d907418cb09673113edeeaf7a45beb3672d2da09cf11b60da881c`.
 
-The Android installer prompt for a future release and a physical phone upgrade remain untested.
+In a disposable Android 9 x86-64 VM, installed the public 0.1.15 APK and upgraded it in place with the signed 0.1.16 APK. The Android user ID and first-install time stayed the same. Activity launch for 0.1.16 succeeded. The VM reported a System UI timeout. The Android installer prompt for a future release and a physical phone upgrade remain untested.
 
 ## Freeofy 0.1.15 for Android
 
