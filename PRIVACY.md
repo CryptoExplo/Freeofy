@@ -4,6 +4,8 @@
 
 Freeofy Desktop scans a folder you select and keeps the folder location, playlists, favorites and imported metadata in your local application profile. An Android backup import matches relative paths and can compare SHA-256 hashes locally when files have moved. Playback, library search and import work offline. Opening **View source** launches GitHub in your default browser. The app has no analytics or account service. See the [desktop guide](desktop/README.md) for profile locations.
 
+Settings and migration progress stay in your local profile. Freeofy reviews CSV, TSV, Spotify and Apple exports locally. Starting or resuming a migration sends each missing song’s title and artist to YouTube and downloads the first video result as audio. Retries can repeat the query. Wi-Fi only checks network routes and adapter types locally for downloads and migration. Independent searches and phone sync can use other connections. JSON backups contain titles, relative paths, file hashes, favorites, playlists and albums. Keep them private.
+
 When you use YouTube, Freeofy invokes your installed yt-dlp with your query or a single video URL. YouTube and its media hosts see the request and your network address. Freeofy disables yt-dlp configuration, plugins, remote components and its disk cache. It does not request browser cookies. The executable, its JavaScript runtime and optional FFmpeg are managed separately. Transfers use temporary folders in the selected library. A crash can leave hidden partial files there.
 
 ## Optional Android and desktop sync

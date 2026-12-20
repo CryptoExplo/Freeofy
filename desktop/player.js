@@ -4,6 +4,11 @@ const $ = id => document.getElementById(id)
 const media = $('media')
 const dialog = $('dialog')
 const icons = {
+  home: 'M3 10 12 3l9 7v11h-6v-7H9v7H3Z', up: 'M5 15l7-7 7 7',
+  settings: 'M4 6h6m4 0h6M4 12h10m4 0h2M4 18h2m4 0h10M10 4v4h4V4zM14 10v4h4v-4zM6 16v4h4v-4Z',
+  source: 'M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16',
+  restore: 'M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2',
+  palette: 'M13 21a9 9 0 1 1 8-9q0 3-4 3h-3q-3 0-1 3t0 3M7 12h.5M9 8h.5M14 7h.5M17 11h.5',
   download: 'M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4',
   phone: 'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M11 18h2',
   library: 'M4 4v16M9 4v16M14 5l5 15', music: 'M9 17V5l12-2v12M9 17a3 3 0 1 1-3-3h3M21 15a3 3 0 1 1-3-3h3',
@@ -53,7 +58,7 @@ function notice(message, persistent = false) {
   if (!persistent) timer = setTimeout(() => { $('notice').hidden = true }, 4700)
 }
 function popup(title, body, choices) {
-  dialog.classList.remove('wide')
+  dialog.classList.remove('wide', 'review')
   dialog.replaceChildren(el('h2', title))
   if (body) dialog.append(body)
   for (const [label, action] of choices) {
@@ -67,10 +72,31 @@ function popup(title, body, choices) {
   dialog.showModal()
 }
 
-let key, tracks = [], index = new Map(), view = 'Library', group, visible = []
+let key, tracks = [], index = new Map(), view = 'Home', group, visible = []
 let state = {}, favorites = new Set(), current, queue = [], position = -1
 let busy = false
-const views = { Library: 'library', Audio: 'music', Videos: 'video', Favorites: 'heart', Albums: 'disc' }
+const views = { Audio: 'music', Videos: 'video', Favorites: 'heart', Albums: 'disc' }
+function recordAdded() {
+  const ordered = new Set(state.added)
+  for (const t of tracks) ordered.add(t.id)
+  if (ordered.size !== state.added?.length) {
+    state.added = [...ordered]
+    save()
+  }
+}
+function sortedTracks() {
+  const order = new Map(state.added.map((id, i) => [id, i]))
+  const compare = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }).compare
+  const sorted = [...tracks].sort((a, b) => {
+    if (look.sort === 2) return order.get(a.id) - order.get(b.id)
+    if (look.sort === 3) {
+      const album = Number(!a.album) - Number(!b.album) || compare(a.album || '', b.album || '')
+      if (album) return album
+    }
+    return (look.sort && compare(a.artist || '', b.artist || '')) || compare(a.title, b.title)
+  })
+  return look.order ? sorted.reverse() : sorted
+}
 function save() {
   state.favorites = [...favorites]
   try { localStorage.setItem(key, JSON.stringify(state)) }
@@ -84,7 +110,7 @@ function navigate(name, selected) {
   render()
 }
 async function openFolder(choose) {
-  if (busy) return
+  if (busy) return notice('Wait for the current transfer to finish.')
   busy = true
   notice(choose ? 'Choose your music folder…' : 'Reading library…', true)
   try {
@@ -112,9 +138,12 @@ async function openFolder(choose) {
       return [track.id, track]
     }))
     applyLabels()
+    recordAdded()
+    locationName = data.location
+    await loadBatch()
     $('folderName').textContent = data.folder
     $('folder').title = 'Change library folder'
-    navigate('Library')
+    navigate(view === 'Settings' ? 'Settings' : 'Home')
     updatePlayer()
     setTimeout(automaticSync, 500)
     if (data.skipped) notice('Skipped ' + data.skipped + ' unreadable folders.')
@@ -124,7 +153,7 @@ async function openFolder(choose) {
 function applyLabels() {
   for (const [id, labels] of state.labels) {
     const track = index.get(id)
-    if (track) for (const field of ['title', 'artist', 'album', 'albumArtist']) {
+    if (track) for (const field of ['title', 'artist', 'album', 'albumArtist', 'number', 'disc']) {
       if (labels[field]) track[field] = labels[field]
     }
   }
@@ -181,8 +210,9 @@ function trackMenu(track, slot) {
 }
 function albums() {
   const tagged = new Map()
+  const migrated = new Set(state.labels.filter(([, label]) => label.migrated).map(([id]) => id))
   for (const t of tracks) {
-    if (!t.album) continue
+    if (!t.album || migrated.has(t.id)) continue
     const name = [t.album, t.albumArtist].filter(Boolean).join(' · ')
     if (!tagged.has(name)) tagged.set(name, [])
     tagged.get(name).push(t)
@@ -214,12 +244,19 @@ function importGroups(groups) {
 }
 
 function render() {
+  const settings = view === 'Settings' || view === 'Appearance & layout'
+  $('settings').classList.toggle('on', settings)
+  $('preferences').hidden = !settings
+  $('home').classList.toggle('on', view === 'Home' || view === 'Library')
+  $('library').disabled = !key
+  $('batch').hidden = view !== 'Downloads'
+  if (view === 'Downloads') drawBatch()
   $('youtube').disabled = !key
-  $('welcome').hidden = !!key
+  $('welcome').hidden = !!key || settings
   $('search').disabled = !key
-  $('heading').hidden = !key
+  $('heading').hidden = !key && !settings
   $('online').hidden = view !== 'Search YouTube'
-  $('search').parentElement.hidden = !$('online').hidden
+  $('search').parentElement.hidden = settings || !$('online').hidden
   $('youtube').classList.toggle('on', view === 'Search YouTube')
   $('downloads').classList.toggle('on', view === 'Downloads')
   $('queueButton').classList.toggle('on', view === 'Queue')
@@ -238,14 +275,21 @@ function render() {
     b.classList.toggle('on', group === list)
     $('lists').append(b)
   }
-  if (!key) return
   const results = $('results')
   results.replaceChildren()
+  results.classList.toggle('tiles', !group && ['Audio', 'Videos', 'Library', 'Home', 'Favorites'].includes(view))
+  visible = []
+  if (!key && !settings) return
   $('title').textContent = group?.name || view
   $('edit').hidden = view !== 'Playlist'
-  $('playAll').hidden = view === 'Albums' || view === 'Search YouTube'
+  $('playAll').hidden = settings || view === 'Albums' || view === 'Search YouTube'
+  $('back').hidden = view !== 'Appearance & layout'
+  if (settings) {
+    $('count').textContent = view === 'Settings' ? 'Freeofy Desktop' : 'Settings'
+    drawSettings()
+    return
+  }
   const query = $('search').value.trim().toLowerCase()
-  visible = []
   if (view === 'Search YouTube') {
     $('count').textContent = 'Online'
     return
@@ -262,7 +306,7 @@ function render() {
     return
   }
   const source = group ? group.tracks.map(id => index.get(id)) : view === 'Queue' ? queue :
-    view === 'Downloads' ? (state.downloads || []).map(id => index.get(id)) : tracks
+    view === 'Downloads' ? (state.downloads || []).map(id => index.get(id)) : sortedTracks()
   source.forEach((t, slot) => {
     if (!t || (view === 'Favorites' && !favorites.has(t.id)) ||
         (view === 'Audio' && t.video) || (view === 'Videos' && !t.video)) return
@@ -288,10 +332,12 @@ function render() {
       const row = el('div')
       row.className = 'row'
       row.classList.toggle('active', current === t)
-      const play = button(t.video ? 'video' : 'music', 'Play ' + t.title, () => begin(i))
+      const play = button(null, null, () => begin(i))
+      play.title = 'Play ' + t.title
       const label = el('div')
-      label.append(el('b', t.title), el('span', t.artist || t.id))
-      play.append(label)
+      label.append(el('b', (look.stars && favorites.has(t.id) ? '★ ' : '') + t.title))
+      if (look.artist) label.append(el('span', t.artist || t.id))
+      play.append(artwork(t), label)
       const heart = button('heart', favorites.has(t.id) ? 'Remove favorite' : 'Favorite', () => {
         if (favorites.has(t.id)) favorites.delete(t.id)
         else favorites.add(t.id)
@@ -314,6 +360,51 @@ function render() {
 function clock(value) {
   const seconds = Math.floor(Number.isFinite(value) ? value : 0)
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+}
+function artwork(track, style = 'artwork') {
+  const art = el('div')
+  art.className = style
+  icon(art, track?.video ? 'video' : 'music')
+  if (track?.url) {
+    const img = el('img')
+    img.loading = 'lazy'
+    img.alt = ''
+    img.onerror = () => img.remove()
+    img.src = track.url.replace('/media/', '/cover/')
+    art.append(img)
+  }
+  return art
+}
+function nowPlaying(expanded = look.queue) {
+  if (!current) return
+  if (current.video) { $('screen').hidden = false; return }
+  const body = el('div')
+  body.id = 'playing'
+  body.append(artwork(current, 'cover'), el('h2', current.title), el('p', current.artist))
+  const controls = el('div')
+  controls.className = 'chips'
+  controls.append(button('prev', 'Previous', () => advance(-1)),
+    button(media.paused ? 'play' : 'pause', media.paused ? 'Play' : 'Pause', toggle),
+    button('next', 'Next', () => advance(1)))
+  const list = el('details')
+  list.open = expanded
+  list.append(el('summary', 'Queue · ' + queue.length))
+  function page(start) {
+    for (let i = start; i < Math.min(start + 100, queue.length); i++) {
+      const t = queue[i]
+      const b = button(t.video ? 'video' : 'music', t.title, () => playAt(i), t.title)
+      b.classList.toggle('on', i === position)
+      list.append(b)
+    }
+    if (start + 100 < queue.length) {
+      const more = button('down', 'Show more', () => { more.remove(); page(start + 100) }, 'Show more')
+      list.append(more)
+    }
+  }
+  page(0)
+  body.append(controls, list)
+  popup('Now Playing', body, [])
+  dialog.classList.add('wide')
 }
 function begin(i) {
   if (!visible[i]) return
@@ -356,8 +447,15 @@ function updatePlayer() {
   icon($('play'), media.paused ? 'play' : 'pause', media.paused ? 'Play' : 'Pause')
   $('now').textContent = current?.title || 'Nothing playing'
   $('artist').textContent = current?.artist || ''
-  $('art').disabled = !current?.video
-  icon($('art'), current?.video ? 'video' : 'music')
+  $('art').disabled = $('details').disabled = !current
+  $('art').title = current?.video ? 'Show video' : 'Now Playing'
+  $('art').setAttribute('aria-label', $('art').title)
+  $('art').replaceChildren(artwork(current))
+  if (dialog.open && $('playing')) {
+    const expanded = $('playing').querySelector('details').open
+    dialog.close()
+    nowPlaying(expanded)
+  }
   updateTime()
 }
 media.onplay = media.onpause = media.ondurationchange = updatePlayer
@@ -387,12 +485,15 @@ $('prev').onclick = () => advance(-1)
 for (const id of ['repeat', 'shuffle']) $(id).onclick = () => {
   $(id).setAttribute('aria-pressed', $(id).classList.toggle('on'))
 }
-$('art').onclick = () => { $('screen').hidden = false }
+$('art').onclick = $('details').onclick = () => nowPlaying()
+$('home').onclick = () => navigate('Home')
+$('library').onclick = () => navigate(look.start ? 'Videos' : 'Audio')
+$('back').onclick = $('settings').onclick = () => navigate('Settings')
 $('hide').onclick = () => { $('screen').hidden = true }
 document.onkeydown = e => {
   if (dialog.open) return
   if (e.key === 'Escape') $('screen').hidden = true
-  if (e.code === 'Space' && !e.target.closest('input,button')) {
+  if (e.code === 'Space' && !e.target.closest('input,button,select,summary')) {
     e.preventDefault()
     toggle()
   }
@@ -406,7 +507,7 @@ $('about').onclick = async () => popup('Freeofy Desktop', el('p',
   'Version ' + await freeofy.version() + ' · AGPL-3.0-only. YouTube requests use your installed yt-dlp. Optional phone sync shares media, favorites, playlists and albums over your local network. Source opens in your browser.'),
   [['View source', freeofy.source], ['Read license', freeofy.license]])
 $('restore').onclick = async () => {
-  if (busy) return
+  if (busy) return notice('Wait for the current transfer to finish.')
   busy = true
   $('folder').disabled = true
   try {
@@ -414,8 +515,8 @@ $('restore').onclick = async () => {
     const data = await freeofy.restore()
     notice('')
     if (!data) return
-    if (!data.matched) return notice('No matching files. Choose the root of the copied Android library.')
-    popup('Import Android backup?', el('p', data.matched + ' of ' + data.total +
+    if (!data.matched && !data.playlists.length && !data.albums.length) return notice('No matching files. Choose the root of the copied library.')
+    popup('Import Freeofy backup?', el('p', data.matched + ' of ' + data.total +
       ' tracks matched by path or file hash. Apply saved titles and favorites, and add ' + data.playlists.length +
       ' playlists and ' + data.albums.length + ' albums as new copies?'), [['Import', () => {
       data.favorites.forEach(id => favorites.add(id))
@@ -438,7 +539,7 @@ freeofy.onProgress(message => {
     dialog.close()
   }
 })
-$('cancel').onclick = () => freeofy.cancel()
+$('cancel').onclick = () => running ? pauseBatch() : freeofy.cancel()
 async function transfer(data, automatic = false) {
   if (busy || !key) return
   busy = true
@@ -449,7 +550,7 @@ async function transfer(data, automatic = false) {
   const before = new Set(favorites)
   try {
     if (data.mode === 'phone') Object.assign(data, { favorites: [...before], baseline: state.syncedFavorites || [] })
-    const result = await freeofy.transfer(data)
+    const result = await freeofy.transfer({ ...data, wifiOnly })
     if (data.mode === 'phone') phoneStatus = result.error || result.message
     if (result.error) {
       if (!automatic) notice(result.error)
@@ -477,7 +578,7 @@ async function transfer(data, automatic = false) {
       save()
     }
     if (result.added?.length || result.changes?.length || imported || result.saved) {
-      tracks.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }))
+      recordAdded()
       render()
     }
     if (!automatic || imported || result.received || result.sent) notice(result.message)
@@ -488,6 +589,7 @@ async function transfer(data, automatic = false) {
     updateOnline()
     if (data.qr && dialog.open && dialog.querySelector('canvas')) dialog.close()
     for (const id of ['phone', 'rescan', 'folder']) $(id).disabled = false
+    if (view === 'Settings' && data.mode === 'phone') drawSettings()
   }
 }
 function field(name, value, length) {
@@ -590,6 +692,7 @@ $('phone').onclick = async () => {
       delete state.syncedFavorites
       phoneStatus = ''
       save()
+      if (view === 'Settings') drawSettings()
       notice('Forgot phone. Choose Unlink desktop on Android before pairing again.')
     }
   }])
@@ -601,6 +704,7 @@ async function automaticSync() {
   if (saved.auto && !busy && !dialog.open) await transfer({ mode: 'phone' }, true)
 }
 setInterval(automaticSync, 45000)
+applyLook()
 render()
 updatePlayer()
 openFolder(false)

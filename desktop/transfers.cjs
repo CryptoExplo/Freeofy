@@ -6,10 +6,11 @@ const { createHash } = require('node:crypto')
 const { connectPhone, privateAddress } = require('./sync.cjs')
 const { scan } = require('./pairing.cjs')
 const { youtube } = require('./youtube.cjs')
+const { wifi } = require('./wifi.cjs')
 
 function transfers(win, library, refresh) {
   const profile = path.join(app.getPath('userData'), 'phone.json')
-  let peer, active
+  let peer, active, checkNetwork
   const cache = new Map()
   function key(root) { return createHash('sha256').update(root).digest('hex') }
   async function canStore() {
@@ -82,11 +83,31 @@ function transfers(win, library, refresh) {
     if (!root || active) return { error: 'Choose a library and wait for any current transfer.' }
     const controller = new AbortController()
     active = controller
+    let blocked = false, checking = false, interval
+    async function requireWifi() {
+      if (checking) return
+      checking = true
+      if (!await wifi() && active === controller && data.wifiOnly) {
+        blocked = true
+        controller.abort()
+      }
+      checking = false
+    }
     try {
       if (data.mode === 'phone') return await phone(root, data, controller.signal)
+      if (data.mode !== 'search' || data.migration) {
+        checkNetwork = enabled => {
+          data.wifiOnly = enabled
+          if (enabled) requireWifi()
+        }
+        if (data.wifiOnly) await requireWifi()
+        controller.signal.throwIfAborted()
+        interval = setInterval(() => { if (data.wifiOnly) requireWifi() }, 5000)
+      }
       const result = await youtube(root, data, controller.signal, progress)
       return result.saved ? { saved: result.saved, added: await refresh(), message: 'Saved to ' + result.saved } : { results: result }
     } catch (err) {
+      if (blocked) return { blocked, error: 'Wi-Fi only is on. Connect to Wi-Fi or change Settings.' }
       if (controller.signal.aborted) return { error: 'Transfer canceled.' }
       if (err.code === 'ENOSPC') return { error: 'Not enough disk space.' }
       if (err.code === 'EACCES' || err.code === 'EPERM') return { error: 'Check write access to the library folder.' }
@@ -95,7 +116,10 @@ function transfers(win, library, refresh) {
         return { error: 'Sync interrupted. Check the code, Wi-Fi, address, firewall and storage. Keep Freeofy open on your phone.' }
       }
       return { error: err.code ? 'Could not save. Check your library folder.' : err.message }
-    } finally { active = undefined }
+    } finally {
+      clearInterval(interval)
+      checkNetwork = active = undefined
+    }
   }
   const cancel = () => active?.abort()
   win.on('closed', cancel)
@@ -103,6 +127,7 @@ function transfers(win, library, refresh) {
     busy: () => !!active,
     actions: {
       transfer, phoneState: state, cancel,
+      wifiOnly: enabled => checkNetwork?.(enabled === true),
       forget: async () => {
         if (active) return false
         await fs.rm(profile, { force: true })

@@ -107,14 +107,15 @@ function importBackup(data, tracks, hashes = new Map()) {
     labels.push([id, {
       title: label(row.editTitle) || label(row.title),
       artist: label(row.editArtist) || label(row.artist),
-      album: label(row.album), albumArtist: label(row.albumArtist)
+      album: label(row.album), albumArtist: label(row.albumArtist),
+      disc: Number(row.discNumber) || 0, number: Number(row.trackNumber) || 0, migrated: row.migrated === true
     }])
   }
   function groups(field) {
     const lists = new Map()
     for (const row of rows(field + 's', [])) {
       const name = label(row.title)
-      if (name && typeof row.id === 'string') lists.set(row.id, { name, tracks: [] })
+      if (name && typeof row.id === 'string') lists.set(row.id, { name, artist: label(row.artist), tracks: [] })
     }
     const entries = rows(field === 'album' ? 'albumEntries' : 'entries', [])
     entries.sort((a, b) => a.position - b.position)
@@ -122,7 +123,8 @@ function importBackup(data, tracks, hashes = new Map()) {
       const id = matches.get(row.track)
       if (id) lists.get(row[field])?.tracks.push(id)
     }
-    return [...lists.values()].filter(group => group.tracks.length)
+    const populated = new Set(entries.map(row => row[field]))
+    return [...lists].filter(([id, group]) => group.tracks.length || !populated.has(id)).map(([, group]) => group)
   }
   return {
     favorites: rows('favorites', []).map(id => matches.get(id)).filter(Boolean),

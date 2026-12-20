@@ -77,11 +77,19 @@ async function run(args, cwd, signal, progress) {
 }
 
 async function youtube(root, { query, mode }, signal, progress, execute = run) {
-  if (typeof query !== 'string' || !query.trim() || query.length > 500 || /[\x00-\x1f]/.test(query)) throw Error('Enter a YouTube link or keywords.')
+  if (typeof query !== 'string' || !query.trim() || query.length > (mode === 'import' ? 2049 : 500) || /[\x00-\x1f]/.test(query)) throw Error('Enter a YouTube link or keywords.')
   query = query.trim()
-  const id = videoId(query)
-  if (!id && /:\/\/|^www\.|^youtu/i.test(query) && /[:/.]/.test(query)) throw Error('Paste an HTTPS YouTube video link.')
+  let id = videoId(query)
+  if (mode !== 'import' && !id && /:\/\/|^www\.|^youtu/i.test(query) && /[:/.]/.test(query)) throw Error('Paste an HTTPS YouTube video link.')
   return stageFile(root, async dir => {
+    if (mode === 'import') {
+      const [match] = await execute(['--flat-playlist', '--skip-download', '--print',
+        '%(.{id})j', '--', 'ytsearch1:' + query], dir, signal)
+      if (!validId.test(match?.id || '')) throw Error('No matching video found.')
+      id = match.id
+      mode = 'audio'
+      signal.throwIfAborted()
+    }
     if (mode === 'search') {
       const target = id ? 'https://www.youtube.com/watch?v=' + id : 'ytsearch8:' + query
       const rows = await execute(['--flat-playlist', '--skip-download', '--print',

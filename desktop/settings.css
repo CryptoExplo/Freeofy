@@ -1,0 +1,138 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+:root {
+  --bg: #0c1019; --rail: #090c13; --panel: #171f2e; --ink: #f5f8ff;
+  --tint: color-mix(in srgb, var(--blue) 13%, transparent);
+  --hover: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink); background: var(--bg); accent-color: var(--blue)
+}
+:root[data-theme=light] {
+  color-scheme: light; --rail: #f2f4f8; --bg: #fafafa; --ink: #191923;
+  --dim: #535362; --line: #16192a22; --panel: white
+}
+:root[data-theme=oled] { --rail: black; --bg: black; --panel: #131316 }
+body { grid-template-rows: 1fr var(--footer) }
+main { background: linear-gradient(165deg,var(--tint),transparent 55%) }
+[data-theme=oled] main { background: black }
+aside { background: var(--rail); padding: 16px 12px 10px }
+.brand { margin-bottom: 12px }
+nav button { padding: 8px 12px; gap: 9px; font-size: .95rem }
+#views { margin-left: 18px }
+#views button { font-size: .9rem; padding-block: 6px }
+[data-labels=false] #tabs { display: flex; flex-wrap: wrap; gap: 4px }
+[data-labels=false] #tabs button { width: auto }
+[data-labels=false] #tabs span { display: none }
+[data-labels=false] :is(#libraryTabs, #views) { display: contents }
+.section { margin-top: 6px }
+.section, small { font-size: .74rem }
+#lists { min-height: 35px }
+#heading { margin-top: 2px }
+h1 { font-size: 2.25rem }
+h1,h2,h3,strong,b { font-weight: var(--weight) }
+header { justify-content: end }
+#search,#keywords,dialog input,.row > button:first-child,button:hover:enabled,.row:hover { color: var(--ink) }
+label, #folder, dialog input, dialog button, .actions button { background: var(--hover); border-color: var(--line) }
+nav .on,#transfer,.chips [aria-pressed=true] { background: var(--tint); color: var(--blue) }
+button:hover:enabled,.row:hover { background: var(--hover) }
+.primary,.primary:hover:enabled { color: var(--contrast); background: var(--blue) }
+.primary:hover:enabled { filter: brightness(1.1) }
+#welcome,#hide { color: white }
+footer, dialog, output { color: var(--ink); background: var(--panel); border-color: var(--line) }
+#screen { bottom: var(--footer) }
+output { bottom: calc(var(--footer) + 12px) }
+#details { padding: 0; text-align: left }
+#details div { width: 100% }
+#art { padding: 0; background: none }
+#art .artwork { width: 100%; height: 100% }
+[data-mini="1"] #art { width: 74px; height: 74px }
+[data-mini="1"] #now { font-size: 1.15rem; white-space: normal; max-height: 2.8em }
+[data-mini="1"] #play { height: 56px; width: 56px }
+[data-mini="1"] #transport { display: grid; gap: 10px }
+[data-detailed="0"] .hit p, [data-duration=false] .row time { display: none }
+[data-detailed="0"] .hit { padding: 5px 0; font-size: .9rem }
+.row { padding-block: var(--spacing) }
+.row > button:first-child { padding: 4px 8px }
+.row > span,time,#artist,.row b + span { font-size: .87rem }
+[data-duration=false] .row { grid-template-columns: 1fr 28% 40px 40px }
+.artwork,.cover {
+  width: var(--art); aspect-ratio: 1; display: grid; place-items: center; position: relative;
+  border-radius: var(--shape); overflow: hidden; flex: none; color: var(--blue);
+  background: linear-gradient(145deg,color-mix(in srgb,var(--blue) 28%,var(--panel)),var(--tint))
+}
+.artwork img,.cover img { position: absolute; width: 100%; height: 100%; object-fit: cover }
+.artwork svg,.cover svg { width: 50%; height: 50%; stroke-width: 1.3 }
+.cover { width: var(--cover); border-radius: var(--round); margin: 0 auto 16px }
+[data-layout="1"] .tiles {
+  display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,max(calc((100% + 12px)/var(--columns) - 12px),calc(6rem + var(--art)))),1fr))
+}
+[data-layout="1"] :is(.tiles,.preview) .row {
+  grid-template-columns: 1fr 40px 40px; grid-template-rows: 1fr auto;
+  border: 1px solid var(--line); padding: var(--spacing); background: var(--hover); align-items: start
+}
+[data-layout="1"] :is(.tiles,.preview) .row > button:first-child { grid-column: 1/-1; flex-direction: column; align-items: stretch }
+[data-layout="1"] :is(.tiles,.preview) .artwork { width: min(100%,calc(var(--art)*3.5)); align-self: center }
+[data-layout="1"] :is(.tiles,.preview) .row > span { display: none }
+[data-layout="1"] :is(.tiles,.preview) .row time { padding: 5px 8px }
+[data-layout="1"] :is(.tiles,.preview) .row > button:nth-last-child(2) { grid-column: 2 }
+[data-layout="1"] .tiles > :is(button,p) { grid-column: 1/-1 }
+#playing { text-align: center }
+#playing .chips { flex-wrap: nowrap; justify-content: center }
+#playing .chips button { width: 56px }
+details { text-align: left; margin: 12px 0 }
+summary { cursor: pointer; color: var(--blue); padding-block: 8px }
+#playing details button { justify-content: start }
+#preferences { max-width: 900px; display: grid; gap: 16px; padding-bottom: 24px }
+.panel,#appearance { border-radius: 16px; background: var(--panel); border: 1px solid var(--line); padding: 18px 22px; overflow-wrap: anywhere }
+.panel h2 { margin: 0 0 8px; display: flex; align-items: center; gap: 10px; font-size: 1.18rem }
+.panel h2 svg, .panel h3, .preview h2 { color: var(--blue) }
+.panel svg { flex-shrink: 0 }
+.panel h3 { font-size: 1rem; margin-bottom: 8px }
+.panel p { font-size: .9rem; margin: 6px 0 10px }
+.setting { width: 100%; justify-content: start; text-align: left; padding: 12px 4px }
+.setting span { white-space: normal }
+.setting svg { color: var(--dim) }
+.setting::after { content: '›'; margin-left: auto; color: var(--dim); font-size: 1.3em }
+.setting + .setting { border-top: 1px solid var(--line); border-radius: 0 }
+#appearance { background: var(--tint); color: var(--blue) }
+#appearance svg,#appearance::after { color: currentColor }
+.chips,.tabOrder,.option,.mini { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.chips button,#reset,select,.custom input { background: var(--hover); border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; font-size: .92rem }
+.chips button:hover:enabled { border-color: var(--blue) }
+.chips button[aria-pressed=true] { border-color: var(--blue) }
+.option,.switch { border: none; background: none; padding: 13px 0; justify-content: space-between; max-width: none; color: var(--ink); border-top: 1px solid var(--line); border-radius: 0 }
+.tabOrder span { margin-right: auto }
+.switch { cursor: pointer; gap: 20px; font-weight: 500 }
+.switch input { appearance: none; cursor: pointer; flex: none; border-radius: 30px; background: var(--dim); width: 42px; height: 24px; padding: 3px }
+.switch input::before { content: ''; display: block; border-radius: 50%; width: 18px; height: 18px; background: var(--bg) }
+.switch input:checked { background: var(--blue) }
+.switch input:checked::before { transform: translateX(18px); background: var(--contrast) }
+.chips .swatch { width: 36px; height: 36px; padding: 0; border-radius: 50%; color: #111; font-weight: 700 }
+.chips .swatch[aria-pressed=true] { color: #111 }
+#progress { white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+#transfer button { flex: none }
+.custom { margin: 16px 0 }
+.custom input { width: 7em }
+.preview .row button { opacity: 1 }
+.preview .mini { margin-top: 10px; padding: 8px; background: var(--hover); border-radius: 10px }
+.preview .mini .artwork { width: 32px }
+[data-mini="1"] .preview .mini { padding: 16px; font-size: 1.12rem }
+[data-mini="1"] .preview .mini .artwork { width: 48px }
+.preview .mini b { margin-right: auto }
+[data-layout="1"] .preview .row { max-width: 215px; margin: auto }
+.preview .cover { width: calc(var(--cover)*.63) }
+progress { height: 6px; width: 100% }
+select { color: var(--ink); background: var(--panel); max-width: 58% }
+dialog.review { width: min(760px,90vw) }
+dialog.review button.primary { background: var(--blue) }
+.review .panel { background: var(--hover); margin-bottom: 14px }
+#batch .panel { margin-bottom: 18px }
+[data-corners="1"] :is(button, .panel, label, input:not([type]), #appearance, #welcome, .row, dialog, output, select, .mini):not(.swatch) { border-radius: 0 }
+@media (max-width: 980px) {
+  footer { grid-template-columns: 1fr 1.3fr .55fr; padding-inline: 12px; gap: 8px }
+  #transport div { gap: 3px }
+  #current { gap: 5px }
+  #heading { flex-wrap: wrap }
+  .chips button { white-space: normal }
+  .chips button span { white-space: normal }
+}
+@media (max-height: 700px) { nav button,#views button { padding-block: 5px } }

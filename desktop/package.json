@@ -1,7 +1,7 @@
 {
   "name": "freeofy-desktop",
   "productName": "Freeofy",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "main": "main.cjs",
   "license": "AGPL-3.0-only",
@@ -9,7 +9,10 @@
     "test": "node --test test/*.test.cjs"
   },
   "dependencies": {
+    "csv-parse": "7.0.3",
     "music-metadata": "13.6.2",
-    "qrcode-generator": "2.0.4"
+    "qrcode-generator": "2.0.4",
+    "sax": "2.0.0",
+    "yauzl": "3.4.0"
   }
 }

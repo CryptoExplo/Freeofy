@@ -20,7 +20,8 @@ RUNTIMES = {
 }
 APP = ["index.html", "style.css", "mark.svg", "player.js", "main.cjs",
        "preload.cjs", "library.cjs", "package.json", "media-files.cjs",
-       "pairing.cjs", "youtube.cjs", "sync.cjs", "transfers.cjs"]
+       "pairing.cjs", "youtube.cjs", "sync.cjs", "transfers.cjs", "backup.cjs",
+       "wifi.cjs", "imports.cjs", "settings.js", "settings.css", "migration.js"]
 
 
 def digest(file):
@@ -71,7 +72,7 @@ def app_files():
         for file in sorted(directory.rglob("*"), key=lambda p: p.as_posix()):
             if not file.is_file() or "node_modules" in file.relative_to(directory).parts:
                 continue
-            if file.suffix == ".js" or file.name in ("package.json", "LICENSE", "LICENSE.txt"):
+            if file.suffix in (".js", ".cjs") or file.name in ("package.json", "LICENSE", "LICENSE.txt", "LICENSE.md"):
                 yield prefix + file.relative_to(HERE).as_posix(), file
 
 

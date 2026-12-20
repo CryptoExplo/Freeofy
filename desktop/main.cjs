@@ -7,17 +7,32 @@ const { createHash, randomUUID } = require('node:crypto')
 const { scan, mediaResponse, importBackup } = require('./library.cjs')
 const { inventory } = require('./sync.cjs')
 const { transfers } = require('./transfers.cjs')
+const { backup } = require('./backup.cjs')
+const { Worker } = require('node:worker_threads')
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'freeofy', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true }
 }])
 let win, root, tracks = [], generation
-const assets = new Set(['/index.html', '/style.css', '/player.js', '/mark.svg'])
+const assets = new Set(['/index.html', '/style.css', '/settings.css', '/settings.js', '/migration.js', '/player.js', '/mark.svg'])
 async function serve(request) {
   const url = new URL(request.url)
   if (url.host !== 'app') return new Response(null, { status: 403 })
   if (assets.has(url.pathname)) {
     return net.fetch(pathToFileURL(path.join(__dirname, url.pathname)).href)
+  }
+  const cover = /^\/cover\/([a-f0-9-]+)\/(\d+)$/.exec(url.pathname)
+  if (cover && cover[1] === generation) {
+    const track = tracks[Number(cover[2])]
+    try {
+      const file = path.join(root, track.id)
+      if (await fs.realpath(file) !== file) throw Error('Library changed')
+      const { parseFile } = await import('music-metadata')
+      const { common } = await parseFile(file)
+      const image = common.picture?.find(p => /^image\/(png|jpeg|webp)$/.test(p.format) && p.data.length <= 8 * 1024 ** 2)
+      if (image) return new Response(image.data, { headers: { 'Content-Type': image.format } })
+    } catch { /* Use the media icon for missing or unreadable artwork. */ }
+    return new Response(null, { status: 204 })
   }
   const media = /^\/media\/([a-f0-9-]+)\/(\d+)$/.exec(url.pathname)
   if (media && media[1] === generation) {
@@ -56,9 +71,38 @@ async function loadFolder(choose) {
   tracks = result.tracks
   generation = randomUUID()
   return {
-    ...result, generation, folder: path.basename(root) || root,
+    ...result, generation, folder: path.basename(root) || root, location: root,
     key: createHash('sha256').update(root).digest('hex')
   }
+}
+
+async function exportBackup(data) {
+  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+    defaultPath: 'Freeofy.json', filters: [{ name: 'Freeofy backup', extensions: ['json'] }]
+  })
+  if (canceled) return false
+  if (path.extname(filePath).toLowerCase() !== '.json') throw Error('Select a JSON filename')
+  const json = await backup(root, tracks, data)
+  const temp = filePath + '.' + randomUUID() + '.tmp'
+  try {
+    await fs.writeFile(temp, json, { flag: 'wx', mode: 0o600 })
+    await fs.rename(temp, filePath)
+  } finally { await fs.rm(temp, { force: true }) }
+  return true
+}
+
+async function migrate() {
+  const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Music exports', extensions: ['csv', 'tsv', 'json', 'zip', 'xml'] }]
+  })
+  if (canceled) return null
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(path.join(__dirname, 'imports.cjs'), { workerData: filePaths })
+    worker.once('message', resolve)
+    worker.once('error', reject)
+    worker.once('exit', () => reject(Error('Import stopped')))
+  })
 }
 
 async function restore() {
@@ -101,10 +145,13 @@ app.whenReady().then(async () => {
   const { version } = require('./package.json')
   const actions = {
     ...jobs.actions,
-    choose: () => load(true), scan: () => load(false), restore,
+    choose: () => load(true), scan: () => load(false), restore, exportBackup, migrate,
     version: () => version,
     source: () => shell.openExternal('https://github.com/CryptoExplo/Freeofy/tree/desktop-v' + version),
-    license: () => shell.openPath(path.join(__dirname, 'LICENSE.txt'))
+    license: async () => {
+      const file = path.join(__dirname, 'LICENSE.txt')
+      return shell.openPath(await fs.access(file).then(() => file, () => path.join(__dirname, '..', 'LICENSE')))
+    }
   }
   for (const [action, handler] of Object.entries(actions)) {
     ipcMain.handle(action, (event, data) => {

@@ -13,6 +13,21 @@ Search filters the current view. Click a track to start a queue from that view. 
 
 To bring over an Android library, copy its whole folder to your computer without renaming files. Select that folder in Freeofy, click Import backup, and open the JSON backup made in Android Settings. Review the match count before importing. Freeofy tries exact relative paths first, including case. When paths differ, it can match synced files by SHA-256. Checking a large library may take time. Only matched tracks contribute titles, favorites, playlists and albums. Repeated imports add new copies of lists. The backup does not contain the songs.
 
+## Settings
+
+Open **Settings** in the sidebar, even before choosing a folder. **Appearance & layout** has a live preview and four sections. Change the theme, accent, text and corners, choose list or cover grid, adjust artwork, labels and sorting, reorder the main tabs, and customize the mini-player, Now Playing and search results. Home starts with all tracks. Library opens Audio or Videos according to your preference. Recently added follows the order Freeofy first indexed files. Playlists and queues keep their own order. Click the current title or cover to open Now Playing. **Reset appearance** leaves your library, pairings and download preferences intact.
+
+Choose or rescan your library in Settings. **Back up albums, playlists and favorites** saves a Freeofy version 1 JSON file for desktop or Android. Reconnect missing files before exporting. **Restore JSON backup** previews matches before changing your library. Keep the JSON private and copy media separately. Phone sync, the license, version and corresponding source are also available in Settings.
+
+**Wi-Fi only for downloads** checks the preferred network routes before a save or migration request and periodically during transfers. Ethernet, VPNs and unknown connections may prevent downloads. Network changes can take several seconds to detect. After reconnecting, retry a save or resume the import in Downloads. Independent searches and phone sync are unaffected.
+
+### Migrate a music library
+
+1. Choose a library and open **Settings → Migrate a music library**. Select up to 64 CSV, TSV, Spotify JSON or ZIP, or Apple Music/iTunes XML files. Limits are 16 MiB per file, 32 MiB total and 50,000 rows. Use UTF-8 or BOM-marked UTF-16. Spotify ZIPs can have up to 256 entries and 16 MiB of expanded data.
+2. Review samples and excluded files locally. For CSV or TSV, **Map columns** lets you choose title, artist, playlist, position and album. You can use the filename for a playlist when no playlist column is selected. **Create albums from this file** groups new songs by album and artist. **Also link matching saved songs** includes existing matches without editing them.
+3. **Start import** reuses prior imports or a unique title and artist match. For missing songs it searches YouTube by title and artist and saves the first result as audio. This requires the tools below. Only save authorized material and review your results. New songs without a playlist go to Favorites. Repeated playlist entries keep their positions.
+4. Use **Downloads** to pause, resume after reopening, retry failures or dismiss remaining rows. Desktop runs one import at a time per folder and saves one song at a time. Pause an import to use phone sync or save a different video.
+
 ## YouTube downloads
 
 Choose a library folder to enable **Search YouTube**, **Downloads** and **Phone sync** in the left sidebar. The queue button is beside the current track at bottom left.
@@ -45,6 +60,8 @@ The app starts empty. Folder selection, favorites, playlists and imported metada
 ## Source and notices
 
 Freeofy code is licensed under AGPL-3.0-only. See resources/app/LICENSE.txt in the archive and the matching source linked from each [release](https://github.com/CryptoExplo/Freeofy/releases).
+
+Migration uses csv-parse, yauzl and pend (MIT) and sax (Blue Oak Model License 1.0.0). Their licenses are included under resources/app/node_modules.
 
 The distribution uses Electron 45.8.2 (MIT). See LICENSE and LICENSES.chromium.html in the archive for Electron, Chromium, FFmpeg and other runtime notices. Runtime sources are at https://github.com/electron/electron/tree/v45.8.2 and https://releases.electronjs.org/release/v45.8.2 for component revisions. The QR generator is qrcode-generator 2.0.4 by Kazuhiko Arase (MIT). The music-metadata reader and its dependencies retain their MIT or BSD-3-Clause licenses under resources/app/node_modules. The lockfile records exact versions, upstream archives and integrity checks.
 
