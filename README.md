@@ -2,16 +2,19 @@
 
 Play music and videos from a folder you choose. A fresh installation starts empty. No account is required.
 
-## Download Freeofy Desktop 0.1.0
+## Download Freeofy Desktop 0.2.0
 
 | Platform | Download | How to start |
 | --- | --- | --- |
-| Windows 10 or 11, x64 | [Freeofy for Windows (.zip)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.1.0/Freeofy-Windows-x64.zip) | Choose **Extract All**, then open **Freeofy.exe** inside the Freeofy folder. |
-| Linux, x86-64 | [Freeofy for Linux (.tar.gz)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.1.0/Freeofy-Linux-x64.tar.gz) | Extract the archive, then run `./Freeofy/Freeofy` from the extraction directory. |
+| Windows 10 or 11, x64 | [Freeofy for Windows (.zip)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.2.0/Freeofy-Windows-x64.zip) | Choose **Extract All**, then open **Freeofy.exe** inside the Freeofy folder. |
+| Linux, x86-64 | [Freeofy for Linux (.tar.gz)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.2.0/Freeofy-Linux-x64.tar.gz) | Extract the archive, then run `./Freeofy/Freeofy` from the extraction directory. |
 
-Both archives are portable and unsigned. Keep the extracted files together. [Desktop release and SHA-256 checksums](https://github.com/CryptoExplo/Freeofy/releases/tag/desktop-v0.1.0) · [System requirements and build instructions](desktop/README.md)
+Both archives are portable and unsigned. Extract updates into a new folder and keep the files together. [Desktop release and SHA-256 checksums](https://github.com/CryptoExplo/Freeofy/releases/tag/desktop-v0.2.0) · [System requirements and build instructions](desktop/README.md)
 
-The published desktop 0.1.0 archives support local playback and Android backup import. **The current source builds** also support YouTube search and audio/video downloads using a local yt-dlp installation, plus automatic two-way sync of media and favorites on Windows and Linux. Choose **Settings → Pair desktop** in the matching Android build and **Phone sync** on the computer. Keep both apps open on the same private network. See [setup, requirements and limits](desktop/README.md#youtube-downloads). The public Android 0.1.13 APK predates pairing.
+Open **About Freeofy** to confirm version 0.2.0. Choose a library folder to enable **YouTube** and **Phone sync** below **Queue** in the left sidebar.
+
+- [YouTube downloads](desktop/README.md#youtube-downloads) require yt-dlp and Deno or Node.js. Search or paste a video link to save audio or video.
+- [Automatic two-way sync](desktop/README.md#automatic-phone-sync) copies media and syncs favorites while both apps are open on the same private network. It requires **Settings → Pair desktop** on Android. The public Android 0.1.13 APK predates pairing.
 
 ## [Download Freeofy for Android (APK)](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk)
 
