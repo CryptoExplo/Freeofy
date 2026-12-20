@@ -10,6 +10,8 @@ const { transfers } = require('./transfers.cjs')
 const { backup } = require('./backup.cjs')
 const { Worker } = require('node:worker_threads')
 
+if (process.platform === 'win32') app.setAppUserModelId('org.freeofy.desktop')
+
 protocol.registerSchemesAsPrivileged([{
   scheme: 'freeofy', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true }
 }])

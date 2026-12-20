@@ -5,7 +5,9 @@ import hashlib
 import io
 import json
 import shutil
+import subprocess
 import tarfile
+import tempfile
 import zipfile
 from pathlib import Path
 from urllib.request import urlopen
@@ -84,6 +86,13 @@ def contents(platform):
                 continue
             name = {"electron.exe": "Freeofy.exe", "electron": "Freeofy"}.get(entry.filename, entry.filename)
             mode = 0o755 if (entry.external_attr >> 16) & 0o111 else 0o644
+            if name == "Freeofy.exe":
+                with tempfile.TemporaryDirectory() as tmp:
+                    exe = Path(archive.extract(entry, tmp))
+                    subprocess.run(["node", str(HERE / "windows-brand.cjs"), str(exe)], check=True)
+                    with exe.open("rb") as src:
+                        yield "Freeofy/" + name, mode, exe.stat().st_size, src
+                continue
             with archive.open(entry) as src:
                 yield "Freeofy/" + name, mode, entry.file_size, src
     for name, file in app_files():

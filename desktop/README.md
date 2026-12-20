@@ -4,7 +4,7 @@ Freeofy plays local music and videos on 64-bit Windows and Linux.
 
 ## Install once
 
-- On Windows 10 or 11, run **Freeofy-Setup.exe**. Open Freeofy from the Start menu or desktop shortcut.
+- On Windows 10 or 11, click **Download for Windows** and open **Freeofy-Setup.exe** from your browser’s downloads. Look for the blue Freeofy icon. Setup installs the app and opens it for you. Next time, choose **Freeofy** from the Start menu or desktop. You can delete the installer once Freeofy opens.
 - On Linux x86-64, put **Freeofy.AppImage** in a permanent writable folder in your home directory. Allow execution in file properties or run `chmod +x Freeofy.AppImage`, then launch that file. Use a regular account with Chromium sandbox support.
 
 Existing portable users can switch once. Close the old player and launch the new one as the same user. Check your library and favorites before retiring old shortcuts or extracted copies. Never remove a folder containing media or backups. Windows may warn about an unknown publisher. These downloads have no OS code signature.
@@ -91,6 +91,6 @@ From desktop/ with Python 3.11+ and Node.js 24, run
     python build.py
     python installers.py
 
-The last step uses electron-builder on Windows for the per-user NSIS installer and Linux for the AppImage. It packages the previously checked archive contents. The desktop release workflow runs both jobs. After verifying all public downloads, the release owner runs `tools/desktop-feed.ps1 -Directory <download-folder>` from the repository root and commits the signed desktop/updates.json with the README links. The private signing key stays outside the repository in the release owner's Windows account. Preserve that account's encrypted key and recovery credentials for future releases.
+The last step uses electron-builder on Windows for the per-user NSIS installer and Linux for the AppImage. It packages the previously checked archive contents. Windows setup and the app share Freeofy.ico, a multi-size export of mark.svg. The build uses resedit to set the app icon and version details on a temporary copy of the verified runtime. The desktop release workflow runs both jobs. After verifying all public downloads, the release owner runs `tools/desktop-feed.ps1 -Directory <download-folder>` from the repository root and commits the signed desktop/updates.json with the README links. The private signing key stays outside the repository in the release owner's Windows account. Preserve that account's encrypted key and recovery credentials for future releases.
 
 The script verifies the official Electron archives, assembles both x64 packages in ../dist, checks their contents and writes Freeofy-Desktop-SHA256SUMS.txt. Python may be called python3 on Linux. For the launch test, extract the verified archive from ../.tools and run its electron executable with test/smoke.cjs as the argument from desktop/. The test uses an isolated profile and temporary generated audio. No test fixtures are packaged.

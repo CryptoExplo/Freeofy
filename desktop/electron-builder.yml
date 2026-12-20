@@ -8,9 +8,16 @@ toolsets:
 win:
   target: nsis
   executableName: Freeofy
+  icon: Freeofy.ico
   signAndEditExecutable: false
 nsis:
   artifactName: Freeofy-Setup.exe
+  installerIcon: Freeofy.ico
+  uninstallerIcon: Freeofy.ico
+  shortcutName: Freeofy
+  createStartMenuShortcut: true
+  createDesktopShortcut: true
+  runAfterFinish: true
   oneClick: true
   perMachine: false
   differentialPackage: false

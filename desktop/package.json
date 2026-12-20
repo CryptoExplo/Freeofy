@@ -1,7 +1,7 @@
 {
   "name": "freeofy-desktop",
   "productName": "Freeofy",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Play and organize your local music and videos",
   "author": "Freeofy contributors",
   "homepage": "https://github.com/CryptoExplo/Freeofy",
@@ -19,6 +19,7 @@
     "yauzl": "3.4.0"
   },
   "devDependencies": {
-    "electron-builder": "26.18.1"
+    "electron-builder": "26.18.1",
+    "resedit": "1.7.2"
   }
 }
