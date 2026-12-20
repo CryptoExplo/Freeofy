@@ -1,0 +1,63 @@
+name: Freeofy Desktop
+on:
+  push:
+    branches: [main]
+    tags: ['desktop-v*']
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test the library and build both archives
+        working-directory: desktop
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          python3 build.py
+      - name: Test the packaged Linux player
+        run: |
+          tar -xzf dist/Freeofy-Linux-x64.tar.gz -C "$RUNNER_TEMP"
+          unzip -q .tools/electron-*-linux-x64.zip -d "$RUNNER_TEMP/runtime"
+          cd "$RUNNER_TEMP/runtime"
+          sudo chown root:root chrome-sandbox
+          sudo chmod 4755 chrome-sandbox
+          export FREEOFY_TEST_APP="$RUNNER_TEMP/Freeofy/resources/app/main.cjs"
+          xvfb-run -a ./electron "$GITHUB_WORKSPACE/desktop/test/smoke.cjs"
+      - name: Publish the matching desktop tag without changing the Android latest link
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_NAME" = "desktop-v$(node -p "require('./desktop/package.json').version")"
+          cd dist
+          sha256sum -c Freeofy-Desktop-SHA256SUMS.txt
+          {
+            echo "Extract the full Windows ZIP and run Freeofy.exe, or extract the Linux tar.gz and run ./Freeofy/Freeofy. Both are unsigned x64 builds."
+            echo
+            echo "Local audio and video, search, favorites, playlists, albums and Android JSON backup import. YouTube downloads and phone sync are not included."
+            echo
+            echo "[Corresponding source](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA) · [Desktop guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/desktop/README.md)"
+            echo
+            echo 'SHA-256'
+            echo '~~~'
+            cat Freeofy-Desktop-SHA256SUMS.txt
+            echo '~~~'
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --latest=false --title "Freeofy Desktop ${GITHUB_REF_NAME#desktop-v}" --notes-file "$RUNNER_TEMP/notes.md" \
+            Freeofy-Windows-x64.zip Freeofy-Linux-x64.tar.gz Freeofy-Desktop-SHA256SUMS.txt

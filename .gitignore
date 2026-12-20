@@ -12,6 +12,7 @@ local.properties
 captures/
 external/
 dist/
+desktop/node_modules/
 
 # Local credentials, signing material and machine settings
 .env

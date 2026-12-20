@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Freeofy</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="player.js"></script>
+</head>
+<body>
+  <aside>
+    <strong class="brand"><img src="mark.svg" alt="">Freeofy</strong>
+    <nav id="views"></nav>
+    <div class="section">Playlists<button id="new" title="New playlist" data-icon="add"></button></div>
+    <nav id="lists"></nav>
+    <nav>
+      <button id="restore" data-icon="import">Import backup</button>
+      <button id="about" data-icon="info">About Freeofy</button>
+    </nav>
+  </aside>
+  <main>
+    <header>
+      <label><span data-icon="search"></span><input id="search" type="search" placeholder="Search titles, artists, albums" aria-label="Filter this view"></label>
+      <button id="rescan" title="Rescan folder" data-icon="refresh"></button>
+      <button id="folder" data-icon="folder"><span id="folderName">Choose folder</span></button>
+    </header>
+    <div id="scroll">
+      <section id="welcome" hidden>
+        <div class="record"></div>
+        <div class="intro">
+          <small>FREEOFY DESKTOP</small>
+          <h1>Your music,<br>on your terms.</h1>
+          <p>Choose a folder to play music and videos.<br>Your files stay right where they are.</p>
+          <button class="primary" id="start" data-icon="folder">Choose library folder</button>
+        </div>
+      </section>
+      <div id="heading"><div><small id="count"></small><h1 id="title"></h1></div>
+        <button id="edit" data-icon="edit" title="Edit playlist"></button>
+        <button id="playAll" class="primary" data-icon="play">Play all</button>
+      </div>
+      <div id="results"></div>
+    </div>
+  </main>
+  <section id="screen" hidden>
+    <video id="media"></video>
+    <button id="hide" data-icon="down" title="Minimize video"></button>
+  </section>
+  <footer>
+    <div id="current"><button id="art" data-icon="music" title="Show video"></button>
+      <div><b id="now">Nothing playing</b><span id="artist"></span></div>
+    </div>
+    <div id="transport">
+      <div>
+        <button id="shuffle" data-icon="shuffle" title="Shuffle"></button>
+        <button id="prev" data-icon="prev" title="Previous"></button>
+        <button id="play" data-icon="play" title="Play"></button>
+        <button id="next" data-icon="next" title="Next"></button>
+        <button id="repeat" data-icon="repeat" title="Repeat queue"></button>
+      </div>
+      <div><time id="elapsed">0:00</time><input type="range" aria-label="Seek" id="seek" min="0" max="1000" value="0"><time id="length">0:00</time></div>
+    </div>
+    <div id="sound"><button id="mute" title="Mute" data-icon="volume"></button>
+      <input type="range" min="0" max="100" aria-label="Volume" id="volume" value="85">
+    </div>
+  </footer>
+  <dialog id="dialog"></dialog>
+  <output role="status" id="notice" hidden></output>
+</body>
+</html>

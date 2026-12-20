@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Run with the pinned Electron binary. No test code is shipped in either app.
+const { app, dialog } = require('electron')
+const fs = require('node:fs')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const os = require('node:os')
+const { setTimeout: delay } = require('node:timers/promises')
+
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'freeofy-test-'))
+app.setPath('userData', temp)
+const folder = path.join(temp, 'Music')
+fs.mkdirSync(folder)
+const sound = Buffer.alloc(44 + 160000)
+sound.write('RIFF')
+sound.writeUInt32LE(sound.length - 8, 4)
+sound.write('WAVEfmt ', 8)
+sound.writeUInt32LE(16, 16)
+sound.writeUInt16LE(1, 20)
+sound.writeUInt16LE(1, 22)
+sound.writeUInt32LE(8000, 24)
+sound.writeUInt32LE(16000, 28)
+sound.writeUInt16LE(2, 32)
+sound.writeUInt16LE(16, 34)
+sound.write('data', 36)
+sound.writeUInt32LE(sound.length - 44, 40)
+for (const file of ['A & B.wav', 'Second.wav']) fs.writeFileSync(path.join(folder, file), sound)
+dialog.showOpenDialog = async () => ({ filePaths: [folder] })
+app.on('browser-window-created', (_, window) => {
+  const page = window.webContents
+  page.on('console-message', event => {
+    if (event.level === 'error') console.error(event.message)
+  })
+  const run = script => page.executeJavaScript(script, true)
+  async function waitFor(script) {
+    for (let i = 0; i < 100; i++) {
+      if (await run(script)) return
+      await delay(80)
+    }
+    throw Error('Timeout waiting for ' + script + ' / ' + await run('document.body.innerText'))
+  }
+  page.once('did-finish-load', async () => {
+    try {
+      await waitFor('!busy && !welcome.hidden')
+      assert.equal(await run('tracks.length'), 0)
+      if (process.env.FREEOFY_TEST_SCREEN) {
+        await delay(700)
+        fs.writeFileSync(process.env.FREEOFY_TEST_SCREEN, (await page.capturePage()).toPNG())
+      }
+      await run('start.click()')
+      await waitFor('tracks.length === 2 && document.querySelectorAll(".row").length === 2')
+      await run('document.querySelector(".row button").click()')
+      await waitFor('media.currentTime > 0 && !media.paused')
+      await run('seek.value = 500; seek.oninput()')
+      await waitFor('media.currentTime >= 5 && !media.seeking')
+      await run('next.click()')
+      await waitFor('current.title === "Second" && media.currentTime > 0')
+      await run('media.pause(); document.querySelector("[title=Favorite]").click()')
+      await run('document.querySelector("[title=\'Track options\']").click(); dialog.querySelectorAll("button")[1].click(); dialog.querySelector("input").value = "Test"; dialog.querySelector("button").click()')
+      await run('location.reload()')
+      await waitFor('!busy && tracks.length === 2')
+      assert.equal(await run('state.playlists[0].tracks[0]'), 'A & B.wav')
+      assert.equal(await run('favorites.size'), 1)
+      await run('search.value="Second"; search.oninput()')
+      assert.equal(await run('visible.length'), 1)
+      console.log('PASS empty profile, folder scan, WAV playback, seek, next, playlist, favorites, reload and search')
+      app.exit(0)
+    } catch (error) {
+      console.error(error)
+      app.exit(1)
+    }
+  })
+})
+setTimeout(() => { console.error('Smoke test timed out'); app.exit(1) }, 45000)
+require(process.env.FREEOFY_TEST_APP || '../main.cjs')

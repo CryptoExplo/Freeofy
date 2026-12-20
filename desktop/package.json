@@ -1,0 +1,14 @@
+{
+  "name": "freeofy-desktop",
+  "productName": "Freeofy",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.cjs",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "test": "node --test test/*.test.cjs"
+  },
+  "dependencies": {
+    "music-metadata": "13.6.2"
+  }
+}
