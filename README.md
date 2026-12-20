@@ -6,14 +6,21 @@ Play music and videos from a folder you choose. A fresh installation starts empt
 
 | Platform | Download | How to start |
 | --- | --- | --- |
-| Windows 10 or 11, x64 | [Freeofy-Setup.exe](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy-Setup.exe) | Run once, then use the Freeofy shortcut. |
+| Windows 10 or 11, x64 | [**Download for Windows**](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy-Setup.exe) | Open **Freeofy-Setup.exe** once. From then on, press the Windows key and type **Freeofy**. |
 | Linux, x86-64 | [Freeofy.AppImage](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy.AppImage) | Keep it in a writable folder, allow execution in Properties or run `chmod +x Freeofy.AppImage`, then open it. |
 
-**Already using a portable copy?** Close it and switch once to the download above as the same user. Check your library, favorites and playlists before retiring old shortcuts or folders. Keep your music and backups separate. Freeofy leaves old portable copies alone.
+**On Windows**, setup installs Freeofy in your account’s Programs folder and adds Start menu and desktop shortcuts. Once Freeofy opens, you can delete **Freeofy-Setup.exe** from Downloads. Windows Settings lists Freeofy under **Apps** for removal.
 
 **Future updates** appear inside Freeofy. Choose **Update now**, keep listening during the download, then **Restart and update**. Use **Settings → Updates** to check manually or disable daily GitHub checks. Freeofy checks the signed release information and download hash. The desktop files have no OS code signature. [Setup and recovery](desktop/README.md#updates) · [Release and checksums](https://github.com/CryptoExplo/Freeofy/releases/tag/desktop-v0.5.0)
 
-Optional portable downloads are available for [Windows ZIP](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy-Windows-x64.zip) and [Linux tar.gz](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy-Linux-x64.tar.gz). They require extraction and offer a link to switch to the installer.
+<details>
+<summary>Switching from an old extracted folder or looking for a portable copy?</summary>
+
+Close the old copy and use the download above under the same account. Check your library, favorites and playlists before retiring old shortcuts or folders. Keep your music and backups separate. Freeofy leaves old portable copies alone.
+
+The [Windows ZIP](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy-Windows-x64.zip) and [Linux tar.gz](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy-Linux-x64.tar.gz) require manual extraction. For in-place updates, choose the Windows installer or Linux AppImage above.
+
+</details>
 
 Choose a library folder to enable **Search YouTube**, **Downloads** and **Phone sync** in the left sidebar. Open the queue from the button beside the playing song.
 
