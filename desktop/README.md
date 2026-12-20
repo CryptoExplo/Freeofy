@@ -23,12 +23,13 @@ Choose a library, open **YouTube** and enter keywords or paste an HTTPS video li
 
 ## Automatic phone sync
 
-Use a Freeofy Android build with **Settings → Pair desktop**. Android 0.1.13 predates pairing. You can use YouTube downloads on the desktop independently.
+Use [Freeofy for Android](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk) 0.1.14 or newer. You can use YouTube downloads on the desktop independently.
 
 1. Choose a library on each device. Use a private Wi-Fi or Ethernet network with direct access between devices. Open Android **Settings → Pair desktop**. Grant local network access if prompted.
 2. In **Phone sync** on Windows or Linux, enter the phone's IPv4 address and eight-digit code within five minutes. Compare the four fingerprint groups with the phone before clicking **Matches**. Review transfer counts and sizes and choose **Start sync**.
 3. Keep Freeofy visible on Android and running on the computer. After the initial merge, the computer checks on launch and about every 45 seconds while idle. **Sync now** checks immediately. If the phone address changes, update it there. Allow local TCP port 39521 if a firewall blocks the connection. Guest Wi-Fi can isolate devices.
-4. To disconnect, use **Forget phone** on desktop and **Unlink desktop** on Android. Each device supports one active pairing. Switching to another library suspends the pairing. On Linux without a secure keyring, pair again after restarting the desktop app.
+4. Each desktop can pair with one phone. To link a second computer, choose **Pair another desktop** on Android and use the new code on that computer. Both computers can exchange files and favorites through the phone.
+5. To disconnect, use **Forget phone** on desktop and **Unlink desktop** or **Unlink both desktops** on Android. Switching to another library suspends sync. Pairing from a different phone library replaces the old pairings. On Linux without a secure keyring, pair again after restarting the desktop app.
 
 Sync copies missing files both ways and merges favorites. Later favorite changes propagate in either direction. Files with identical SHA-256 hashes share one transfer. Nothing is deleted and a file removed from just one library may be copied back. Finished transfers survive interruptions. The next check retries incomplete files from the start. Keep space for temporary files. Supported extensions are MP3, M4A, AAC, FLAC, OGG, Opus, WAV, MP4, WebM and M4V, up to 16 GiB per file. Use **Rescan folder** on Android after changes made outside Freeofy.
 

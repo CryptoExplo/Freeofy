@@ -75,12 +75,23 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     val scope = rememberCoroutineScope()
     val look = LocalLook.current
     val root = prefs[folderKey]
-    val syncOn = root != null && prefs[syncRoot] == root
-    var syncStatus by remember { mutableStateOf("") }
+    val desktopCount = if (prefs[syncRoot] == root) prefs[syncPeers].orEmpty().size else 0
+    var invitation by remember(root) { mutableStateOf<PairCode?>(null) }
+    var syncStatus by remember(root) { mutableStateOf("") }
+    val syncOn = root != null && (desktopCount > 0 || invitation != null)
+    LaunchedEffect(desktopCount) {
+        // Wait for DataStore to acknowledge the pairing before clearing the invitation.
+        if (desktopCount > 0) invitation = null
+    }
+    LaunchedEffect(invitation) {
+        val code = invitation ?: return@LaunchedEffect
+        delay(300000)
+        if (invitation === code) invitation = null
+    }
     LaunchedEffect(syncOn, root) {
         if (!syncOn) return@LaunchedEffect
         ctx.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val sync = PhoneSync(ctx.applicationContext, root) { syncStatus = it }
+            val sync = PhoneSync(ctx.applicationContext, root, { invitation }) { syncStatus = it }
             val worker = launch(Dispatchers.IO) {
                 try { sync.run() }
                 catch (e: CancellationException) { throw e }
@@ -181,8 +192,9 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     }
     val notification = rememberLauncherForActivityResult(RequestPermission()) {}
     fun enableSync() {
-        if (root != null) work {
-            ctx.settings.edit { it.remove(syncPeer); it[syncRoot] = root }
+        if (root != null && desktopCount < MAX_DESKTOPS) {
+            syncStatus = "Starting pairing…"
+            invitation = newPairCode()
         }
     }
     val localNetwork = rememberLauncherForActivityResult(RequestPermission()) { granted ->
@@ -568,15 +580,22 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                         Text("Automatically copy media and sync favorites both ways while Freeofy is open on this Wi-Fi. Files are never deleted.", color = Muted)
                         if (syncOn) {
                             Text(syncStatus)
-                            TextButton({ work { ctx.settings.edit { it.remove(syncPeer); it.remove(syncRoot) } } }) {
-                                Text(if (prefs[syncPeer] == null) "Stop pairing" else "Unlink desktop")
+                            if (desktopCount > 0) Text("Paired computers · $desktopCount", color = Muted)
+                        }
+                        if (invitation != null) {
+                            TextButton({ invitation = null }) { Text("Stop pairing") }
+                        } else {
+                            if (desktopCount < MAX_DESKTOPS) TextButton({
+                                if (android.os.Build.VERSION.SDK_INT >= 37)
+                                    localNetwork.launch(android.Manifest.permission.ACCESS_LOCAL_NETWORK)
+                                else enableSync()
+                            }) { Text(if (desktopCount == 0) "Pair desktop" else "Pair another desktop") }
+                            if (desktopCount > 0) TextButton({
+                                work { ctx.settings.edit { it.remove(syncPeers); it.remove(syncRoot) } }
+                            }) {
+                                Text(if (desktopCount == 1) "Unlink desktop" else "Unlink both desktops")
                             }
-                        } else TextButton({
-                            syncStatus = "Starting pairing…"
-                            if (android.os.Build.VERSION.SDK_INT >= 37)
-                                localNetwork.launch(android.Manifest.permission.ACCESS_LOCAL_NETWORK)
-                            else enableSync()
-                        }) { Text("Pair desktop") }
+                        }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Wi-Fi only for downloads", Modifier.weight(1f))

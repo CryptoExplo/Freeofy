@@ -1,0 +1,1 @@
+Pair your phone with Freeofy Desktop 0.2.0 on Windows and Linux. Choose a library folder, open Settings and tap Pair desktop. Use Pair another desktop to link a second computer. Media and favorites sync automatically on the same private network while both apps are open. Sync never deletes media.

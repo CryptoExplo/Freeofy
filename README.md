@@ -14,7 +14,7 @@ Both archives are portable and unsigned. Extract updates into a new folder and k
 Open **About Freeofy** to confirm version 0.2.0. Choose a library folder to enable **YouTube** and **Phone sync** below **Queue** in the left sidebar.
 
 - [YouTube downloads](desktop/README.md#youtube-downloads) require yt-dlp and Deno or Node.js. Search or paste a video link to save audio or video.
-- [Automatic two-way sync](desktop/README.md#automatic-phone-sync) copies media and syncs favorites while both apps are open on the same private network. It requires **Settings → Pair desktop** on Android. The public Android 0.1.13 APK predates pairing.
+- [Automatic two-way sync](desktop/README.md#automatic-phone-sync) copies media and syncs favorites with Android 0.1.14 or newer. Open **Settings → Pair desktop** on your phone.
 
 ## [Download Freeofy for Android (APK)](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk)
 
@@ -26,15 +26,23 @@ Open **Freeofy.apk** on your Android device and follow the installation prompts.
 
 Choose a download above to run the app. GitHub's “Source code” archives are for developers.
 
-## Freeofy for Android 0.1.13
+## Freeofy for Android 0.1.14
 
 Play local music and videos, organize albums and playlists, and search YouTube when online. In **Settings → About Freeofy**, read the license offline or open the source for your version. The appearance preview uses generic labels.
+
+### Pair your phone with Windows and Linux
+
+1. Install the update over the public Android app. Choose a library folder on the phone and in Freeofy Desktop 0.2.0. Connect both devices to the same private network.
+2. On Android, open **Settings → Pair desktop**. Allow local network access if prompted. On the computer, open **Phone sync** below **Queue** and enter the phone address and eight-digit code within five minutes.
+3. Compare all four fingerprint groups on the two screens. If they match, confirm on the computer, review the file counts and sizes, and choose **Start sync**. For a second computer, choose **Pair another desktop** on Android and repeat with its new code.
+
+Keep Freeofy visible on the phone and running on each computer. Each desktop checks about every 45 seconds while idle. New media and favorite changes can travel between both computers through the phone. Files are never deleted by sync, so removing a file on one device can cause it to return. Playlists and custom albums stay local. To stop, unlink the computers on Android and choose **Forget phone** on each desktop.
 
 ### Coming from a test build?
 
 The public app (`org.freeofy.player`) installs alongside the earlier test app (`org.freeofy.player.debug`). **Keep the old app installed** until you verify your library. Back up albums, playlists and favorites from the old app's Settings, choose the same library folder in the public app, then restore the JSON backup. Keep the media files separately. App-private data and active transfers do not move automatically.
 
-For developers updating the test installation, use a debug APK signed with the same development key. Build 15 keeps database version 3 and requests no additional permissions. See the [verification report](verification/REPORT.md).
+For developers updating the test installation, use a debug APK signed with the same development key. Build 16 keeps database version 3. Android 17 and newer request local network access when you start pairing. See the [verification report](verification/REPORT.md).
 
 ## Albums
 
@@ -123,7 +131,7 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.13, code 15. The public APK is signed separately. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.14, code 16. The public APK is signed separately. No signing key is part of the source tree for distribution.
 
 ## Migration formats
 

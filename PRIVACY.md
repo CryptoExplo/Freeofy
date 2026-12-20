@@ -10,7 +10,7 @@ When you use YouTube, Freeofy invokes your installed yt-dlp with your query or a
 
 Pairing enables a local TLS listener on the phone while the app is visible. The computer verifies the phone certificate using the fingerprint comparison and pins it for later connections. Android keeps a device key in Android Keystore and stores a digest of the pairing token. The desktop stores the phone address, certificate fingerprint, token and library identifier with Electron safeStorage when available. Without secure storage the pairing lasts for the session. The desktop profile also keeps hashes for synced favorites.
 
-After code verification, the phone shares a media inventory including hashes, sizes, titles, artists and favorite status for the selected library. Approving automatic sync allows the computer to exchange missing media, including embedded tags and covers, and favorite changes with the phone on the local network while both apps are open. No relay or account is involved. Forget the phone and unlink the desktop to stop future sync. Copies already made stay on each device.
+After code verification, the phone shares a media inventory including hashes, sizes, titles, artists and favorite status for the selected library. Approving automatic sync allows the computer to exchange missing media, including embedded tags and covers, and favorite changes with the phone on the local network while both apps are open. You can pair two computers with separate codes. Media and favorites from one computer can reach the other through the phone. No external relay or account is involved. Unlink the computers on Android and forget the phone on each desktop to stop future sync. Copies already made stay on each device.
 
 ## Android
 

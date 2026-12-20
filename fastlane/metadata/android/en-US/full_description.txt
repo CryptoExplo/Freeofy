@@ -2,4 +2,6 @@ Choose which CSV files create albums, create custom albums and playlists, edit d
 
 Optional YouTube search and saving contact YouTube directly. Search terms and video requests leave the device. Starting a library migration sends song titles and artist names for matching. Only save content when authorized. Availability depends on the service and supported formats.
 
+In Settings, pair up to two computers running Freeofy Desktop 0.2.0 for Windows or Linux. Sync media and favorites in both directions over your local network while Freeofy is open on both devices. Removing a file on one device can cause the other to copy it back. Playlists and custom albums stay local.
+
 Freeofy has no account, ads or analytics.
