@@ -26,7 +26,11 @@ enum class Problem(val label: String) {
     INTERNAL("Freeofy could not finish processing this download. Retry the item."),
     SERVER("The media server is temporarily unavailable. Retry later."),
     PREPARE("Could not prepare the media file. Retry or choose another result."),
-    SAVE("Could not save or verify the file. Check your library folder and free space."),
+    CREATE("The library folder could not create a new file. Check folder access."),
+    WRITE("Writing the audio or video file failed. Check the selected storage location."),
+    VERIFY("The saved file could not be read back or its contents changed. Retry the download."),
+    INDEX("The file could not be added to the library database. Retry the download."),
+    SAVE("Could not finish saving this file. Retry the download."),
     LIMIT("YouTube is limiting requests. Wait before retrying."), NETWORK("Check your internet connection."),
     FORMAT("No compatible AAC / H.264 stream."), SPACE("Free up storage, then retry."),
     FOLDER("Reselect your library folder."), INTERRUPTED("Transfer stopped."), NO_RESULT("No video results.")

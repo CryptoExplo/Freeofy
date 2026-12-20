@@ -27,6 +27,39 @@ object Containers {
         } finally { ex.release() }
     }
 
+    // Read the actual tracks before copying. Document providers can support a
+    // sequential read for hashing without supporting media metadata or seeking.
+    fun inspect(file: File, video: Boolean): Long {
+        val ex = MediaExtractor()
+        try {
+            ex.setDataSource(file.path)
+            val audio = format(ex, MediaFormat.MIMETYPE_AUDIO_AAC)
+            val tracks = if (video) listOf(audio, format(ex, MediaFormat.MIMETYPE_VIDEO_AVC))
+                else listOf(audio).also {
+                    require((0 until ex.trackCount).none { index ->
+                        ex.getTrackFormat(index).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+                    })
+                }
+            var durationUs = 0L
+            for (track in tracks) {
+                val info = ex.getTrackFormat(track)
+                ex.selectTrack(track)
+                ex.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                require(ex.sampleTrackIndex == track && ex.sampleTime >= 0 &&
+                    ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED == 0)
+                val length = if (info.containsKey(MediaFormat.KEY_DURATION)) info.getLong(MediaFormat.KEY_DURATION) else 0L
+                if (length > 0) durationUs = maxOf(durationUs, length)
+                else {
+                    // Fragmented streams can omit the container duration. Use
+                    // real sample timestamps, never the search result duration.
+                    while (ex.advance()) durationUs = maxOf(durationUs, ex.sampleTime)
+                }
+                ex.unselectTrack(track)
+            }
+            return durationUs / 1000
+        } finally { ex.release() }
+    }
+
     // A MIME label alone cannot distinguish ADTS, a combined stream or a truncated MP4.
     // Probe both ends and require an actual seekable AAC track in an ISO media container.
     fun canCopyAudio(file: File): Boolean {

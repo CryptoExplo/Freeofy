@@ -1,3 +1,18 @@
+# Repeating the 0.1.7 checks
+
+Run the JVM tests including TransferTest.delayedSaveVerification. A read that first throws, then returns only a prefix, then matches must pass. A permanently mismatched digest must fail. Permission loss and cancellation must stop immediately.
+
+Use a disposable Android profile. Install build 8 and select an empty test library. After choosing the folder, populate its Audio directory with 980 uniquely named copies of the short synthetic tone in the test assets. Install the build 9 test APK and run UpdateTest#seedFailed against the old application. This creates a failed import pointing to a previous folder and a failed standalone download. Then upgrade the app in place and run UpdateTest#retryAfterRestart in a separate instrumentation process. The UI must offer Retry all failed, and both jobs must complete in the selected library. Use a fresh test profile or unique fixture IDs for repeated runs.
+
+```sh
+adb shell am instrument -w -r -e fixture synthetic -e class org.freeofy.player.UpdateTest#seedFailed org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+adb install -r -t dist/Freeofy-0.1.7-debug.apk
+adb shell am instrument -w -r -e fixture synthetic -e class org.freeofy.player.UpdateTest#retryAfterRestart org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -r -e fixture synthetic -e class org.freeofy.player.UpdateTest#restoreFailedQueue,org.freeofy.player.UpdateTest#alternateAudio org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+The large queue test uses an in-memory Room database. The alternate audio test serves invalid bytes followed by a valid AAC file from a second stream and checks the saved hash. Both streams belong to the same synthetic result.
+
 # Repeating the 0.1.6 import checks
 
 Run the offline JVM suite including QueueTest.continuousImport1200 with one and three workers, QueueTest.cooldownSharedAndPauseHonored and TransferTest.httpCooldown. These tests use a simulated clock and do not contact YouTube.

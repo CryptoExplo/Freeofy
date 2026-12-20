@@ -106,7 +106,7 @@ import java.io.File
 }
 
 @Composable fun Downloads(dao: Catalog, root: String?, slots: Int, setSlots: (Int) -> Unit,
-                          control: (String, Boolean) -> Unit, retryFailed: (String) -> Unit, change: (Transfer,String) -> Unit,
+                          control: (String, Boolean) -> Unit, retryFailed: (String?) -> Unit, change: (Transfer,String) -> Unit,
                           manual: (Transfer) -> Unit) {
     val jobs by remember(dao) { dao.jobs() }.collectAsStateWithLifecycle(emptyList())
     val ordered = remember(jobs) {
@@ -118,6 +118,7 @@ import java.io.File
             else -> 4
         } }
     }
+    val failedCount = jobs.count { it.state == "Failed" }
     val batches = remember(jobs, root) {
         jobs.filter { it.batch != null && it.root == root }.groupBy { requireNotNull(it.batch) }
             .filterValues { batch -> batch.any { it.state in setOf("Queued", "Running", "Paused", "Failed") } }
@@ -127,6 +128,15 @@ import java.io.File
             Heading("Downloads")
             if (jobs.isEmpty()) Text("Saved audio and video will appear here.", color = Muted)
             else Text("${jobs.count { it.state == "Completed" }} of ${jobs.size} complete · ${jobs.count { it.state == "Failed" }} failed", color = Muted)
+            if (failedCount > 0) {
+                if (root == null) Text("Choose a library folder in Settings to retry.", color = Muted)
+                else {
+                    if (jobs.any { it.state == "Failed" && it.root != root }) {
+                        Text("Retries will save to your current library folder. Existing files stay in place.", color = Muted)
+                    }
+                    Button({ retryFailed(null) }) { Text("Retry all failed ($failedCount)") }
+                }
+            }
             if (batches.isNotEmpty()) {
                 Text("Songs at once on unmetered Wi-Fi", Modifier.padding(top = 12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -149,7 +159,7 @@ import java.io.File
                 else if (active == 0 && reason != null) Text(reason, color = Muted)
                 Text(batch.last().title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (failed > 0) Button({ retryFailed(id) }) { Text("Retry failed ($failed)") }
+                    if (failed > 0 && batches.size > 1) Button({ retryFailed(id) }) { Text("Retry failed ($failed)") }
                     if (paused > 0 || (active == 0 && batch.any { it.state == "Queued" }))
                         Button({ control(id, true) }) { Text("Resume import") }
                     if (active > 0 || batch.any { it.state == "Queued" })

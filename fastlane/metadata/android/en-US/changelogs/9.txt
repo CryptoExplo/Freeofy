@@ -1,0 +1,1 @@
+Retry all failed downloads after reopening the app, even if the library folder was reselected. Manual matches keep their import and playlist entries. Audio checks now use the prepared file, then verify the saved bytes. Added fallback filenames, a second AAC stream when available and more specific save errors.

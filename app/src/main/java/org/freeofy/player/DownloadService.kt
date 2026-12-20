@@ -228,10 +228,12 @@ class DownloadService : Service() {
                     timed("artwork") { optionalArtwork { Youtube.image(url) } }
                 }
             }
-            repeat(2) { attempt ->
+            var alternate = false
+            var refreshed = false
+            repeat(3) {
                 try {
                     val combined = sources.combined.firstOrNull()
-                    val aac = sources.audio.firstOrNull()
+                    val aac = if (alternate) sources.audio.distinct().getOrNull(1) else sources.audio.firstOrNull()
                     progress(1)
                     val prepared = if (job.video && combined != null) {
                         during(Problem.NETWORK) {
@@ -275,20 +277,30 @@ class DownloadService : Service() {
                     val track = previous?.copy(art = art ?: previous.art)
                         ?: Track(video = job.video, title = hit.title, artist = hit.artist, art = art)
                     val ext = if (job.video) "mp4" else "m4a"
-                    during(Problem.SAVE) {
-                        library.publish(job.root, prepared, track, ext, if (job.video) "video/mp4" else "audio/mp4",
-                            job.copy(youtube = id), ::progress, ::check)
+                    try {
+                        during(Problem.SAVE) {
+                            library.publish(job.root, prepared, track, ext, if (job.video) "video/mp4" else "audio/mp4",
+                                job.copy(youtube = id), ::progress, ::check)
+                        }
+                    } catch (e: Exception) {
+                        if (art != null && dao.job(job.id)?.state != "Completed") File(filesDir, art).delete()
+                        throw e
                     }
                     return@coroutineScope
                 } catch (e: Failure) {
-                    // A media connection may also fail after the per-block retry
-                    // budget runs out. Refresh once and start the new source at byte
-                    // zero. Never replay preparation, publishing or a rate limit.
-                    if (attempt > 0 || percent !in 1..74 ||
-                        e.problem !in setOf(Problem.UNAVAILABLE, Problem.NETWORK)) throw e
+                    // Use only streams from the chosen video. Do not repeat
+                    // publication, switch songs, or retry provider restrictions.
+                    val refresh = !refreshed && percent in 1..74 &&
+                        e.problem in setOf(Problem.UNAVAILABLE, Problem.NETWORK)
+                    val fallback = !job.video && !alternate && sources.audio.distinct().size > 1 &&
+                        e.problem in setOf(Problem.UNAVAILABLE, Problem.FORMAT, Problem.PREPARE)
+                    if (!refresh && !fallback) throw e
                     check(true)
                     progress(0)
-                    sources = resolve()
+                    if (refresh) {
+                        refreshed = true
+                        sources = resolve()
+                    } else alternate = true
                 }
             }
         } finally {

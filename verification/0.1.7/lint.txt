@@ -1,0 +1,31 @@
+app\src\main\java\org\freeofy\player\DownloadService.kt:261: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+                            if (scratch.usableSpace < audio.length() + video.length() + 8388608L) throw Failure(Problem.SPACE)
+                                        ~~~~~~~~~~~
+app\src\main\java\org\freeofy\player\Files.kt:167: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+            if (file.length() > ctx.cacheDir.usableSpace) throw Failure(Problem.SPACE)
+                                             ~~~~~~~~~~~
+app\src\main\java\org\freeofy\player\MediaTransfer.kt:105: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+            if (size > 0 && size > (dest.parentFile!!.usableSpace + offset - 8388608L) / 2)
+                                                      ~~~~~~~~~~~
+app\src\main\java\org\freeofy\player\MediaTransfer.kt:120: Warning: Consider also using StorageManager#getAllocatableBytes and allocateBytes which will consider clearable cached data [UsableSpace]
+                    if (size < 0 && offset % 8388608 < n && dest.parentFile!!.usableSpace < 16777216)
+                                                                              ~~~~~~~~~~~
+
+   Explanation for issues of type "UsableSpace":
+   When you need to allocate disk space for large files, consider using the
+   new allocateBytes(FileDescriptor, long) API, which will automatically clear
+   cached files belonging to other apps (as needed) to meet your request.
+
+   When deciding if the device has enough disk space to hold your new data,
+   call getAllocatableBytes(UUID) instead of using getUsableSpace(), since the
+   former will consider any cached data that the system is willing to clear on
+   your behalf.
+
+   Note that these methods require API level 26. If your app is running on
+   older devices, you will probably need to use both APIs, conditionally
+   switching on Build.VERSION.SDK_INT. Lint only looks in the same compilation
+   unit to see if you are already using both APIs, so if it warns even though
+   you are already using the new API, consider moving the calls to the same
+   file or suppressing the warning.
+
+0 errors, 4 warnings

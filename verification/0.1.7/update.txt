@@ -1,0 +1,5 @@
+    versionCode=8 minSdk=26 targetSdk=37
+Performing Streamed Install
+Success
+    versionCode=9 minSdk=26 targetSdk=37
+a52ba2a3119ae4450210cc66099dcca12b798b565aa106b5b46eccec39a277cf

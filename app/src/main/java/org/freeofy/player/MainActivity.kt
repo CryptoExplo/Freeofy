@@ -148,9 +148,16 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
             if (existing != null && to == null) {
                 withContext(Dispatchers.Main) { message("Already saved in Library") }
             } else {
-                dao.put(Transfer(root = folder, video = mode, youtube = id, title = obj.getString("title"),
-                    artist = obj.getString("artist"), target = to))
-                ctx.startTransfers()
+                val queued = db.runInTransaction<Boolean> {
+                    if (to != null && dao.active(to) > 0) return@runInTransaction false
+                    if (to == null || mode || dao.retryWithMatch(to, id, folder) == 0) {
+                        dao.put(Transfer(root = folder, video = mode, youtube = id, title = obj.getString("title"),
+                            artist = obj.getString("artist"), target = to))
+                    }
+                    true
+                }
+                if (queued) ctx.startTransfers()
+                else withContext(Dispatchers.Main) { message("This song is already in the queue.") }
             }
             ctx.settings.edit { it.remove(pendingKey) }
             withContext(Dispatchers.Main) { page = 2; target = null }
@@ -350,14 +357,15 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                     } },
                 retryFailed = { batch -> work {
                     if (root != null) {
-                        val count = dao.retryFailed(batch, root)
+                        val count = if (batch == null) dao.retryAllFailed(root) else dao.retryFailed(batch, root)
                         if (count > 0) ctx.startTransfers()
                         else withContext(Dispatchers.Main) { message("These songs are already saved or queued.") }
                     }
                 } },
                 change = { job, state -> work {
-                    dao.status(job.id, state)
-                    if (state == "Queued") ctx.startTransfers()
+                    if (state != "Queued") dao.status(job.id, state)
+                    else if (root != null && dao.retryOne(job.id, root) > 0) ctx.startTransfers()
+                    else withContext(Dispatchers.Main) { message("Check the library folder and active downloads.") }
                 } }, manual = { job -> songs[job.target]?.let { replace(it) } })
                 4 -> AppearanceScreen { page = 3 }
                 else -> Column(Modifier.verticalScroll(rememberScrollState())) {

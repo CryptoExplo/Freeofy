@@ -84,6 +84,34 @@ data class Asset(
                 AND state IN ('Running','Queued','Paused'))
             GROUP BY target)""")
     fun retryFailed(batch: String, root: String): Int
+    // Rebind only the rows the user explicitly retries. Older imports may
+    // still refer to a previous tree URI after the folder was selected again.
+    @Query("""UPDATE Transfer SET root=:root,state='Queued',reason='',progress=0
+        WHERE rowid IN (SELECT MAX(rowid) FROM Transfer
+            WHERE state='Failed' AND video=0 AND target IS NOT NULL
+            AND target IN (SELECT id FROM Track WHERE asset IS NULL)
+            AND target NOT IN (SELECT target FROM Transfer WHERE target IS NOT NULL
+                AND state IN ('Running','Queued','Paused'))
+            GROUP BY target)
+        OR rowid IN (SELECT MAX(t.rowid) FROM Transfer t
+            WHERE t.state='Failed' AND t.target IS NULL AND t.youtube IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM Asset a WHERE a.present=1 AND a.youtube=t.youtube
+                AND a.format=CASE WHEN t.video THEN 'mp4' ELSE 'm4a' END)
+            AND NOT EXISTS (SELECT 1 FROM Transfer b WHERE b.youtube=t.youtube AND b.video=t.video
+                AND b.state IN ('Running','Queued','Paused'))
+            GROUP BY t.youtube,t.video)""")
+    fun retryAllFailed(root: String): Int
+    @Query("""UPDATE Transfer SET root=:root,youtube=:youtube,state='Queued',progress=0,reason=''
+        WHERE rowid=(SELECT MAX(rowid) FROM Transfer WHERE target=:target AND batch IS NOT NULL
+            AND state='Failed' AND video=0) AND target IN (SELECT id FROM Track WHERE asset IS NULL)
+            AND NOT EXISTS (SELECT 1 FROM Transfer WHERE target=:target AND state IN ('Queued','Running','Paused'))""")
+    fun retryWithMatch(target: String, youtube: String, root: String): Int
+    @Query("""UPDATE Transfer SET root=:root,state='Queued',progress=0,reason=''
+        WHERE id=:id AND state IN ('Paused','Failed','Canceled')
+        AND (target IS NULL OR (batch IS NULL OR target IN (SELECT id FROM Track WHERE asset IS NULL))
+            AND NOT EXISTS (SELECT 1 FROM Transfer other WHERE other.target=Transfer.target
+                AND other.state IN ('Running','Queued','Paused') AND other.id!=:id))""")
+    fun retryOne(id: String, root: String): Int
     @Query("SELECT * FROM Transfer WHERE provisional IS NOT NULL") fun unfinished(): List<Transfer>
     @Query("UPDATE Transfer SET state='Paused',reason=:why WHERE state='Queued'") fun pauseAll(why: String)
     @Query("UPDATE Transfer SET state=:state,reason=:reason,progress=0 WHERE id=:id AND state!='Completed'") fun status(id: String, state: String, reason: String = "")

@@ -8,6 +8,28 @@ import org.junit.Assert.*
 import java.io.File
 
 class TransferTest {
+    @Test fun delayedSaveVerification() {
+        val pauses = mutableListOf<Long>()
+        var reads = 0
+        verifySaved("whole", {}, { pauses += it }) {
+            when (++reads) {
+                1 -> throw java.io.FileNotFoundException()
+                2 -> "prefix"
+                else -> "whole"
+            }
+        }
+        assertEquals(listOf(150L, 500L), pauses)
+        assertEquals(Problem.VERIFY, assertThrows(Failure::class.java) {
+            verifySaved("whole", {}, {}) { "wrong" }
+        }.problem)
+        assertThrows(SecurityException::class.java) {
+            verifySaved("whole", {}, { fail() }) { throw SecurityException() }
+        }
+        assertEquals(Problem.INTERRUPTED, assertThrows(Failure::class.java) {
+            verifySaved("whole", {}, { fail() }) { throw Failure(Problem.INTERRUPTED) }
+        }.problem)
+    }
+
     @Test fun artworkSamplingNeverStartsAtZero() {
         assertEquals(1, artworkSampleSize(320, 200))
         assertEquals(1, artworkSampleSize(768, 768))

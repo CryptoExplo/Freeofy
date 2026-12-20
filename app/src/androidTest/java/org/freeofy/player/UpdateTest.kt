@@ -122,6 +122,109 @@ class UpdateTest {
         } finally { memory.close() }
     }
 
+    // Run these two tests in separate instrumentation processes to force a cold start.
+    @Test fun seedFailed() {
+        fixture()
+        val track = Track(id = "retry-fixture", video = false, title = "Backwards", artist = "Test", query = "Test")
+        val batch = "retry-test"
+        check(dao.next() == null && dao.track(track.id) == null)
+        dao.put(track)
+        dao.put(ImportRow("retry-row", batch, track.id, "retry-list", 5))
+        dao.put(Playlist("retry-list", "Test list"))
+        dao.put(Transfer(id = "retry-import", root = "old-folder", video = false, youtube = "first",
+            title = track.title, artist = track.artist, state = "Failed", target = track.id, batch = batch))
+        dao.put(Transfer(id = "retry-manual", root = root(), video = false, youtube = "second",
+            title = "Second", artist = "Test", state = "Failed"))
+    }
+
+    @Test fun retryAfterRestart() {
+        fixture()
+        val local = Local()
+        DownloadService.testProvider = local
+        try {
+            open()
+            click("Downloads")
+            click("Retry all failed (2)")
+            waitFor { listOf("retry-import", "retry-manual").all { dao.job(it)?.state == "Completed" } }
+            Assert.assertEquals(2, local.downloads.size)
+            Assert.assertEquals(root(), dao.job("retry-import")?.root)
+            Assert.assertEquals("retry-fixture", runBlocking { dao.entries().first() }.single { it.id == "retry-row" }.track)
+            Assert.assertTrue(dao.pending("retry-fixture").isEmpty())
+            report("After restarting the process the Retry all failed button saved both files and restored the playlist entry.")
+        } finally { DownloadService.testProvider = null }
+    }
+
+    @Test fun restoreFailedQueue() {
+        val memory = Room.inMemoryDatabaseBuilder(ctx, Store::class.java).build()
+        try {
+            val d = memory.catalog()
+            memory.runInTransaction {
+                repeat(1261) { i ->
+                    val saved = i < 980
+                    d.put(Track(id = "t$i", video = false, title = "Song $i", artist = "Test",
+                        asset = if (saved) "asset$i" else null))
+                    d.put(Transfer(id = "j$i", root = "old", video = false, youtube = "match$i",
+                        title = "Song $i", artist = "Test", target = "t$i", batch = "import",
+                        state = if (saved) "Completed" else "Failed"))
+                }
+                d.put(Transfer(id = "manual", root = "old", video = false, youtube = "manual",
+                    title = "Let Down", artist = "Test", state = "Failed"))
+            }
+            Assert.assertEquals(0, d.retryFailed("import", "current"))
+            Assert.assertEquals(282, d.retryAllFailed("current"))
+            Assert.assertEquals(0, d.retryAllFailed("current"))
+            val jobs = runBlocking { d.jobs().first() }
+            Assert.assertEquals(980, jobs.count { it.state == "Completed" && it.root == "old" })
+            Assert.assertEquals(282, jobs.count { it.state == "Queued" && it.root == "current" })
+            d.status("j981", "Failed")
+            Assert.assertEquals(1, d.retryWithMatch("t981", "corrected", "current"))
+            Assert.assertEquals("corrected", d.job("j981")?.youtube)
+            Assert.assertEquals("import", d.job("j981")?.batch)
+            Assert.assertEquals(0, d.retryWithMatch("t981", "duplicate", "current"))
+            d.status("j982", "Failed")
+            Assert.assertEquals(1, d.retryOne("j982", "current"))
+            Assert.assertEquals(0, d.retryOne("j982", "current"))
+            d.status("j983", "Canceled")
+            d.status("j984", "Paused")
+            d.status("j985", "Failed")
+            d.put(d.track("t985")!!.copy(asset = "already_saved"))
+            Assert.assertEquals(0, d.retryAllFailed("current"))
+            Assert.assertEquals(0, d.retryOne("j985","current"))
+            report("1262 rows. Retried 281 imports and one manual download in the selected folder. Kept 980 completed rows. Preserved manual correction and avoided duplicates.")
+        } finally { memory.close() }
+    }
+
+    @Test fun alternateAudio() {
+        fixture()
+        val local = Local()
+        val job = Transfer(root = root(), video = false, youtube = "same", title = "Test", artist = "Fixture")
+        var first = 0
+        DownloadService.testProvider = object : Provider by local {
+            override fun resolveAudio(id: String) = local.resolve(id).copy(audio = listOf("broken", "good"))
+            override fun transfer(url: String, dest: File, report: (Int) -> Unit) {
+                if (url == "broken") {
+                    first++
+                    dest.writeText("invalid media")
+                    report(100)
+                } else local.transfer(url, dest, report)
+            }
+        }
+        try {
+            open()
+            dao.put(job)
+            ctx.startTransfers()
+            waitFor { dao.job(job.id)?.state !in listOf("Running", "Queued") }
+            val result = requireNotNull(dao.job(job.id))
+            Assert.assertEquals(result.reason, "Completed", result.state)
+            Assert.assertEquals(1, first)
+            Assert.assertEquals(listOf("good"), local.downloads.toList())
+            val asset = requireNotNull(dao.asset(dao.track(result.target!!)!!.asset!!))
+            Assert.assertEquals("same", asset.youtube)
+            Assert.assertEquals(inst.context.assets.open("tone.m4a").digest(), asset.hash)
+            report("Unusable first stream recovered using another AAC stream for the same match. Verified the published digest.")
+        } finally { DownloadService.testProvider = null }
+    }
+
     @Test fun continuousImport() {
         fixture()
         val root = root()

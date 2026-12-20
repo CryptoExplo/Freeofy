@@ -212,80 +212,109 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
 
     suspend fun publish(root: String, stage: File, track: Track, extension: String, mime: String,
                         job: Transfer? = null, progress: (Int) -> Unit = {}, check: (Boolean) -> Unit = {}) {
-        require(ctx.settings.data.first()[folderKey] == root)
+        if (ctx.settings.data.first()[folderKey] != root) throw Failure(Problem.FOLDER)
         val length = stage.length().also { require(it > 0) }
         check(true)
+        // Validate the deterministic local file once, before touching the library.
+        // Some providers cannot service MediaMetadataRetriever's random reads.
+        val duration = if (job != null) during(Problem.PREPARE) {
+            Containers.inspect(stage, track.video)
+        } else 0L
+        val tags = if (job == null || track.album.isBlank() || duration <= 0) {
+            try {
+                read(Uri.fromFile(stage), stage.name, root, "", length, extractArt = false)
+            } catch (e: Exception) {
+                if (job == null || duration <= 0) throw Failure(Problem.PREPARE).apply { initCause(e) }
+                null
+            }
+        } else null
+        val durationMs = duration.takeIf { it > 0 } ?: tags?.second?.duration ?: 0L
+        if (durationMs <= 0 || (job == null && tags?.first?.video != track.video)) throw Failure(Problem.PREPARE)
         synchronized(scanLock) {
-            val tree = folder(root)
-            // Some document providers cannot report capacity. A failed write still rolls back.
+            check(true)
+            val tree = during(Problem.FOLDER) { folder(root) }
+            // Unknown provider capacity is not proof that storage is full.
             val capacity = runCatching {
                 resolver.openFileDescriptor(tree.uri, "r")?.use { fd ->
                     val fs = android.system.Os.fstatvfs(fd.fileDescriptor)
                     fs.f_bavail * fs.f_frsize
                 }
             }.getOrNull()
-            if (capacity != null && capacity > 0 && capacity < stage.length()) throw Failure(Problem.SPACE)
+            if (capacity != null && capacity > 0 && capacity < length) throw Failure(Problem.SPACE)
             val parts = if (track.video) listOf("Video", segment(track.artist)) else listOf("Audio")
-            val dir = if (track.video) parts.fold(tree, ::subfolder) else audioDirectory(tree)
             val ext = segment(extension).lowercase()
             val base = segment(track.title)
-            // Each publication (including a replacement) gets a fresh document. Record
-            // the actual name below in case the provider normalizes or renames it.
-            val name = if (!track.video) "$base - ${uuid().takeLast(12)}.$ext" else {
-                val names = childIds(dir)
-                var candidate = "$base.$ext"
-                var suffix = 0
-                while (names?.containsKey(candidate) ?: (dir.findFile(candidate) != null))
-                    candidate = "$base -${++suffix}.$ext"
-                candidate
+            val dest = during(Problem.CREATE) {
+                val dir = if (track.video) parts.fold(tree, ::subfolder) else audioDirectory(tree)
+                val name = if (!track.video) "$base - ${uuid().takeLast(12)}.$ext" else {
+                    val names = childIds(dir)
+                    var candidate = "$base.$ext"
+                    var suffix = 0
+                    while (names?.containsKey(candidate) ?: (dir.findFile(candidate) != null))
+                        candidate = "$base -${++suffix}.$ext"
+                    candidate
+                }
+                // A provider can reject a valid title because of its byte length
+                // or reserved characters. Keep the original title in the catalog.
+                dir.createFile(mime, name) ?: run {
+                    audioFolder = null
+                    val fresh = if (track.video) dir else audioDirectory(tree)
+                    fresh.createFile(mime, "Freeofy-${uuid().take(12)}.$ext") ?: throw Failure(Problem.CREATE)
+                }
             }
-            val dest = dir.createFile(mime, name) ?: throw IOException()
             var committed = false
             try {
-                job?.let { dao.journal(it.id, dest.uri.toString()) }
+                job?.let { during(Problem.INDEX) { dao.journal(it.id, dest.uri.toString()) } }
                 val sha = MessageDigest.getInstance("SHA-256")
                 var copied = 0L
-                timed("publish", stage) {
-                    requireNotNull(resolver.openOutputStream(dest.uri, "w")).use { out ->
-                        stage.inputStream().use { input ->
-                            val buffer = ByteArray(131072)
-                            while (true) {
-                                check(false)
-                                val n = input.read(buffer)
-                                if (n < 0) break
-                                out.write(buffer, 0, n)
-                                sha.update(buffer, 0, n)
-                                copied += n
-                                progress(86 + (copied * 8 / length).toInt().coerceIn(0, 8))
+                during(Problem.WRITE) {
+                    timed("publish", stage) {
+                        requireNotNull(resolver.openOutputStream(dest.uri, "w")).use { out ->
+                            stage.inputStream().use { input ->
+                                val buffer = ByteArray(131072)
+                                while (true) {
+                                    check(false)
+                                    val n = input.read(buffer)
+                                    if (n < 0) break
+                                    out.write(buffer, 0, n)
+                                    sha.update(buffer, 0, n)
+                                    copied += n
+                                    progress(86 + (copied * 8 / length).toInt().coerceIn(0, 8))
+                                }
                             }
                         }
                     }
+                    require(copied == length)
                 }
-                require(copied == length)
                 val hash = sha.digest().joinToString("") { b -> "%02x".format(b) }
                 check(true)
                 progress(95)
-                val verified = timed("verify", stage) {
-                    requireNotNull(resolver.openInputStream(dest.uri)).digest { bytes ->
-                        check(false)
-                        progress(95 + (bytes * 4 / length).toInt().coerceIn(0, 4))
+                val name = during(Problem.VERIFY) {
+                    timed("verify", stage) {
+                        verifySaved(hash, { check(true) }) {
+                            requireNotNull(resolver.openInputStream(dest.uri)).digest { bytes ->
+                                check(false)
+                                progress(95 + (bytes * 4 / length).toInt().coerceIn(0, 4))
+                            }
+                        }
+                        requireNotNull(dest.name)
                     }
                 }
-                require(hash == verified)
-                val path = (parts + requireNotNull(dest.name)).joinToString("/")
-                val (detected, media) = read(dest.uri, path, root, hash, length, extractArt = false)
-                require(detected.video == track.video && media.duration > 0)
-                if (job != null) Containers.validate(ctx, dest.uri, track.video)
-                db.runInTransaction {
-                    check(true)
-                    dao.put(media.copy(owned = true, youtube = job?.youtube))
-                    val previous = dao.track(track.id)
-                    dao.put(track.copy(asset = media.id, album = previous?.album?.takeIf { it.isNotBlank() }
-                        ?: track.album.ifBlank { detected.album }, editTitle = previous?.editTitle,
-                        editArtist = previous?.editArtist, editArt = previous?.editArt))
-                    job?.let {
-                        dao.put(it.copy(state = "Completed", progress = 100, provisional = null, target = track.id))
-                        finishRows(dao, track.id)
+                val media = Asset(root = root, uri = dest.uri.toString(), path = (parts + name).joinToString("/"),
+                    hash = hash, size = length, duration = durationMs, format = name.substringAfterLast('.').lowercase(),
+                    owned = true, youtube = job?.youtube)
+                during(Problem.INDEX) {
+                    db.runInTransaction {
+                        check(true)
+                        dao.put(media)
+                        val previous = dao.track(track.id)
+                        dao.put(track.copy(asset = media.id, album = previous?.album?.takeIf { it.isNotBlank() }
+                            ?: track.album.ifBlank { tags?.first?.album.orEmpty() }, editTitle = previous?.editTitle,
+                            editArtist = previous?.editArtist, editArt = previous?.editArt))
+                        job?.let {
+                            dao.put(it.copy(state = "Completed", progress = 100, provisional = null, target = track.id))
+                            finishRows(dao, track.id)
+                        }
                     }
                 }
                 committed = true
@@ -323,4 +352,23 @@ fun InputStream.readNBytesCompat(limit: Int): ByteArray {
         require(n <= limit - out.size())
         out.write(block, 0, n)
     }
+}
+
+
+// A just-closed file may be temporarily unavailable or still expose a prefix.
+// Reopen the same document, never overwrite it or accept a different digest.
+internal fun verifySaved(expected: String, check: () -> Unit, sleep: (Long) -> Unit = Thread::sleep,
+                         read: () -> String) {
+    repeat(3) { attempt ->
+        check()
+        try {
+            if (read() == expected) return
+        } catch (e: Exception) {
+            if (e is Failure || e is SecurityException || e is java.util.concurrent.CancellationException ||
+                classify(e, Problem.VERIFY) == Problem.SPACE) throw e
+            if (attempt == 2) throw Failure(Problem.VERIFY).apply { initCause(e) }
+        }
+        if (attempt < 2) sleep(if (attempt == 0) 150 else 500)
+    }
+    throw Failure(Problem.VERIFY)
 }
