@@ -9,6 +9,7 @@ import org.schabi.newpipe.extractor.*
 import org.schabi.newpipe.extractor.downloader.*
 import org.schabi.newpipe.extractor.stream.*
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
+import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor
 import org.schabi.newpipe.extractor.exceptions.*
 import java.io.*
 import java.net.*
@@ -20,19 +21,22 @@ enum class Problem(val label: String) {
     LINK("Use an HTTPS YouTube video link."), PRIVATE("This video is private."),
     AGE("This video has an age restriction."), REGION("This video is blocked in your region."),
     LIVE("Live streams are unavailable."), UNAVAILABLE("This video is unavailable."),
-    EXTRACT("YouTube could not be read. The extractor may need an update."),
+    EXTRACT("Could not read the video details from YouTube. Retry or choose another result."),
+    SERVER("The media server is temporarily unavailable. Retry later."),
+    PREPARE("Could not prepare the media file. Retry or choose another result."),
+    SAVE("Could not save or verify the file. Check your library folder and free space."),
     LIMIT("YouTube is limiting requests. Wait before retrying."), NETWORK("Check your internet connection."),
     FORMAT("No compatible AAC / H.264 stream."), SPACE("Free up storage, then retry."),
     FOLDER("Reselect your library folder."), INTERRUPTED("Transfer stopped."), NO_RESULT("No video results.")
 }
 class Failure(val problem: Problem) : IOException(problem.name)
-fun classify(error: Throwable): Problem {
+fun classify(error: Throwable, fallback: Problem = Problem.EXTRACT): Problem {
     for (cause in generateSequence(error) { it.cause }.take(12)) {
         when (cause) {
             is Failure -> return cause.problem
-            is ReCaptchaException -> return Problem.LIMIT
+            is ReCaptchaException, is SignInConfirmNotBotException -> return Problem.LIMIT
             is SecurityException -> return Problem.FOLDER
-            is UnknownHostException, is SocketTimeoutException, is SocketException, is EOFException -> return Problem.NETWORK
+            is UnknownHostException, is InterruptedIOException, is SocketException, is EOFException, is javax.net.ssl.SSLException, is ProtocolException -> return Problem.NETWORK
         }
         when (cause.javaClass.simpleName) {
             "PrivateContentException" -> return Problem.PRIVATE
@@ -42,7 +46,7 @@ fun classify(error: Throwable): Problem {
         }
         if (cause.message?.contains("ENOSPC") == true) return Problem.SPACE
     }
-    return Problem.EXTRACT
+    return fallback
 }
 
 fun youtubeId(raw: String): String? = runCatching {
@@ -73,9 +77,6 @@ fun publicIp(ip: InetAddress): Boolean {
         !(bytes[0] == 198 && bytes[1] in 18..19)
 }
 
-internal fun exactRange(offset: Long, total: Long, length: Long, header: String?): Boolean =
-    offset >= 0 && offset < total && length == total - offset && header == "bytes $offset-${total - 1}/$total"
-
 interface Provider {
     fun search(phrase: String): List<Hit>
     fun resolve(id: String): Sources
@@ -85,7 +86,7 @@ interface Provider {
 
 object Youtube : Downloader(), Provider {
     private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
-        .connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
+        .connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
         .dns(object : Dns {
             override fun lookup(hostname: String): List<InetAddress> =
                 Dns.SYSTEM.lookup(hostname).filter(::publicIp).ifEmpty { throw UnknownHostException() }
@@ -93,10 +94,10 @@ object Youtube : Downloader(), Provider {
 
     init { NewPipe.init(this) }
 
-    // NewPipe caches this value globally. Initialize it once before concurrent
-    // searches and player requests, each of which uses its own extractor.
+    // Searches share NewPipe's web client version. Player-only resolution skips it.
     private val webVersion by lazy { YoutubeParsingHelper.getClientVersion() }
     private val playerLock = Any()
+    private val lookupClient = client.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
     private val artworkClient = client.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
 
     private fun request(url: String, method: String = "GET", data: ByteArray? = null,
@@ -130,11 +131,17 @@ object Youtube : Downloader(), Provider {
         throw Failure(Problem.LINK)
     }
 
-    override fun execute(request: Request): Response =
-        request(request.url(), request.httpMethod(), request.dataToSend(), request.headers()).use {
+    override fun execute(request: Request): Response = try {
+        request(request.url(), request.httpMethod(), request.dataToSend(), request.headers(), lookupClient).use {
+            if (it.code in 500..599) throw Failure(Problem.SERVER)
             val body = it.body.byteStream().readNBytesCompat(16 * 1024 * 1024).toString(Charsets.UTF_8)
             Response(it.code, it.message, it.headers.toMultimap(), body, it.request.url.toString())
         }
+    } catch (e: Failure) {
+        throw e
+    } catch (e: IOException) {
+        throw Failure(Problem.NETWORK).apply { initCause(e) }
+    }
 
     fun image(url: String) = request(url, http = artworkClient).use {
         require(it.isSuccessful)
@@ -156,11 +163,12 @@ object Youtube : Downloader(), Provider {
 
     private fun resolve(id: String, audioOnly: Boolean): Sources {
         require(id.matches(Regex("[A-Za-z0-9_-]{11}")))
-        webVersion
-        val stream = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=$id")
+        val stream = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=$id") as YoutubeStreamExtractor
+        stream.usePlayerOnly()
         stream.fetchPage()
         if (stream.streamType != StreamType.VIDEO_STREAM) throw Failure(Problem.LIVE)
-        val hit = Hit(id, stream.name, stream.uploaderName, stream.length, stream.thumbnails.lastOrNull()?.url)
+        val image = try { stream.thumbnails.lastOrNull()?.url } catch (_: ParsingException) { null }
+        val hit = Hit(id, stream.name, stream.uploaderName, stream.length, image)
         fun Stream.direct() = isUrl && deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
         fun video(list: List<VideoStream>) = list.filter { it.direct() && it.format == MediaFormat.MPEG_4 &&
             (it.codec.isNullOrEmpty() || it.codec.startsWith("avc") || it.itag in listOf(18, 22, 134, 135, 136, 137)) }
@@ -175,69 +183,9 @@ object Youtube : Downloader(), Provider {
         }
     }
 
-    // Resume only an interrupted read, never a pause, cancellation, 429 or failed write.
-    // The same resource must be returned with a strong validator and an exact byte range.
     override fun transfer(url: String, dest: File, report: (Int) -> Unit) {
-        timed("network", dest) { copyStream(dest, report) { headers -> request(url, headers = headers) } }
-    }
-
-    internal fun copyStream(dest: File, report: (Int) -> Unit,
-                            fetch: (Map<String,List<String>>) -> okhttp3.Response) {
-        var size = -1L
-        var offset = 0L
-        var identity: String? = null
-        var resolved: okhttp3.HttpUrl? = null
-        var restarts = 0
-        val buf = ByteArray(128 * 1024)
-        while (true) {
-            val headers = if (offset == 0L) emptyMap() else mapOf(
-                "Range" to listOf("bytes=$offset-"), "If-Range" to listOf(requireNotNull(identity)))
-            fetch(headers).use { response ->
-                if (response.code != 200 && response.code != 206) throw Failure(Problem.UNAVAILABLE)
-                val length = response.body.contentLength()
-                val validator = response.header("ETag")?.takeIf { it.length > 2 && it.startsWith('"') && it.endsWith('"') }
-                    ?: response.header("Last-Modified")?.takeIf {
-                        val modified = response.headers.getDate("Last-Modified")?.time
-                        val date = response.headers.getDate("Date")?.time
-                        modified != null && date != null && date - modified >= 60000L
-                    }
-                if (offset > 0 && response.code == 206) {
-                    if (resolved != response.request.url || identity != validator ||
-                        !exactRange(offset, size, length, response.header("Content-Range")))
-                        throw Failure(Problem.NETWORK)
-                } else {
-                    // A server ignoring If-Range returns a complete 200. Discard the old prefix.
-                    if (response.code == 206 && !exactRange(0, length, length, response.header("Content-Range")))
-                        throw Failure(Problem.NETWORK)
-                    offset = 0
-                    size = length
-                    identity = validator
-                    resolved = response.request.url
-                }
-                if (size > 0 && size > (dest.parentFile!!.usableSpace + offset - 8388608L) / 2)
-                    throw Failure(Problem.SPACE)
-                if (offset > 0 && dest.length() != offset) throw Failure(Problem.INTERRUPTED)
-                val input = response.body.byteStream()
-                FileOutputStream(dest, offset > 0).buffered().use { output ->
-                    while (true) {
-                        val n = try { input.read(buf) } catch (e: IOException) {
-                            if (e is java.io.InterruptedIOException && e !is SocketTimeoutException) throw e
-                            if (offset !in 1 until size) throw Failure(Problem.NETWORK)
-                            break
-                        }
-                        if (n == -1) break
-                        if (size >= 0 && n > size - offset) throw Failure(Problem.NETWORK)
-                        if (size < 0 && offset % 8388608 < n && dest.parentFile!!.usableSpace < 16777216)
-                            throw Failure(Problem.SPACE)
-                        output.write(buf, 0, n)
-                        offset += n
-                        report(if (size > 0) (offset * 100 / size).toInt() else 0)
-                    }
-                }
-            }
-            if (offset > 0 && (size < 0 || offset == size)) break
-            if (offset == 0L || identity == null || ++restarts > 2) throw Failure(Problem.NETWORK)
-            report((offset * 100 / size).toInt())
+        timed("network", dest) {
+            copyMedia(dest, report) { headers -> request(url, headers = headers) }
         }
     }
 }

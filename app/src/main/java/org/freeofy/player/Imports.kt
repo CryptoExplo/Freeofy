@@ -227,6 +227,10 @@ object Imports {
             val aliases = links.groupBy { it.legacy }
             val known = mutableSetOf<String>()
             val prior = dao.imported()
+            // One snapshot inside this transaction avoids scanning the growing
+            // queue for every row in a large export.
+            val active = dao.activeTargets().toMutableSet()
+            val pending = prior.filterNot { it.done }.mapTo(mutableSetOf()) { it.track }
             val priorIds = prior.mapTo(mutableSetOf()) { it.id }
             val positions = prior.groupingBy { Triple(it.track, it.playlist, it.position) }.eachCount().toMutableMap()
             var written = false
@@ -269,8 +273,9 @@ object Imports {
                     dao.put(ImportRow(id, batch.id, track.id, list, item.position))
                     added = true
                 }
-                if (track.asset != null) finishRows(dao, track.id)
-                else if (added && dao.active(track.id) == 0) dao.put(Transfer(root = root, video = false,
+                if (track.asset != null) {
+                    if (added || track.id in pending) finishRows(dao, track.id)
+                } else if (added && active.add(track.id)) dao.put(Transfer(root = root, video = false,
                     youtube = null, title = row.title, artist = row.artist, target = track.id, batch = batch.id))
             }
         }

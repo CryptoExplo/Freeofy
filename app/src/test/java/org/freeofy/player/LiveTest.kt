@@ -8,6 +8,23 @@ import kotlin.system.measureTimeMillis
 
 // Opt-in, with synthetic input only. Never print provider exception messages or request URLs.
 class LiveTest {
+    @Test fun audioOnly() {
+        val id = System.getenv("FREEOFY_VIDEO_ID")
+        Assume.assumeTrue(!id.isNullOrEmpty())
+        val file = File("build/smoke").apply { mkdirs() }.resolve("song.m4a")
+        try {
+            val sources = timed("resolve") { Youtube.resolveAudio(id!!) }
+            Assert.assertTrue(sources.hit.title.isNotBlank())
+            Assert.assertTrue(sources.picture.isEmpty())
+            val audio = sources.audio.firstOrNull() ?: throw Failure(Problem.FORMAT)
+            var progress = 0
+            Youtube.transfer(audio, file) { progress = it }
+            Assert.assertEquals(100, progress)
+            Assert.assertEquals("ftyp", file.inputStream().use { String(it.readNBytes(8), 4, 4, Charsets.US_ASCII) })
+            println("Completed audio bytes=${file.length()} durationSeconds=${sources.hit.seconds}")
+        } catch (e: Exception) { Assert.fail("Audio: ${classify(e)} (${e.javaClass.simpleName})") }
+    }
+
     @Test fun catalog() {
         val id = System.getenv("FREEOFY_VIDEO_ID")
         Assume.assumeTrue(!id.isNullOrEmpty())

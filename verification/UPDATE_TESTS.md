@@ -1,3 +1,14 @@
+# Repeating the 0.1.4 checks
+
+Use the same disposable profile and folder as in 0.1.3. Upgrade from build 5 to build 6. Run the five tests below with the 0.1.4 test APK. For the additional interrupted-source test, generate the ten-minute AAC fixture from the local media benchmark and use a disposable Android guest where the app can read that fixture.
+
+```sh
+adb push long011.m4a /data/local/tmp/long011.m4a
+adb shell am instrument -w -r -e fixture synthetic -e class org.freeofy.player.UpdateTest#refreshMidSong org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+The service sees two valid blocks followed by HTTP 410. It must request a fresh source, save exactly one complete file and match the source digest and duration. This is an offline test. For an authorized online sample, set FREEOFY_VIDEO_ID to the public fixture in DEVICE_TESTS.md and run `./gradlew :app:testDebugUnitTest --tests '*LiveTest.audioOnly' --rerun-tasks`. The live test covers lookup and transfer only.
+
 # Repeating the 0.1.3 checks
 
 Install 0.1.2 in a disposable profile, place the synthetic tone in Download/FreeofyTest and choose that folder in Library. Update in place with 0.1.3 and install its matching test APK. Leave the queue empty and use the five-test command below. The updated parallelImport test requires three searches and three audio lookups to overlap before their respective barriers open. It then pauses and resumes the batch, checks six unique files directly under Audio, and verifies the original metadata for six songs with identical titles. The legacyReimport test checks album recovery without replacing an existing asset or edit.

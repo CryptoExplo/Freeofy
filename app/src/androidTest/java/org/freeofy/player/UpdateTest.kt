@@ -11,6 +11,10 @@ import androidx.test.uiautomator.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.*
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -255,6 +259,58 @@ class UpdateTest {
             verify(updated)
             Assert.assertNull(dao.next())
             report("Replace match committed a new asset to all three occurrences and survived another import.")
+        } finally { DownloadService.testProvider = null }
+    }
+
+    // Offline exercise of the foreground service, HTTP block assembly and SAF commit.
+    // The first source goes away after two blocks, as in the live regression.
+    @Test fun refreshMidSong() {
+        fixture()
+        val source = File("/data/local/tmp/long011.m4a")
+        val bytes = source.readBytes()
+        require(bytes.size > 2 * MEDIA_BLOCK)
+        val initial = dao.allAssets().size
+        val job = Transfer(root = root(), video = false, youtube = "fixture", title = "Refresh", artist = "Synthetic")
+        var resolutions = 0
+        var blocks = 0
+        DownloadService.testProvider = object : Provider {
+            override fun search(phrase: String): List<Hit> = error("Already matched")
+            override fun resolve(id: String) = Sources(Hit(id, "Refresh", "Synthetic", 600, null),
+                listOf("source${++resolutions}"), emptyList(), emptyList())
+            override fun transfer(url: String, dest: File, report: (Int) -> Unit) {
+                copyMedia(dest, report) { headers ->
+                    val range = headers.getValue("Range").single().removePrefix("bytes=")
+                    val first = range.substringBefore('-').toInt()
+                    val last = range.substringAfter('-').toInt()
+                    if (first > 0) check(headers["If-Range"] == listOf("\"$url\""))
+                    val response = Response.Builder().protocol(Protocol.HTTP_1_1).message("Fixture")
+                        .request(Request.Builder().url("https://example.invalid/$url").build())
+                    if (url == "source1" && first == 2 * MEDIA_BLOCK.toInt()) {
+                        response.code(410).body(ByteArray(0).toResponseBody()).build()
+                    } else {
+                        blocks++
+                        response.code(206).header("Content-Range", "bytes $range/${bytes.size}")
+                            .header("ETag", "\"$url\"")
+                            .body(bytes.copyOfRange(first, last + 1).toResponseBody()).build()
+                    }
+                }
+            }
+        }
+        try {
+            open()
+            dao.put(job)
+            val start = SystemClock.elapsedRealtime()
+            ctx.startTransfers()
+            waitFor(180) { dao.job(job.id)?.state !in listOf("Queued", "Running") }
+            val done = requireNotNull(dao.job(job.id))
+            Assert.assertEquals(done.reason, "Completed", done.state)
+            Assert.assertEquals(2, resolutions)
+            Assert.assertEquals(initial + 1, dao.allAssets().size)
+            val asset = requireNotNull(dao.asset(requireNotNull(dao.track(done.target!!)!!.asset)))
+            Assert.assertEquals(source.inputStream().digest(), asset.hash)
+            Assert.assertTrue(kotlin.math.abs(asset.duration - 600000L) < 500)
+            Assert.assertNull(done.provisional)
+            report("Recovered after two blocks. $blocks blocks read, ${asset.size} bytes, ${asset.duration} ms, one verified file. Offline elapsed ${SystemClock.elapsedRealtime() - start} ms.")
         } finally { DownloadService.testProvider = null }
     }
 

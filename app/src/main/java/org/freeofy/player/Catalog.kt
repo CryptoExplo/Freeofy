@@ -51,6 +51,8 @@ data class Asset(
 @Dao interface Catalog {
     @Insert(onConflict = OnConflictStrategy.IGNORE) fun insertList(value: Playlist)
     @Query("SELECT COUNT(*) FROM Transfer WHERE target=:id AND state IN ('Running','Queued','Paused')") fun active(id: String): Int
+    @Query("SELECT DISTINCT target FROM Transfer WHERE target IS NOT NULL AND state IN ('Running','Queued','Paused')")
+    fun activeTargets(): List<String>
     @Query("SELECT * FROM Track ORDER BY rowid") fun tracks(): Flow<List<Track>>
     @Query("SELECT * FROM Asset") fun assets(): Flow<List<Asset>>
     @Query("SELECT * FROM Playlist ORDER BY title") fun lists(): Flow<List<Playlist>>

@@ -24,13 +24,7 @@ class RulesTest {
             assertFalse(publicIp(InetAddress.getByName(it)))
         }
     }
-    @Test fun mediaRange() {
-        assertTrue(exactRange(60, 100, 40, "bytes 60-99/100"))
-        assertTrue(exactRange(0, 100, 100, "bytes 0-99/100"))
-        assertFalse(exactRange(60, 100, 40, "bytes 61-99/100"))
-        assertFalse(exactRange(60, 100, 40, "bytes 60-99/101"))
-        assertFalse(exactRange(60, 100, 39, "bytes 60-99/100"))
-        assertFalse(exactRange(0, -1, -1, null))
+    @Test fun socketFailure() {
         assertEquals(Problem.NETWORK, classify(java.net.SocketException()))
     }
     @Test fun storage() {
@@ -156,3 +150,4 @@ class RulesTest {
         assertEquals(5000, rows.last().position)
     }
 }
+

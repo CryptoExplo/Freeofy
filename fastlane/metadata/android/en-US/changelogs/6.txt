@@ -1,0 +1,1 @@
+Faster downloads and music imports. Freeofy skips extra lookups, transfers media in verified blocks, and retries short interruptions. Downloads now distinguishes connection, preparation and library write failures. Use Retry for a failed song or Resume import for a paused batch.

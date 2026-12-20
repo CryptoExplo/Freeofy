@@ -1,0 +1,15 @@
+Public 125 s sample, LiveTest.audioOnly
+resolve ms=1106 bytes=0 KiBps=0
+network ms=773 bytes=2025786 KiBps=2559
+Completed audio bytes=2025786 durationSeconds=125
+
+Longer sample, host JVM
+Long sample: Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film duration=635 lookup ms=238
+network ms=1908 bytes=10271496 KiBps=5256
+complete bytes=10271496 total ms=2153
+
+Reported video, host JVM with one refresh
+Matched official video seconds=348 audio=2 search+resolve ms=2330
+transfer failed attempt=1 progress=18 bytes=1048576
+network ms=2185 bytes=5633473 KiBps=2517
+MP4 header confirmed. progress=100 bytes=5633473 total ms=5476

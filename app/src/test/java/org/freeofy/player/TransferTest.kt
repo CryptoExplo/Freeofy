@@ -25,7 +25,7 @@ class TransferTest {
     }
     @Test fun conditionalResume() {
         var count = 0
-        Youtube.copyStream(file, {}) { headers ->
+        copyMedia(file, {}, 0) { headers ->
             if (++count == 1) reply("abc", 6)
             else {
                 assertEquals(listOf("bytes=3-"), headers["Range"])
@@ -36,8 +36,97 @@ class TransferTest {
         assertEquals("abcdef", file.readText())
         assertEquals(2, count)
     }
+    @Test fun boundedRequestsUseExactOffsetsAndShortFinalBlock() {
+        val bytes = "abcdefghijk"
+        val requests = mutableListOf<String>()
+        val progress = mutableListOf<Int>()
+        copyMedia(file, { progress += it }, 3) { h ->
+            val start = 3 * requests.size
+            val end = minOf(start + 2, bytes.lastIndex)
+            requests += h.getValue("Range").single()
+            if (start == 0) assertNull(h["If-Range"]) else assertEquals(listOf("\"original\""), h["If-Range"])
+            reply(bytes.substring(start, end + 1), (end + 1 - start).toLong(), range = "bytes $start-$end/11")
+        }
+        assertEquals(listOf("bytes=0-2","bytes=3-5","bytes=6-8","bytes=9-10"), requests)
+        assertEquals(bytes, file.readText())
+        assertEquals(listOf(27,54,81,100), progress)
+    }
+    @Test fun retryKeepsOnlyVerifiedPrefix() {
+        var calls = 0
+        copyMedia(file, {}, 4) { h ->
+            when (++calls) {
+                1 -> reply("ab", 4, range = "bytes 0-3/6")
+                2 -> throw java.net.SocketTimeoutException()
+                else -> {
+                    assertEquals(listOf("bytes=2-5"), h["Range"])
+                    reply("cdef", 4, range = "bytes 2-5/6")
+                }
+            }
+        }
+        assertEquals(3, calls)
+        assertEquals("abcdef", file.readText())
+    }
+    @Test fun unsupportedRangesAndWeakValidatorsFallBackToSingleBody() {
+        for (first in listOf(reply("abc", 3, "W/\"weak\"", "bytes 0-2/6"),
+            reply("", 0).newBuilder().code(416).build())) {
+            var calls = 0
+            copyMedia(file, {}, 3) { h ->
+                if (++calls == 1) first else {
+                    assertTrue(h.isEmpty())
+                    reply("uvwxyz", 6)
+                }
+            }
+            assertEquals(2, calls)
+            assertEquals("uvwxyz", file.readText())
+        }
+    }
+    @Test fun invalidRangeOrResourceCannotBeAppended() {
+        val second = reply("def", 3, range = "bytes 3-5/6")
+        val other = Request.Builder().url("https://example.invalid/other").build()
+        for (bad in listOf(second.newBuilder().request(other).build(),
+            reply("def", 3, range = "bytes 3-5/7"),
+            reply("def", 3, range = "bytes 2-4/6"),
+            reply("def", 3, "\"changed\"", "bytes 3-5/6"),
+            reply("de", 2, range = "bytes 3-4/6"))) {
+            var calls = 0
+            assertThrows(Failure::class.java) {
+                copyMedia(file, {}, 3) {
+                    if (++calls == 1) reply("abc", 3, range = "bytes 0-2/6") else bad
+                }
+            }
+            assertEquals("abc", file.readText())
+        }
+    }
+    @Test fun rangeIgnoredMidTransferReplacesPrefix() {
+        var calls = 0
+        copyMedia(file, {}, 3) {
+            if (++calls == 1) reply("abc", 3, range = "bytes 0-2/6") else reply("new file", 8)
+        }
+        assertEquals("new file", file.readText())
+    }
+    @Test fun retryBudgetAndRateLimit() {
+        for ((status, count) in listOf(429 to 1, 503 to 3, 403 to 1)) {
+            var calls = 0
+            val error = assertThrows(Failure::class.java) {
+                copyMedia(file, {}) { calls++; reply("", 0).newBuilder().code(status).build() }
+            }
+            assertEquals(count, calls)
+            assertEquals(when (status) {
+                429 -> Problem.LIMIT
+                503 -> Problem.SERVER
+                else -> Problem.UNAVAILABLE
+            }, error.problem)
+        }
+    }
+    @Test fun errorsKeepSpecificCausesAndStages() {
+        assertEquals(Problem.SAVE, classify(IllegalArgumentException(), Problem.SAVE))
+        assertEquals(Problem.SPACE, classify(java.io.IOException("ENOSPC"), Problem.SAVE))
+        assertEquals(Problem.LIMIT, classify(Failure(Problem.LIMIT), Problem.NETWORK))
+        assertEquals(Problem.NETWORK, classify(java.io.InterruptedIOException()))
+        assertEquals(Problem.PREPARE, classify(IllegalStateException(), Problem.PREPARE))
+    }
     @Test fun completeFallbackOverwritesPrefix() {
-        Youtube.copyStream(file, {}) { headers ->
+        copyMedia(file, {}, 0) { headers ->
             if (headers.isEmpty()) reply("abc", 6) else reply("new-data", 8, "\"new\"")
         }
         assertEquals("new-data", file.readText())
@@ -46,22 +135,23 @@ class TransferTest {
         for (answer in listOf(reply("def", 3, "\"new\"", "bytes 3-5/6"),
             reply("def", 3, range = "bytes 2-4/6"), reply("def", 3, range = "bytes 3-5/7"))) {
             assertThrows(Failure::class.java) {
-                Youtube.copyStream(file, {}) { if (it.isEmpty()) reply("abc", 6) else answer }
+                copyMedia(file, {}, 0) { if (it.isEmpty()) reply("abc", 6) else answer }
             }
             assertEquals("abc", file.readText())
         }
         var calls = 0
         assertThrows(Failure::class.java) {
-            Youtube.copyStream(file, {}) { calls++; reply("abc", 6, "W/\"weak\"") }
+            copyMedia(file, {}, 0) { calls++; reply("abc", 6, "W/\"weak\"") }
         }
         assertEquals(1, calls)
     }
     @Test fun cancellationDoesNotRestart() {
         var calls = 0
         val failure = assertThrows(Failure::class.java) {
-            Youtube.copyStream(file, { throw Failure(Problem.INTERRUPTED) }) { calls++; reply("abc", 6) }
+            copyMedia(file, { throw Failure(Problem.INTERRUPTED) }) { calls++; reply("abc", 6) }
         }
         assertEquals(Problem.INTERRUPTED, failure.problem)
         assertEquals(1, calls)
     }
 }
+

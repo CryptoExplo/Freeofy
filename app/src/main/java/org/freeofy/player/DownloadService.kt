@@ -20,6 +20,16 @@ fun Context.startTransfers() {
 internal fun mediaProvider(): Provider =
     if (BuildConfig.DEBUG) DownloadService.testProvider ?: Youtube else Youtube
 
+internal inline fun <T> during(stage: Problem, action: () -> T): T = try {
+    action()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Failure) {
+    throw e
+} catch (e: Exception) {
+    throw Failure(classify(e, stage)).apply { initCause(e) }
+}
+
 class DownloadService : Service() {
     companion object {
         // In-process instrumentation may substitute a local fixture. No IPC or URL override.
@@ -176,16 +186,22 @@ class DownloadService : Service() {
                     val aac = sources.audio.firstOrNull()
                     progress(1)
                     val prepared = if (job.video && combined != null) {
-                        provider.transfer(combined, output) { progress(1 + it * 73 / 100) }
+                        during(Problem.NETWORK) {
+                            provider.transfer(combined, output) { progress(1 + it * 73 / 100) }
+                        }
                         output
                     } else {
-                        provider.transfer(aac ?: combined ?: throw Failure(Problem.FORMAT), audio) {
-                            progress(1 + if (job.video) it * 18 / 100 else it * 73 / 100)
+                        during(Problem.NETWORK) {
+                            provider.transfer(aac ?: combined ?: throw Failure(Problem.FORMAT), audio) {
+                                progress(1 + if (job.video) it * 18 / 100 else it * 73 / 100)
+                            }
                         }
                         if (job.video) {
                             check(true)
-                            provider.transfer(sources.picture.firstOrNull() ?: throw Failure(Problem.FORMAT), video) {
-                                progress(19 + it * 55 / 100)
+                            during(Problem.NETWORK) {
+                                provider.transfer(sources.picture.firstOrNull() ?: throw Failure(Problem.FORMAT), video) {
+                                    progress(19 + it * 55 / 100)
+                                }
                             }
                         }
                         check(true)
@@ -193,8 +209,10 @@ class DownloadService : Service() {
                         if (!job.video && aac != null && timed("probe", audio) { Containers.canCopyAudio(audio) }) audio
                         else {
                             if (scratch.usableSpace < audio.length() + video.length() + 8388608L) throw Failure(Problem.SPACE)
-                            timed("mux", output) {
-                                Containers.mux(audio, video.takeIf { job.video }, output) { progress(75 + it / 10) }
+                            during(Problem.PREPARE) {
+                                timed("mux", output) {
+                                    Containers.mux(audio, video.takeIf { job.video }, output) { progress(75 + it / 10) }
+                                }
                             }
                             output
                         }
@@ -211,13 +229,15 @@ class DownloadService : Service() {
                     val track = previous?.copy(art = art ?: previous.art)
                         ?: Track(video = job.video, title = hit.title, artist = hit.artist, art = art)
                     val ext = if (job.video) "mp4" else "m4a"
-                    library.publish(job.root, prepared, track, ext, if (job.video) "video/mp4" else "audio/mp4",
-                        job.copy(youtube = id), ::progress, ::check)
+                    during(Problem.SAVE) {
+                        library.publish(job.root, prepared, track, ext, if (job.video) "video/mp4" else "audio/mp4",
+                            job.copy(youtube = id), ::progress, ::check)
+                    }
                     return@coroutineScope
                 } catch (e: Failure) {
                     if (attempt > 0 || e.problem != Problem.UNAVAILABLE) throw e
-                    delay(1500)
                     check(true)
+                    progress(0)
                     sources = resolve()
                 }
             }

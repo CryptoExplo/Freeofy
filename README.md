@@ -1,10 +1,14 @@
-# Freeofy 0.1.3 for Android
+# Freeofy 0.1.4 for Android
 
 Freeofy opens on a local audio and video library. It runs without the Play Store, Google Play Services, an account, or a Freeofy server. The YouTube features require internet access. This is a development build. See [device evidence and open gates](verification/REPORT.md), [privacy](PRIVACY.md), and [source and license notes](NOTICE.md).
 
-## Update from 0.1.0 through 0.1.2
+## Update from 0.1.0 through 0.1.3
 
-Open **Freeofy-0.1.3-debug.apk** (build 5) in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. The 0.1.1 and 0.1.2 database schema is unchanged. Upgrading from 0.1.0 adds a Spotify identity table. No new permissions are required.
+Open **Freeofy-0.1.4-debug.apk** (build 6) in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. The database schema is unchanged since 0.1.1. Upgrading from 0.1.0 adds a Spotify identity table. No new permissions are required.
+
+After updating, use **Downloads → Retry** on a failed song. For paused imports, use **Resume import**. Completed songs stay in place. You do not need to reselect your export.
+
+Freeofy now skips the extra web metadata and recommendation requests when locating streams. It requests media in 512 KiB blocks, checks each range and file validator, and can use a single full response when ranges are unsupported. Temporary read failures have a limited retry budget. Media preparation and saving errors have separate messages. Import setup reads active transfers once per batch.
 
 New songs are saved directly in **Audio** inside your selected library. A short unique suffix keeps same-title songs separate. Existing files stay where they are and rescans still include nested folders. Video storage is unchanged. Use the Library sort button to cycle through Title, Artist, Added and Album, or type an album name in Find in library. Freeofy reads album tags and recognizes Album, Album Name and Album Title columns, Spotify album fields and Apple XML Album. Reimporting a matching export can fill missing albums without downloading completed songs again.
 
@@ -44,7 +48,7 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.3, code 5. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.4, code 6. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
 
 ## Migration formats
 
