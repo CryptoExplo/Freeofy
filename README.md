@@ -1,4 +1,17 @@
-# Freeofy for Android
+# Freeofy
+
+Play music and videos from a folder you choose. A fresh installation starts empty. No account is required.
+
+## Download Freeofy Desktop 0.1.0
+
+| Platform | Download | How to start |
+| --- | --- | --- |
+| Windows 10 or 11, x64 | [Freeofy for Windows (.zip)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.1.0/Freeofy-Windows-x64.zip) | Choose **Extract All**, then open **Freeofy.exe** inside the Freeofy folder. |
+| Linux, x86-64 | [Freeofy for Linux (.tar.gz)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.1.0/Freeofy-Linux-x64.tar.gz) | Extract the archive, then run `./Freeofy/Freeofy` from the extraction directory. |
+
+Both archives are portable and unsigned. Keep the extracted files together. [Desktop release and SHA-256 checksums](https://github.com/CryptoExplo/Freeofy/releases/tag/desktop-v0.1.0) · [System requirements and build instructions](desktop/README.md)
+
+Desktop supports local audio and video, search, albums, playlists, favorites and a queue. To bring over your Android library, copy the entire media folder, select it in Freeofy Desktop and use **Import backup** with your Android JSON export. Paths must match exactly. YouTube downloads and music service migration are currently Android features. Phone pairing and automatic sync are still planned.
 
 ## [Download Freeofy for Android (APK)](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk)
 
@@ -8,9 +21,9 @@ Open **Freeofy.apk** on your Android device and follow the installation prompts.
 
 [Release notes and checksum](https://github.com/CryptoExplo/Freeofy/releases/latest) · [All releases](https://github.com/CryptoExplo/Freeofy/releases) · [Privacy](PRIVACY.md) · [License](LICENSE)
 
-Only Android is supported. GitHub's source code ZIP and tar.gz files are for developers.
+Choose a download above to run the app. GitHub's “Source code” archives are for developers.
 
-## Freeofy 0.1.13
+## Freeofy for Android 0.1.13
 
 Play local music and videos, organize albums and playlists, and search YouTube when online. In **Settings → About Freeofy**, read the license offline or open the source for your version. The appearance preview uses generic labels.
 
@@ -85,7 +98,7 @@ Tap a track to play, tap the mini-player for the queue, or use the row menu for 
 
 **Search** accepts words and HTTPS YouTube links, including individual watch links with playlist parameters. Saving queues AAC/M4A, Opus or Vorbis in WebM, or H.264/AAC MP4 in the chosen tree. The Android foreground service overlaps up to three audio transfers from one import on unmetered Wi-Fi. Individual saves and videos run one at a time. Pause or cancel in Downloads. Retry starts that item again. The progress indicator includes preparation and destination verification. Verified, seekable audio-only AAC in MP4 can be copied without remuxing. Combined files and separate video streams keep their original samples when muxed. Debug builds log local stage times, byte counts and throughput under FreeofyTiming. No cookies supplied by users, remote resolver, runtime code installation or extractor self-update. Only use media and services you are authorized to access and save. The release still needs terms and F-Droid review.
 
-## Command line build
+## Android command line build
 
 Use an OpenJDK 21 distribution, Android platform 37.0, Build Tools 36.0.0 and current platform tools. No NDK is required for Freeofy code. Install these packages using Android's SDK manager under the applicable terms. Set JAVA_HOME and ANDROID_HOME. The wrapper uses Gradle 9.4.1 with SHA-256 verification. AGP 9.2.1 targets SDK 37, minimum 26, Kotlin 2.2.21. The extractor Java module compiles for Java 17. The version catalog, app/gradle.lockfile and extractor source pins are checked in. A new build needs Google Maven, Maven Central, the Gradle distribution and plugin repositories. The app itself does not require Google Play. Gradle rejects Play, Play Services and Firebase dependency groups.
 
@@ -129,4 +142,4 @@ The preview explains network and storage implications. One query uses each origi
 
 Freeofy is open source under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`) starting with 0.1.13. Earlier versions remain under GPL-3.0-or-later. See [third-party notices](NOTICE.md) and [the development plan](DEVELOPMENT_PLAN.md).
 
-The Android app has no camera, pairing or desktop sync UI. QR pairing and local network synchronization are deferred to the desktop companion.
+The Android and desktop apps currently share library information through manual backup import. Neither app offers QR pairing or local network synchronization yet.

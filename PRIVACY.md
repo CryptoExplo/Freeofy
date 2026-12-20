@@ -1,5 +1,11 @@
 # Freeofy privacy
 
+## Windows and Linux
+
+Freeofy Desktop scans a folder you select and keeps the folder location, playlists, favorites and imported metadata in your local application profile. It reads your files in place. An Android backup import matches the relative paths in the JSON to files in that folder. Playback, search and import work offline. Opening **View source** launches GitHub in your default browser. The app has no analytics or account service. See the [desktop guide](desktop/README.md) for profile locations.
+
+## Android
+
 A fresh installation has an empty library and no preset user profile. Freeofy needs no account, developer backend, tracking SDK, ads or analytics. The library, player queue, favorites, migration rows, Spotify identity links, appearance preferences, transfer records, artwork and edits live in the app's local storage. The system folder picker grants access to the directory you select. Reselect the folder if the grant or card disappears. No general storage, camera or device pairing permission is requested.
 
 Playback of a local file does not invoke the YouTube adapter. Use a local document provider for offline use. A network-backed document provider may contact its own servers independently of Freeofy.
