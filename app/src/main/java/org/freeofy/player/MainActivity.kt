@@ -191,7 +191,21 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
         }
     }
     val notification = rememberLauncherForActivityResult(RequestPermission()) {}
+    var scanning by remember(root) { mutableStateOf(false) }
+    var scanRequested by remember(root) { mutableStateOf(false) }
+    val cameraPermission = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+        if (granted) scanning = true else message("Camera access is needed to scan. You can still use Pair desktop.")
+    }
+    if (scanning) ScanDesktop(ctx, { scanning = false }) { qr ->
+        scanning = false
+        syncStatus = "Connecting to desktop…"
+        invitation = PairCode(qr.key, android.os.SystemClock.elapsedRealtime(), qr)
+    }
     fun enableSync() {
+        if (scanRequested) {
+            cameraPermission.launch(android.Manifest.permission.CAMERA)
+            return
+        }
         if (root != null && desktopCount < MAX_DESKTOPS) {
             syncStatus = "Starting pairing…"
             invitation = newPairCode()
@@ -199,6 +213,12 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     }
     val localNetwork = rememberLauncherForActivityResult(RequestPermission()) { granted ->
         if (granted) enableSync() else message("Local network access is needed for desktop sync.")
+    }
+    fun startPairing(scan: Boolean) {
+        scanRequested = scan
+        if (android.os.Build.VERSION.SDK_INT >= 37)
+            localNetwork.launch(android.Manifest.permission.ACCESS_LOCAL_NETWORK)
+        else enableSync()
     }
     fun enqueue(data: String, folder: String) {
         if (android.os.Build.VERSION.SDK_INT >= 33) notification.launch(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -577,7 +597,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                         TextButton({ export.launch("Freeofy.json") }) { Text("Back up albums, playlists and favorites") }
                         TextButton({ restore.launch(arrayOf("*/*")) }) { Text("Restore JSON backup") }
                         Text("Desktop sync", color = Accent)
-                        Text("Automatically copy media and sync favorites both ways while Freeofy is open on this Wi-Fi. Files are never deleted.", color = Muted)
+                        Text("Automatically copy media and sync favorites both ways while Freeofy is open on this Wi-Fi. Desktop also imports your playlists and albums. Files are never deleted.", color = Muted)
                         if (syncOn) {
                             Text(syncStatus)
                             if (desktopCount > 0) Text("Paired computers · $desktopCount", color = Muted)
@@ -585,11 +605,12 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                         if (invitation != null) {
                             TextButton({ invitation = null }) { Text("Stop pairing") }
                         } else {
-                            if (desktopCount < MAX_DESKTOPS) TextButton({
-                                if (android.os.Build.VERSION.SDK_INT >= 37)
-                                    localNetwork.launch(android.Manifest.permission.ACCESS_LOCAL_NETWORK)
-                                else enableSync()
-                            }) { Text(if (desktopCount == 0) "Pair desktop" else "Pair another desktop") }
+                            if (desktopCount < MAX_DESKTOPS) {
+                                TextButton({ startPairing(true) }) { Text("Scan desktop QR code") }
+                                TextButton({ startPairing(false) }) {
+                                    Text(if (desktopCount == 0) "Pair desktop" else "Pair another desktop")
+                                }
+                            }
                             if (desktopCount > 0) TextButton({
                                 work { ctx.settings.edit { it.remove(syncPeers); it.remove(syncRoot) } }
                             }) {

@@ -28,7 +28,7 @@ private val formats = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "
 private const val MAX_SYNC_FILE = 16L * 1024 * 1024 * 1024
 
 // Keep invitations in memory. Known desktops can reconnect without consuming a new code.
-internal class PairCode(val code: String, private val issued: Long) {
+internal class PairCode(val code: String, private val issued: Long, val qr: DesktopQr? = null) {
     private var remaining = 5
     @Synchronized fun active(now: Long) = remaining > 0 && now - issued in 0 until 300000L
     @Synchronized fun claim(candidate: String, now: Long): Boolean {
@@ -65,7 +65,7 @@ private fun identity(): Pair<SSLContext, String> {
         override fun getServerAliases(type: String?, issuers: Array<out Principal>?) = arrayOf(KEY)
     }
     val tls = SSLContext.getInstance("TLS").apply { init(arrayOf(manager), null, null) }
-    val fingerprint = certificate.encoded.inputStream().digest().take(16).uppercase().chunked(4).joinToString(" ")
+    val fingerprint = certificate.encoded.inputStream().digest().uppercase()
     return tls to fingerprint
 }
 
@@ -121,8 +121,15 @@ internal class PhoneSync(private val ctx: Context, private val root: String,
                         status("Pairing expired. Stop pairing and start again.")
                         return
                     }
-                    status(if (invite == null) message else
-                        "Enter $host and code ${invite.code} on your computer within 5 minutes.\nConfirm this fingerprint on the computer\n$fingerprint")
+                    val qr = invite?.qr
+                    if (qr != null) {
+                        status("Waiting for desktop… Check Phone sync on the computer.")
+                        qr.announce(address, fingerprint)
+                    } else {
+                        val short = fingerprint.take(16).chunked(4).joinToString(" ")
+                        status(if (invite == null) message else
+                            "Enter $host and code ${invite.code} on your computer within 5 minutes.\nConfirm this fingerprint on the computer\n$short")
+                    }
                     val socket = try { listener.accept() as SSLSocket } catch (_: SocketTimeoutException) { continue }
                     client = socket
                     socket.use session@{
@@ -165,9 +172,11 @@ internal class PhoneSync(private val ctx: Context, private val root: String,
     }
 
     private suspend fun exchange(input: DataInputStream, output: DataOutputStream, peer: String) {
-        val songs = dao.allTracks().associateBy { it.asset }
-        val assets = dao.allAssets().filter { it.present && it.root == root && it.id in songs &&
-            it.size in 1..MAX_SYNC_FILE && it.format.lowercase() in formats }.associateBy { it.hash }
+        val tracks = dao.allTracks()
+        val songs = tracks.associateBy { it.asset }
+        val eligible = dao.allAssets().filter { it.present && it.root == root && it.id in songs &&
+            it.size in 1..MAX_SYNC_FILE && it.format.lowercase() in formats }
+        val assets = eligible.associateBy { it.hash }
         val ids = assets.mapValues { songs.getValue(it.value.id).id }.toMutableMap()
         val stars = dao.favorites().first().toSet()
         val items = JSONArray()
@@ -177,7 +186,7 @@ internal class PhoneSync(private val ctx: Context, private val root: String,
                 .put("title", song.name.take(256)).put("artist", song.by.take(256))
                 .put("video", song.video).put("favorite", song.id in stars))
         }
-        output.send(JSONObject().put("items", items))
+        output.send(JSONObject().put("items", items).put("collections", true))
         while (true) {
             val request = input.message()
             currentCoroutineContext().ensureActive()
@@ -210,6 +219,29 @@ internal class PhoneSync(private val ctx: Context, private val root: String,
                             request.getString("artist").take(256))
                         ids[hash] = track.id
                     } finally { stage.delete() }
+                }
+                "collections" -> {
+                    // Several logical songs can use the same physical asset.
+                    val hashes = eligible.associate { it.id to it.hash }
+                    val byTrack = tracks.mapNotNull { t -> hashes[t.asset]?.let { t.id to it } }.toMap()
+                    val available = tracks.filter { it.id in byTrack }
+                    val memberships = dao.entries().first().groupBy { it.playlist }
+                    val lists = JSONArray()
+                    val albums = JSONArray()
+                    fun append(target: JSONArray, id: String, name: String, members: List<String>) {
+                        val matched = members.mapNotNull { byTrack[it] }
+                        if (matched.isNotEmpty()) target.put(JSONObject().put("id", id)
+                            .put("name", name.take(2048)).put("tracks", JSONArray(matched)))
+                    }
+                    for (list in dao.lists().first()) {
+                        append(lists, list.id, list.title, memberships[list.id].orEmpty().map { it.track })
+                    }
+                    for (album in libraryAlbums(available, dao.customAlbums().first(), dao.albumEntries().first())) {
+                        val name = listOf(album.title, album.artist).filter { it.isNotBlank() }.joinToString(" · ")
+                        append(albums, album.id, name, album.tracks.map { it.id })
+                    }
+                    output.send(JSONObject().put("playlists", lists).put("albums", albums))
+                    continue
                 }
                 "favorites" -> {
                     val add = request.getJSONArray("add")

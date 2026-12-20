@@ -19,8 +19,8 @@ android {
         applicationId = "org.freeofy.player"
         minSdk = 26
         targetSdk = 37
-        versionCode = 16
-        versionName = "0.1.14"
+        versionCode = 17
+        versionName = "0.1.15"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
@@ -68,6 +68,7 @@ dependencies {
     implementation(libs.session)
     implementation(libs.video)
     implementation(libs.okhttp)
+    implementation(libs.zxing)
     coreLibraryDesugaring(libs.desugar)
     testImplementation(libs.junit)
     androidTestImplementation(libs.runner)

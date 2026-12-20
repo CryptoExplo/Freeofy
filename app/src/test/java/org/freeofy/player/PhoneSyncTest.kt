@@ -6,6 +6,17 @@ import org.junit.Test
 import java.io.*
 
 class PhoneSyncTest {
+    @Test fun desktopQrIsPrivateAndMatchesDesktopProof() {
+        val key = "b".repeat(64)
+        val pin = "A".repeat(64)
+        val qr = parseDesktopQr("Freeofy1|192.168.1.5,10.0.2.2|$key")!!
+        assertEquals(2, qr.addresses.size)
+        assertEquals("$pin.d31f672d0c8655cdeb73510dd349a0e88d1f73dc0952186539c7ccb179b583ba", qr.response(pin))
+        for (host in listOf("my.host", "127.0.0.1", "10.256.2.3", "172.32.1.1", "10.0.0.01", "8.8.8.8"))
+            assertNull(parseDesktopQr("Freeofy1|$host|$key"))
+        assertNull(parseDesktopQr("Freeofy1|10.0.2.3|1234"))
+    }
+
     @Test fun separatePairingCodesExpireAndCannotBeReused() {
         val first = PairCode("12345678", 1000)
         assertTrue(first.claim("12345678", 1001))

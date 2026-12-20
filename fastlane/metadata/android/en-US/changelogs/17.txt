@@ -1,0 +1,1 @@
+Scan the QR code in Freeofy Desktop 0.3.0 from Settings to pair on your local network. Manual pairing is still available. Desktop imports playlists and albums in order, including songs you already synced. Open both apps and choose Sync now to update a paired computer.

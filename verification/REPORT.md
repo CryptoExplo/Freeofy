@@ -1,19 +1,13 @@
-# Freeofy 0.1.14 for Android
+# Freeofy 0.1.15 for Android
 
-Build 16 adds optional desktop pairing to the public package `org.freeofy.player`. It supports Android 8.0 and newer. The Room schema stays at version 3. See the [previous report](REPORT-0.1.13.md) for build 15.
+Build 17 adds QR pairing and sends ordered playlist and album memberships to Desktop 0.3.0. The package remains `org.freeofy.player` with Room schema 3. See the [previous report](REPORT-0.1.14.md) for build 16.
 
-## Build and package
+## Release checks
 
-- Built the debug, instrumentation and release APKs offline with the project's Gradle wrapper. The unit suite passed 54 tests. Four opt-in live tests were skipped. Lint found zero errors and five storage warnings.
-- Verified 377 vendored source files against the pinned archives and checked the release dependency graph. The APK asset and license checks passed. The synthetic test media and CSV are excluded from the app.
-- Verified APK signatures, alignment, package ID, version, ABI list and signing certificate against the previous public APK. The APK contains arm64-v8a, armeabi-v7a, x86 and x86_64 libraries.
-- The new local network permission is requested for pairing on Android 17 and newer. A fresh installation has no pairing credentials or configured library.
+- Completed a clean offline build of debug, instrumentation and release APKs. The unit suite passed 55 tests and skipped four opt-in live tests. Offline lint reported zero errors and five storage warnings.
+- Checked the locked release runtime graph and verified 377 vendored source files against pinned archives. APK asset and license checks passed.
+- Checked APK alignment, package, version and all four supported ABIs. Verified the production signing certificate against the public 0.1.14 download.
+- Decoded a synthetic desktop QR matrix with ZXing Core. Android and desktop tests used the same fingerprint authentication vector. Tests covered invalid addresses, expired and reused manual codes and altered QR responses.
+- Desktop tests covered new and already synced files, repeated playlist entries, album order, unchanged repeat syncs, renamed backup paths and desktop playlist edits. Windows and Linux launch tests passed with isolated profiles. Windows also opened and canceled a QR invitation. Both public desktop archive checksums matched.
 
-## Upgrade and sync checks
-
-
-- In an Android 9 x86_64 virtual machine, installed the public 0.1.13 APK, selected a folder with a synthetic WAV file, then installed the signed 0.1.14 update over it. The folder and track remained available.
-- Paired two independent desktop profiles using separate codes. The phone rejected reuse of the first code. The first profile sent a synthetic M4A and received the WAV. An immediate reconnect transferred nothing. The second profile received both tracks and the favorite. SHA-256 hashes matched on all three copies. Clearing the favorite on the second profile propagated to the first.
-- Restarted the Android app and confirmed both profiles reconnected without pairing again or retransferring files. **Unlink both desktops** closed the sync port and left the media intact.
-
-The integration check used the shared Node.js sync module from Desktop 0.2.0, compared against both published Windows and Linux packages, with a forwarded TCP port to the virtual machine. It did not exercise the desktop interfaces, physical devices, or the Android 17 permission dialog.
+The instrumentation APK was built but was not run on a device. Camera capture, Android permission prompts and end-to-end pairing on a physical phone remain untested for this release.

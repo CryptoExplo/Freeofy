@@ -15,6 +15,7 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 protobuf = { id = "com.google.protobuf", version = "0.10.1" }
 
 [libraries]
+zxing = { module = "com.google.zxing:core", version = "3.5.3" }
 activity = { module = "androidx.activity:activity-compose", version = "1.12.4" }
 compose-bom = { module = "androidx.compose:compose-bom", version = "2026.03.00" }
 material = { module = "androidx.compose.material3:material3" }

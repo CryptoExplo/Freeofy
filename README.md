@@ -2,19 +2,19 @@
 
 Play music and videos from a folder you choose. A fresh installation starts empty. No account is required.
 
-## Download Freeofy Desktop 0.2.0
+## Download Freeofy Desktop 0.3.0
 
 | Platform | Download | How to start |
 | --- | --- | --- |
-| Windows 10 or 11, x64 | [Freeofy for Windows (.zip)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.2.0/Freeofy-Windows-x64.zip) | Choose **Extract All**, then open **Freeofy.exe** inside the Freeofy folder. |
-| Linux, x86-64 | [Freeofy for Linux (.tar.gz)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.2.0/Freeofy-Linux-x64.tar.gz) | Extract the archive, then run `./Freeofy/Freeofy` from the extraction directory. |
+| Windows 10 or 11, x64 | [Freeofy for Windows (.zip)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.3.0/Freeofy-Windows-x64.zip) | Choose **Extract All**, then open **Freeofy.exe** inside the Freeofy folder. |
+| Linux, x86-64 | [Freeofy for Linux (.tar.gz)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.3.0/Freeofy-Linux-x64.tar.gz) | Extract the archive, then run `./Freeofy/Freeofy` from the extraction directory. |
 
-Both archives are portable and unsigned. Extract updates into a new folder and keep the files together. [Desktop release and SHA-256 checksums](https://github.com/CryptoExplo/Freeofy/releases/tag/desktop-v0.2.0) · [System requirements and build instructions](desktop/README.md)
+Both archives are portable and unsigned. Extract updates into a new folder and keep the files together. [Desktop release and SHA-256 checksums](https://github.com/CryptoExplo/Freeofy/releases/tag/desktop-v0.3.0) · [System requirements and build instructions](desktop/README.md)
 
-Open **About Freeofy** to confirm version 0.2.0. Choose a library folder to enable **YouTube** and **Phone sync** below **Queue** in the left sidebar.
+Open **About Freeofy** to confirm version 0.3.0. Choose a library folder to enable **Search YouTube**, **Downloads** and **Phone sync** in the left sidebar. Open the queue from the button beside the playing song.
 
 - [YouTube downloads](desktop/README.md#youtube-downloads) require yt-dlp and Deno or Node.js. Search or paste a video link to save audio or video.
-- [Automatic two-way sync](desktop/README.md#automatic-phone-sync) copies media and syncs favorites with Android 0.1.14 or newer. Open **Settings → Pair desktop** on your phone.
+- [Automatic two-way sync](desktop/README.md#automatic-phone-sync) copies media and syncs favorites. Update Android to 0.1.15 for QR pairing and playlist and album imports.
 
 ## [Download Freeofy for Android (APK)](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk)
 
@@ -26,23 +26,23 @@ Open **Freeofy.apk** on your Android device and follow the installation prompts.
 
 Choose a download above to run the app. GitHub's “Source code” archives are for developers.
 
-## Freeofy for Android 0.1.14
+## Freeofy for Android 0.1.15
 
 Play local music and videos, organize albums and playlists, and search YouTube when online. In **Settings → About Freeofy**, read the license offline or open the source for your version. The appearance preview uses generic labels.
 
 ### Pair your phone with Windows and Linux
 
-1. Install the update over the public Android app. Choose a library folder on the phone and in Freeofy Desktop 0.2.0. Connect both devices to the same private network.
-2. On Android, open **Settings → Pair desktop**. Allow local network access if prompted. On the computer, open **Phone sync** below **Queue** and enter the phone address and eight-digit code within five minutes.
-3. Compare all four fingerprint groups on the two screens. If they match, confirm on the computer, review the file counts and sizes, and choose **Start sync**. For a second computer, choose **Pair another desktop** on Android and repeat with its new code.
+1. Update both apps, choose a library folder on each device and join the same private network. Already paired? Keep Freeofy visible on your phone and choose **Phone sync → Sync now** on your computer. This imports playlists and albums even if the songs arrived in an earlier version.
+2. For a new pairing, open **Phone sync → Show QR code** on the computer. In Freeofy on Android, open **Settings → Scan desktop QR code**. Allow camera and local network access when asked, then scan your computer’s code. Review the transfer sizes and choose **Start sync** on the computer.
+3. You can pair a second computer the same way. For manual pairing, choose **Settings → Pair desktop** or **Pair another desktop** and enter the address and code in **Phone sync**. Check all four fingerprint groups before confirming.
 
-Keep Freeofy visible on the phone and running on each computer. Each desktop checks about every 45 seconds while idle. New media and favorite changes can travel between both computers through the phone. Files are never deleted by sync, so removing a file on one device can cause it to return. Playlists and custom albums stay local. To stop, unlink the computers on Android and choose **Forget phone** on each desktop.
+Keep both apps open. Each desktop checks about every 45 seconds while idle. Files and favorites sync both ways. Sync never deletes files, so removing one on a single device can cause it to return. Desktop imports Android playlists and albums in order, including repeated playlist entries. Desktop list edits stay on that computer. To stop, unlink the computers on Android and choose **Forget phone** on each desktop.
 
 ### Coming from a test build?
 
 The public app (`org.freeofy.player`) installs alongside the earlier test app (`org.freeofy.player.debug`). **Keep the old app installed** until you verify your library. Back up albums, playlists and favorites from the old app's Settings, choose the same library folder in the public app, then restore the JSON backup. Keep the media files separately. App-private data and active transfers do not move automatically.
 
-For developers updating the test installation, use a debug APK signed with the same development key. Build 16 keeps database version 3. Android 17 and newer request local network access when you start pairing. See the [verification report](verification/REPORT.md).
+For developers updating the test installation, use a debug APK signed with the same development key. Build 17 keeps database version 3. Android 17 and newer request local network access when you start pairing. See the [verification report](verification/REPORT.md).
 
 ## Albums
 
@@ -131,7 +131,7 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.14, code 16. The public APK is signed separately. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.15, code 17. The public APK is signed separately. No signing key is part of the source tree for distribution.
 
 ## Migration formats
 
@@ -153,4 +153,4 @@ The preview explains network and storage implications. One query uses each origi
 
 Freeofy is open source under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`) starting with 0.1.13. Earlier versions remain under GPL-3.0-or-later. See [third-party notices](NOTICE.md) and [the development plan](DEVELOPMENT_PLAN.md).
 
-Phone sync uses manual code pairing. Albums and playlists can still be imported using an Android JSON backup with an exact copy of the folder tree. Music service migration remains an Android feature.
+Phone sync supports QR and manual pairing. Desktop can also import Android JSON backups by matching paths or SHA-256 hashes. Music service migration remains an Android feature.
