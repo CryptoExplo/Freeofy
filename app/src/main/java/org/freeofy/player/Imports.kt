@@ -10,7 +10,7 @@ import java.util.zip.ZipInputStream
 import javax.xml.parsers.DocumentBuilderFactory
 
 data class SongRow(val provider: String, val title: String, val artist: String, val external: String?,
-                   val list: String?, val position: Int, val origin: String) {
+                   val list: String?, val position: Int, val origin: String, val album: String = "") {
     val identity get() = stable((if (provider == "CSV" && spotifyUri(external) != null) "Spotify" else provider) + "/" + (external?.takeIf { it.isNotBlank() }
         ?: listOf(title, artist).joinToString("\u001f") {
             Normalizer.normalize(it, Normalizer.Form.NFKC).lowercase().trim().replace(Regex("\\s+"), " ")
@@ -131,7 +131,8 @@ object Imports {
                         val by = obj.getString("artistName") ?: obj.getString("artist") ?: ""
                         val id = obj.getString("trackUri") ?: obj.getString("uri")
                         if (id != null && !id.startsWith("spotify:track:") && spotifyUri(id) == null) { skipped++; return }
-                        add(SongRow("Spotify", title, by, spotifyUri(id), list, i, origin))
+                        val album = obj.getString("albumName") ?: obj.getString("album")
+                        add(SongRow("Spotify", title, by, spotifyUri(id), list, i, origin, album.orEmpty().trim()))
                     }
                     json.getArray("tracks").filterIsInstance<JsonObject>().forEachIndexed { i, item ->
                         song(item, null, i, "$file/library/$i")
@@ -195,7 +196,8 @@ object Imports {
             val d = node.dict()
             if (d["Podcast"]?.tagName == "true" || d["Video Kind"] != null) return@forEach
             tracks[key] = SongRow("Apple", d["Name"]?.textContent.orEmpty(), d["Artist"]?.textContent.orEmpty(),
-                d["Persistent ID"]?.textContent ?: "$file/$key", null, tracks.size, "$file/$key")
+                d["Persistent ID"]?.textContent ?: "$file/$key", null, tracks.size, "$file/$key",
+                d["Album"]?.textContent.orEmpty().trim())
         }
         val listed = mutableSetOf<String>()
         main["Playlists"]?.elements()?.forEachIndexed { p, node ->
@@ -237,8 +239,14 @@ object Imports {
                     row.provider == "CSV" -> aliases[legacy]?.singleOrNull()?.let { byId[it.track] }
                     else -> null
                 }
-                val track = match ?: Track(video = false, title = row.title, artist = row.artist,
-                    source = key, query = row.query).also { dao.put(it); byId[it.id] = it }
+                val album = occurrences.firstOrNull { it.album.isNotBlank() }?.album.orEmpty()
+                val track = when {
+                    match == null -> Track(video = false, title = row.title, artist = row.artist,
+                        source = key, query = row.query, album = album)
+                    match.album.isBlank() && album.isNotBlank() -> match.copy(album = album)
+                    else -> match
+                }
+                if (track != match) { dao.put(track); byId[track.id] = track }
                 if (verified && key !in linked) {
                     claimed.add(track.id)
                     dao.put(SpotifyLink(key, track.id, legacy))

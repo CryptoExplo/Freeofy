@@ -210,11 +210,13 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
             val sortedTracks = when (sorted) {
                 1 -> filtered.sortedBy { it.by.lowercase() }
                 2 -> filtered // Room queries by insertion rowid, including pre-upgrade tracks.
+                3 -> filtered.sortedWith(compareBy({ it.album.isBlank() }, { it.album.lowercase() },
+                    { it.by.lowercase() }, { it.name.lowercase() }))
                 else -> filtered.sortedBy { it.name.lowercase() }
             }
             if (look.on(Setting.Order)) sortedTracks.asReversed() else sortedTracks
         }
-        pool.filter { (it.name + " " + it.by).contains(filter, true) }
+        pool.filter { filter.isBlank() || it.album.contains(filter, true) || (it.name + " " + it.by).contains(filter, true) }
     }
     fun play(index: Int) {
         val track = visible[index]
@@ -301,8 +303,8 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                         OutlinedTextField(filter, { filter = it }, Modifier.weight(1f), singleLine = true,
                             placeholder = { Text("Find in library") }, shape = Rounded)
                         if (playlist == null) TextButton({
-                            scope.launch { ctx.settings.edit { it[Setting.Sort.pref] = (sorted + 1) % 3 } }
-                        }) { Text(listOf("Title","Artist","Added")[sorted]) }
+                            scope.launch { ctx.settings.edit { it[Setting.Sort.pref] = (sorted + 1) % Setting.Sort.values.size } }
+                        }) { Text(if (sorted == 2) "Added" else Setting.Sort.values[sorted]) }
                     }
                     }
                 }, empty = {

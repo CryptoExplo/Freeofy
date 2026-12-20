@@ -13,6 +13,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.*
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class UpdateTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
@@ -35,13 +37,22 @@ class UpdateTest {
     private fun click(text: String) = node(By.text(text)).click()
     private fun root() = runBlocking { requireNotNull(ctx.settings.data.first()[folderKey]) }
     private fun fixture() = Assume.assumeTrue(args.getString("fixture") == "synthetic")
-    private inner class Local : Provider {
+    private inner class Local(parallel: Int = 1) : Provider {
+        private val searches = CountDownLatch(parallel)
+        private val lookups = CountDownLatch(parallel)
         val queries = CopyOnWriteArrayList<String>()
         val downloads = CopyOnWriteArrayList<String>()
         @Volatile var block = false
         override fun search(phrase: String): List<Hit> {
             queries += phrase
+            searches.countDown()
+            check(searches.await(30, TimeUnit.SECONDS))
             return listOf(Hit("first", "Midnight", "Ana, Jo", 4, null), Hit("second", "New match", "Ana, Jo", 4, null))
+        }
+        override fun resolveAudio(id: String): Sources {
+            lookups.countDown()
+            check(lookups.await(30, TimeUnit.SECONDS))
+            return resolve(id)
         }
         override fun resolve(id: String) = Sources(Hit(id, if (id == "first") "Midnight" else "New match",
             "Ana, Jo", 4, null), listOf(id), emptyList(), emptyList())
@@ -104,9 +115,10 @@ class UpdateTest {
         fixture()
         val folder = root()
         val batch = uuid()
-        val provider = Local().apply { block = true }
+        val provider = Local(3).apply { block = true }
         val items = List(6) { i ->
-            val track = Track(video = false, title = "Batch $i", artist = "Fixture", query = "Batch $i")
+            val track = Track(video = false, title = "Same title", artist = "Fixture $i", query = "Batch $i",
+                album = "Album ${i % 2}")
             dao.put(track)
             Transfer(root = folder, video = false, title = track.title, artist = track.artist,
                 youtube = null, target = track.id, batch = batch).also { dao.put(it) }
@@ -130,9 +142,18 @@ class UpdateTest {
             Assert.assertEquals(6, provider.queries.size)
             Assert.assertEquals(6, provider.queries.toSet().size)
             Assert.assertEquals(before + 6, dao.allAssets().size)
-            Assert.assertEquals(6, items.map { dao.asset(dao.track(it.target!!)!!.asset!!)!!.uri }.toSet().size)
+            val saved = items.mapIndexed { i, item ->
+                val track = requireNotNull(dao.track(item.target!!))
+                Assert.assertEquals("Same title", track.title)
+                Assert.assertEquals("Fixture $i", track.artist)
+                Assert.assertEquals("Album ${i % 2}", track.album)
+                requireNotNull(dao.asset(track.asset!!))
+            }
+            Assert.assertEquals(6, saved.map { it.uri }.toSet().size)
+            Assert.assertEquals(6, saved.map { it.path }.toSet().size)
+            Assert.assertTrue(saved.all { it.path.substringBeforeLast('/') == "Audio" })
             Assert.assertTrue(items.all { dao.job(it.id)?.provisional == null })
-            report("Three simultaneous streams paused and cleaned up. Six downloads resumed into six verified files with no repeat searches.")
+            report("Three concurrent searches, lookups and transfers. Six same-title songs saved in Audio with distinct names and original artists and albums.")
         } finally {
             provider.block = false
             dao.pauseBatch(batch)
@@ -144,7 +165,7 @@ class UpdateTest {
         val memory = Room.inMemoryDatabaseBuilder(ctx, Store::class.java).build()
         try {
             val d = memory.catalog()
-            val noId = Preview(input.rows.map { it.copy(external = null) }, 0)
+            val noId = Preview(input.rows.map { it.copy(external = null, album = "") }, 0)
             Imports.start(memory, "tree", noId)
             val old = d.allTracks().single().copy(asset = "manual", editTitle = "Keep me")
             d.put(old)
@@ -153,7 +174,7 @@ class UpdateTest {
             Imports.start(memory, "tree", input)
             Imports.start(memory, "tree", Preview(input.rows.map { it.copy(title = "Different title") }, 0))
             Imports.start(memory, "tree", noId)
-            Assert.assertEquals(old, d.allTracks().single())
+            Assert.assertEquals(old.copy(album = "Dusk"), d.allTracks().single())
             Assert.assertEquals(old.id, d.links().single().track)
             Assert.assertEquals(3, d.imported().size)
             Assert.assertNull(d.next())

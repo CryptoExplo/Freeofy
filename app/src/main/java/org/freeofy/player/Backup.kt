@@ -79,6 +79,7 @@ object Backup {
                 val base = match ?: Track(id, row.getBoolean("video"), row.getString("title"),
                     row.getString("artist"), row.optString("album"))
                 val track = base.copy(asset = fileId,
+                    album = base.album.ifBlank { row.optString("album") },
                     editTitle = base.editTitle ?: row.optString("editTitle").ifBlank { null },
                     editArtist = base.editArtist ?: row.optString("editArtist").ifBlank { null })
                 if (track != match) dao.put(track)

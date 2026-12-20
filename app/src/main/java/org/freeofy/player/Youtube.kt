@@ -8,6 +8,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.schabi.newpipe.extractor.*
 import org.schabi.newpipe.extractor.downloader.*
 import org.schabi.newpipe.extractor.stream.*
+import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import org.schabi.newpipe.extractor.exceptions.*
 import java.io.*
 import java.net.*
@@ -78,6 +79,7 @@ internal fun exactRange(offset: Long, total: Long, length: Long, header: String?
 interface Provider {
     fun search(phrase: String): List<Hit>
     fun resolve(id: String): Sources
+    fun resolveAudio(id: String): Sources = resolve(id)
     fun transfer(url: String, dest: File, report: (Int) -> Unit)
 }
 
@@ -91,8 +93,15 @@ object Youtube : Downloader(), Provider {
 
     init { NewPipe.init(this) }
 
+    // NewPipe caches this value globally. Initialize it once before concurrent
+    // searches and player requests, each of which uses its own extractor.
+    private val webVersion by lazy { YoutubeParsingHelper.getClientVersion() }
+    private val playerLock = Any()
+    private val artworkClient = client.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
+
     private fun request(url: String, method: String = "GET", data: ByteArray? = null,
-                        headers: Map<String, List<String>> = emptyMap()): okhttp3.Response {
+                        headers: Map<String, List<String>> = emptyMap(),
+                        http: OkHttpClient = client): okhttp3.Response {
         var target = url.toHttpUrl()
         repeat(6) {
             if (!target.isHttps || !permittedHost(target.host) || target.port != 443 ||
@@ -105,7 +114,7 @@ object Youtube : Downloader(), Provider {
                     values.forEach { value -> builder.addHeader(key, value) }
                 }
             }
-            val response = client.newCall(builder.method(method, data?.toRequestBody()).build()).execute()
+            val response = http.newCall(builder.method(method, data?.toRequestBody()).build()).execute()
             if (response.code == 429) {
                 response.close()
                 throw Failure(Problem.LIMIT)
@@ -127,12 +136,13 @@ object Youtube : Downloader(), Provider {
             Response(it.code, it.message, it.headers.toMultimap(), body, it.request.url.toString())
         }
 
-    fun image(url: String) = request(url).use {
+    fun image(url: String) = request(url, http = artworkClient).use {
         require(it.isSuccessful)
         it.body.byteStream().readNBytesCompat(3 * 1024 * 1024)
     }
 
     override fun search(phrase: String): List<Hit> {
+        webVersion
         val search = ServiceList.YouTube.getSearchExtractor(phrase)
         search.fetchPage()
         return search.initialPage.items.filterIsInstance<StreamInfoItem>().mapNotNull { item ->
@@ -141,19 +151,28 @@ object Youtube : Downloader(), Provider {
         }
     }
 
-    override fun resolve(id: String): Sources {
+    override fun resolve(id: String) = resolve(id, audioOnly = false)
+    override fun resolveAudio(id: String) = resolve(id, audioOnly = true)
+
+    private fun resolve(id: String, audioOnly: Boolean): Sources {
         require(id.matches(Regex("[A-Za-z0-9_-]{11}")))
+        webVersion
         val stream = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=$id")
         stream.fetchPage()
         if (stream.streamType != StreamType.VIDEO_STREAM) throw Failure(Problem.LIVE)
         val hit = Hit(id, stream.name, stream.uploaderName, stream.length, stream.thumbnails.lastOrNull()?.url)
         fun Stream.direct() = isUrl && deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
-        val audio = stream.audioStreams.filter { it.direct() && it.format == MediaFormat.M4A }
-            .sortedByDescending { it.averageBitrate }.map { it.content }
         fun video(list: List<VideoStream>) = list.filter { it.direct() && it.format == MediaFormat.MPEG_4 &&
             (it.codec.isNullOrEmpty() || it.codec.startsWith("avc") || it.itag in listOf(18, 22, 134, 135, 136, 137)) }
             .sortedByDescending { it.height.coerceAtMost(1080) }.map { it.content }
-        return Sources(hit, audio, video(stream.videoStreams), video(stream.videoOnlyStreams))
+        // Only stream URL extraction uses NewPipe's shared player cache. Avoid
+        // preparing video URLs for songs unless combined media is the only option.
+        return synchronized(playerLock) {
+            val audio = stream.audioStreams.filter { it.direct() && it.format == MediaFormat.M4A }
+                .sortedByDescending { it.averageBitrate }.map { it.content }
+            val combined = if (!audioOnly || audio.isEmpty()) video(stream.videoStreams) else emptyList()
+            Sources(hit, audio, combined, if (audioOnly) emptyList() else video(stream.videoOnlyStreams))
+        }
     }
 
     // Resume only an interrupted read, never a pause, cancellation, 429 or failed write.

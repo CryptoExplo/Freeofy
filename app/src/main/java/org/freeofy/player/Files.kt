@@ -65,7 +65,8 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
         "$id.jpg"
     }
 
-    private fun read(uri: Uri, path: String, root: String, hash: String, size: Long): Pair<Track, Asset> {
+    private fun read(uri: Uri, path: String, root: String, hash: String, size: Long,
+                     extractArt: Boolean = true): Pair<Track, Asset> {
         val meta = MediaMetadataRetriever()
         try {
             meta.setDataSource(ctx, uri)
@@ -75,7 +76,9 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
             val title = tag(MediaMetadataRetriever.METADATA_KEY_TITLE).ifEmpty {
                 path.substringAfterLast('/').substringBeforeLast('.').replace('_', ' ')
             }
-            val cover = runCatching { meta.embeddedPicture?.let { art(it.inputStream(), hash) } }.getOrNull()
+            val cover = if (extractArt) runCatching {
+                meta.embeddedPicture?.let { art(it.inputStream(), hash) }
+            }.getOrNull() else null
             val asset = Asset(root = root, uri = uri.toString(), path = path, hash = hash, size = size,
                 duration = tag(MediaMetadataRetriever.METADATA_KEY_DURATION).toLongOrNull() ?: 0,
                 format = path.substringAfterLast('.').lowercase())
@@ -153,14 +156,14 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
         val stage = File(ctx.cacheDir, uuid())
         try {
             if (file.length() > ctx.cacheDir.usableSpace) throw Failure(Problem.SPACE)
-            requireNotNull(resolver.openInputStream(uri)).use { src -> stage.outputStream().use { src.copyTo(it) } }
-            val (track, _) = read(uri, name, root, uuid(), stage.length())
+            requireNotNull(resolver.openInputStream(uri)).use { src -> stage.outputStream().use { src.copyTo(it, 131072) } }
+            // The source may be remote. Read tags from the bytes already in our cache.
+            val (track, _) = read(Uri.fromFile(stage), name, root, uuid(), stage.length())
             publish(root, stage, track, name.substringAfterLast('.'), file.type ?: "application/octet-stream")
         } finally { stage.delete() }
     }
 
-    // DocumentFile.findFile normally queries each child's name separately. Fetch names
-    // and IDs together, especially for the growing artist and album directories.
+    // Query names and document IDs together for providers supporting this projection.
     private fun childIds(parent: DocumentFile): Map<String, String>? {
         val id = DocumentsContract.Document.COLUMN_DOCUMENT_ID
         val name = DocumentsContract.Document.COLUMN_DISPLAY_NAME
@@ -190,6 +193,14 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
         return requireNotNull(existing ?: parent.createDirectory(name)).also { require(it.isDirectory) }
     }
 
+    // Only accessed under scanLock. Never enumerate the growing Audio directory per song.
+    private var audioFolder: DocumentFile? = null
+    private fun audioDirectory(tree: DocumentFile): DocumentFile {
+        val cached = audioFolder
+        if (cached?.parentFile?.uri == tree.uri && cached.name == "Audio" && cached.isDirectory) return cached
+        return subfolder(tree, "Audio").also { audioFolder = it }
+    }
+
     suspend fun publish(root: String, stage: File, track: Track, extension: String, mime: String,
                         job: Transfer? = null, progress: (Int) -> Unit = {}, check: (Boolean) -> Unit = {}) {
         require(ctx.settings.data.first()[folderKey] == root)
@@ -205,15 +216,20 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
                 }
             }.getOrNull()
             if (capacity != null && capacity > 0 && capacity < stage.length()) throw Failure(Problem.SPACE)
-            val parts = if (track.video) listOf("Video", segment(track.artist))
-                else listOf("Audio", segment(track.artist), segment(track.album.ifBlank { "Unknown Album" }))
-            val dir = parts.fold(tree, ::subfolder)
-            val names = childIds(dir)
+            val parts = if (track.video) listOf("Video", segment(track.artist)) else listOf("Audio")
+            val dir = if (track.video) parts.fold(tree, ::subfolder) else audioDirectory(tree)
             val ext = segment(extension).lowercase()
             val base = segment(track.title)
-            var name = "$base.$ext"
-            var suffix = 0
-            while (names?.containsKey(name) ?: (dir.findFile(name) != null)) name = "$base -${++suffix}.$ext"
+            // Each publication (including a replacement) gets a fresh document. Record
+            // the actual name below in case the provider normalizes or renames it.
+            val name = if (!track.video) "$base - ${uuid().takeLast(12)}.$ext" else {
+                val names = childIds(dir)
+                var candidate = "$base.$ext"
+                var suffix = 0
+                while (names?.containsKey(candidate) ?: (dir.findFile(candidate) != null))
+                    candidate = "$base -${++suffix}.$ext"
+                candidate
+            }
             val dest = dir.createFile(mime, name) ?: throw IOException()
             var committed = false
             try {
@@ -248,14 +264,15 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
                 }
                 require(hash == verified)
                 val path = (parts + requireNotNull(dest.name)).joinToString("/")
-                val (detected, media) = read(dest.uri, path, root, hash, stage.length())
+                val (detected, media) = read(dest.uri, path, root, hash, length, extractArt = false)
                 require(detected.video == track.video && media.duration > 0)
                 if (job != null) Containers.validate(ctx, dest.uri, track.video)
                 db.runInTransaction {
                     check(true)
                     dao.put(media.copy(owned = true, youtube = job?.youtube))
                     val previous = dao.track(track.id)
-                    dao.put(track.copy(asset = media.id, editTitle = previous?.editTitle,
+                    dao.put(track.copy(asset = media.id, album = previous?.album?.takeIf { it.isNotBlank() }
+                        ?: track.album.ifBlank { detected.album }, editTitle = previous?.editTitle,
                         editArtist = previous?.editArtist, editArt = previous?.editArt))
                     job?.let {
                         dao.put(it.copy(state = "Completed", progress = 100, provisional = null, target = track.id))

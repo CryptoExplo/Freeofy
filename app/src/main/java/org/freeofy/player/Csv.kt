@@ -131,6 +131,7 @@ fun csvReview(name: String, input: InputStream, mapping: Columns? = null, origin
     val sep = delimiter(reader, name.endsWith(".tsv", true))
     var header = emptyList<String>()
     var columns = Columns()
+    var album = -1
     var ids = emptyList<Int>()
     val rows = mutableListOf<SongRow>()
     val samples = mutableListOf<List<String>>()
@@ -148,6 +149,9 @@ fun csvReview(name: String, input: InputStream, mapping: Columns? = null, origin
                 find("trackartistnames","trackartistname","trackartists","trackartist",
                     "artistnames","artistname","artists","artist","albumartistnames","albumartistname","albumartists","albumartist"),
                 find("playlistname","playlist"), find("position","playlistposition"))
+            album = find("albumname","albumtitle","album").takeUnless {
+                it in listOf(columns.title, columns.artist, columns.playlist, columns.position)
+            } ?: -1
             ids = keys.indices.filter { keys[it] in setOf("trackuri","spotifytrackuri","trackurl","spotifytrackurl","spotifyurl","spotifyuri") }
             return@records
         }
@@ -172,7 +176,7 @@ fun csvReview(name: String, input: InputStream, mapping: Columns? = null, origin
                 else get(columns.playlist).ifBlank { null }
             val pos = get(columns.position).toIntOrNull()?.takeIf { it >= 0 } ?: index
             rows += SongRow("CSV", title, artist, ids.firstNotNullOfOrNull { spotifyUri(get(it)) },
-                playlist, pos, "$origin/$index")
+                playlist, pos, "$origin/$index", get(album))
         }
     }
     if (header.isEmpty() || number == 0) throw ImportProblem("Empty file · no data rows.")

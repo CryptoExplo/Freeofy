@@ -1,36 +1,31 @@
-# Freeofy 0.1.2 | Faster library imports
+# Freeofy 0.1.3 for Android
 
-Install [Freeofy 0.1.2 debug, build 4](../dist/Freeofy-0.1.2-debug.apk) in the same Android profile as the existing app. Accept the update and keep the old installation in place. Open **Downloads → Resume import** on unmetered Wi-Fi. Already saved files stay in the library. An interrupted file starts again. Failed or canceled items retain their individual Retry buttons.
+Install [build 5](../dist/Freeofy-0.1.3-debug.apk) over the existing debug build. Keep the old installation and its data. On unmetered Wi-Fi, select up to three songs at once and choose **Downloads → Resume import**. Existing tracks and paths stay in place. The [0.1.2 report](REPORT-0.1.2.md) covers earlier queue, recovery and backup checks.
 
-## What changed
+## Imports and organization
 
-- The foreground service can transfer three songs from the same library import concurrently on unmetered Wi-Fi. Choose one, two or three in Downloads. Active transfers finish when the limit is reduced. Other connections use one slot for new work. Wi-Fi only is still available in Settings.
-- The app serializes source lookups and verified file publication. While a song transfers, other songs can proceed. Independent saves and videos stay sequential. A provider rate limit pauses the batch. Wait before resuming if the provider requests it.
-- Percentages update in memory. Room records state changes, matches and the file recovery journal. Downloads shows active transfers first. The folder lookup reads names together to avoid asking the document provider for every artist individually. Audio quality, file verification and the database schema are unchanged from 0.1.1.
+Freeofy can overlap searches and player requests for the songs already active in a batch. It protects the extractor's shared player state when generating stream URLs. It skips video stream selection when a suitable audio stream is available. Cover requests run alongside the download, with a five-second timeout per HTTP call. Wi-Fi preferences, provider rate-limit handling and file checks remain enabled.
 
-## What was verified on December 19, 2026
+New audio goes directly into the selected library's Audio folder. A unique suffix avoids enumerating all saved files for name conflicts. The app still saves the actual provider path for backup and playlist exports. Local copies read tags from the staged file and extract artwork once. Scans still include older nested folders.
 
-**Upgrade.** A synthetic CSV went through the 0.1.1 system picker and preview on Android 9 x86-64 using QEMU. It had [801 distinct songs](0.1.2/preview-011.png). The offline guest paused [all 801 jobs](0.1.2/queue-011.png). Android accepted the signed 0.1.2 update in place. These upgrade screenshots show the initial 0.1.2 build. The [existing local track](0.1.2/library-012.png) and [all 801 jobs with Resume import](0.1.2/downloads-012.png) remained visible. No CSV reselection or data reset was needed.
+Library search and sorting support album names. An export can supply album names through CSV or TSV, Spotify JSON or Apple XML. Freeofy keeps the original import title and artist when a match is downloaded. Reimporting a matching record can fill in a missing album without replacing a completed asset. Songs with no album information remain unassigned.
 
-**Timing.** The [queue test](0.1.2/tests.txt) ran 801 simulated jobs through the production scheduler on Windows. Each job requested a six-millisecond delay. It completed each job once, with a peak of one or three active jobs as configured.
+## Android checks
 
-| Slots | Elapsed time | Peak active |
-|---|---:|---:|
-| 1 | 12.577 s | 1 |
-| 3 | 4.176 s | 3 |
+A disposable offline Android 9 x86-64 guest [opened the old library](0.1.3/before.png) and [accepted the update](0.1.3/upgrade.txt) from build 4 to build 5. The [five instrumentation tests](0.1.3/android.txt) passed with the existing folder grant. They cover an 801-item queue, interruption and retry, album recovery on reimport, playlist occurrences and parallel imports.
 
-The test isolates scheduling. It excludes network, search, saving and verification. Live speed depends on the connection and provider. No physical GrapheneOS phone was connected. The guest had no public internet. Two opt-in live tests were excluded from this offline run. Earlier live trials resolved streams but disconnected during transfer. See the [0.1.1 report](REPORT-0.1.1.md) for the media comparison, CSV and appearance checks, screenshots and remaining device checks.
+The parallel test uses synthetic audio. Three searches and three lookups must each reach a barrier before the test can proceed. After pause and resume, [six distinct files](0.1.3/folder.txt) shared the same title and retained six artists and two albums. The original file stayed at the library root. [Reproduction steps](UPDATE_TESTS.md)
 
-**Android tests.** All [five queue and import tests](0.1.2/android.txt) passed. A Room test resumed an 801-job batch that already had two completed songs, preserved cancellations and manual corrections, and left failed jobs available for individual review. A separate six-song test used a controlled local AAC source and the real foreground service. It reached [three active transfers](0.1.2/parallel-012.png), paused and resumed via the UI, then verified six distinct files with six searches. Interruption, cancellation, reimport and playlist occurrence tests passed. The debug-only fixture allowed parallelism on the offline emulator. No live Wi-Fi throughput or carrier switching was measured.
+After a fresh launch, [sorting by Album](0.1.3/albums.png) grouped the three Album 0 rows together. [Searching for Album 1](0.1.3/search.png) showed only the other three songs.
 
-The first backup test exposed a problem when multiple files had identical audio bytes. Restore linked the first matching copy even if the original relative path was present. Build 4 prioritizes the saved path and falls back to another verified copy if needed. Android [accepted build 4 over the preview build](0.1.2/upgrade.txt). The installed APK matched the build output byte for byte. The [offline tests](0.1.2/offline.txt) checked the saved folder grant, file hash, playback loop, playlist backup and queue state. A [fresh process](0.1.2/restore.txt) restored playback without autoplay. [Reproduction steps](UPDATE_TESTS.md)
+## Local processing time
 
-**Build.** The [Gradle build](0.1.2/build.txt) passed for the debug, Android test and unsigned release APKs. All 22 deterministic JVM tests passed. The extractor has no separate tests. [Lint](0.1.2/lint.txt) reported zero errors and four existing storage-capacity warnings. All [377 pinned source files](0.1.2/sources.txt) matched their cached, hash-verified upstream archives. The [signing certificate](0.1.2/signatures.txt) and debug package match 0.1.0 and 0.1.1. Version code is 4. The APK supports arm64 and API 26 or later. Alignment checks passed. No permissions were added. Signing keys are excluded from the [source archive](../dist/Freeofy-source-0.1.2.zip).
+For a 6,370,611-byte AAC file, three runs took 1.217, 1.190 and 1.299 seconds from local staging through verification and database commit. The median was **1.217 seconds** on this Android emulator. The test checked duration, seekability and a byte-for-byte digest match. [Raw results](0.1.3/benchmark.txt) label the current code “after” and a frozen 0.1.0 path “before”. The benchmark does not isolate the improvement over 0.1.2.
 
-## Phone check
+These timings exclude online matching, network transfer and artwork. The test guest uses memory-backed storage. No live provider speed or physical phone timing was measured, so the cause of a one-minute delay on the phone remains unconfirmed.
 
-1. Confirm the existing library, saved tracks and import count after updating.
-2. On unmetered Wi-Fi, choose **3** in Downloads and tap **Resume import**. Allow the first searches to finish. Check the active count and the increase in saved songs over five minutes.
-3. Try **Pause import** and **Resume import**. If a provider limit appears, wait and then choose **1** or **2**. Verify a completed song plays offline and appears in its expected playlist.
+## Build checks
 
-[Checksums](../dist/SHA256SUMS-0.1.2.txt) · [Unsigned release](../dist/Freeofy-0.1.2-unsigned.apk) · [Android test APK](../dist/Freeofy-0.1.2-androidTest.apk)
+The [build](0.1.3/build.txt) produced the debug, Android test and unsigned release APKs. The [signing certificates](0.1.3/signatures.txt) and debug package match 0.1.2. No permissions were added. All 23 [offline unit tests](0.1.3/tests.txt) passed. Two live tests were skipped. [Lint](0.1.3/lint.txt) reported zero errors and four existing storage capacity warnings. All [377 vendored files](0.1.3/sources.txt) matched the pinned archives.
+
+[Checksums](../dist/SHA256SUMS-0.1.3.txt) · [Source archive](../dist/Freeofy-source-0.1.3.zip) · [Unsigned release](../dist/Freeofy-0.1.3-unsigned.apk) · [Test APK](../dist/Freeofy-0.1.3-androidTest.apk)

@@ -1,0 +1,1 @@
+New songs go into one Audio folder. Existing files stay in place. Search and sort by album in Library. Music imports keep the original title, artist and available album. Online imports can look up multiple songs at once on unmetered Wi-Fi and fetch covers while downloading audio.

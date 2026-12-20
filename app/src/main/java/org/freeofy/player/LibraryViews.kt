@@ -18,8 +18,10 @@ import androidx.compose.ui.unit.*
     val a = LocalLook.current
     val subtitle = when {
         !present -> "Missing · tap to repair"
-        a.on(Setting.Artist) -> track.by.ifBlank { "Unknown artist" }
-        else -> ""
+        else -> listOfNotNull(
+            track.by.ifBlank { "Unknown artist" }.takeIf { a.on(Setting.Artist) },
+            track.album.takeIf { it.isNotBlank() }
+        ).joinToString(" · ")
     }
     val pad = listOf(3,8,14)[a[Setting.Spacing]].dp
     val touch = if (play != null) Modifier.clickable(onClickLabel = if (present) "Play" else "Repair", onClick = play) else Modifier

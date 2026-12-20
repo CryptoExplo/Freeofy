@@ -1,3 +1,9 @@
+# Repeating the 0.1.3 checks
+
+Install 0.1.2 in a disposable profile, place the synthetic tone in Download/FreeofyTest and choose that folder in Library. Update in place with 0.1.3 and install its matching test APK. Leave the queue empty and use the five-test command below. The updated parallelImport test requires three searches and three audio lookups to overlap before their respective barriers open. It then pauses and resumes the batch, checks six unique files directly under Audio, and verifies the original metadata for six songs with identical titles. The legacyReimport test checks album recovery without replacing an existing asset or edit.
+
+For a manual check, tap the Library sort button until Album appears. Search for Album 1. Only the three matching rows from the fixture should appear. The original local file should still be accessible after clearing the filter. This exercise uses a local provider and measures no live transfer speeds.
+
 # Repeating the 0.1.2 checks
 
 Use a disposable Android profile. Select a local writable test subfolder containing the synthetic tone. Leave Wi-Fi only off on an offline emulator. From 0.1.1, import a synthetic CSV of 801 unique title and artist pairs without internet access. Confirm that the jobs pause. Upgrade in place using the signed 0.1.2 debug and Android test APKs. Check that the Library opens with the original tone and Downloads shows the existing 801 jobs and **Resume import**.

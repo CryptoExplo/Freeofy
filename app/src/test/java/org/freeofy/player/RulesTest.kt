@@ -42,6 +42,19 @@ class RulesTest {
         assertTrue(Backup.safePath("Audio/Tést/title.mp3"))
     }
     private fun read(name: String, txt: String) = Imports.read(listOf(name to txt.toByteArray()))
+    @Test fun albumsAreMetadataOnly() {
+        val csv = read("music.csv", "Title,Artist,Album Name\nSong,Band,   Live / Vol. 2  ").rows.single()
+        assertEquals("Live / Vol. 2", csv.album)
+        assertEquals(csv.identity, csv.copy(album = "").identity)
+        assertEquals("Song Band", csv.query)
+        val library = read("YourLibrary.json", """{"tracks":[{"track":"Song","artist":"Band","album":"Studio"}]}""")
+        assertEquals("Studio", library.rows.single().album)
+        val playlist = read("Playlist.json", """{"playlists":[{"name":"P","items":[{"track":{"trackName":"Song","artistName":"Band","albumName":"Live"}}]}]}""")
+        assertEquals("Live", playlist.rows.single().album)
+        val xml = """<plist><dict><key>Tracks</key><dict><key>1</key><dict><key>Name</key><string>S</string><key>Artist</key><string>A</string><key>Album</key><string>Mix</string></dict></dict></dict></plist>"""
+        assertEquals("Mix", read("music.xml", xml).rows.single().album)
+        assertEquals("", read("music.csv", "Title,Album Artist\nSong,Band").rows.single().album)
+    }
     private fun zip(name: String, bytes: ByteArray): ByteArray {
         val data = ByteArrayOutputStream()
         ZipOutputStream(data).use { it.putNextEntry(ZipEntry(name)); it.write(bytes); it.closeEntry() }

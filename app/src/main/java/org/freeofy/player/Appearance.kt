@@ -34,7 +34,7 @@ enum class Setting(val label: String, val values: List<String> = listOf("Off","O
     Artwork("Artwork size", listOf("Small","Medium","Large"), 1),
     Shape("Artwork shape", listOf("Rounded","Square","Circle")),
     Artist("Show artist", default = 1), Duration("Show duration", default = 1), Stars("Favorite indicators"),
-    Sort("Sort library by", listOf("Title","Artist","Recently added")),
+    Sort("Sort library by", listOf("Title","Artist","Recently added","Album")),
     Order("Order", listOf("Ascending","Descending")),
     Start("Initial library tab", listOf("Audio","Video")),
     Labels("Tab labels", default = 1),

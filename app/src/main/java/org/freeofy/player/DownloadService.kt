@@ -6,8 +6,6 @@ import android.content.*
 import android.net.*
 import android.os.IBinder
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -33,7 +31,6 @@ class DownloadService : Service() {
     private val library by lazy { Library(this) }
     private var worker: Job? = null
     @Volatile private var lastStart = 0
-    private val metadata = Mutex()
     private val lastNotice = AtomicLong(0)
     private val stop = AtomicBoolean(false)
 
@@ -107,7 +104,7 @@ class DownloadService : Service() {
         }
     }
 
-    private suspend fun download(job: Transfer) {
+    private suspend fun download(job: Transfer) = coroutineScope {
         val provider = mediaProvider()
         val prefs = settings.data.first()
         if (job.root != prefs[folderKey]) throw Failure(Problem.FOLDER)
@@ -126,10 +123,7 @@ class DownloadService : Service() {
         }
         check(true)
         val previous = job.target?.let { dao.track(it) }
-        // The source extractor shares player state. Serialize lookups while independent
-        // media responses stream on the bounded IO workers.
-        val id = job.youtube ?: metadata.withLock {
-            check(true)
+        val id = job.youtube ?: run {
             timed("search") { provider.search(requireNotNull(previous?.query)).firstOrNull()?.id }
         }
             ?: throw Failure(Problem.NO_RESULT)
@@ -143,9 +137,9 @@ class DownloadService : Service() {
         val output = File(scratch, "ready.mp4")
         var percent = -1
         var shown = 0L
-        suspend fun resolve() = metadata.withLock {
+        fun resolve(): Sources {
             check(true)
-            timed("resolve") { provider.resolve(id) }
+            return timed("resolve") { if (job.video) provider.resolve(id) else provider.resolveAudio(id) }
         }
         fun progress(n: Int) {
             check()
@@ -163,6 +157,19 @@ class DownloadService : Service() {
         }
         try {
             var sources = resolve()
+            check(true)
+            // Fetch the optional cover alongside the media. Keep it in memory until
+            // preparation succeeds, so a retry doesn't fetch or store another copy.
+            val artwork = sources.hit.image?.let { url ->
+                async {
+                    timed("artwork") {
+                        try { Youtube.image(url) }
+                        catch (e: Failure) { if (e.problem == Problem.LIMIT) throw e else null }
+                        catch (_: IOException) { null }
+                        catch (_: IllegalArgumentException) { null }
+                    }
+                }
+            }
             repeat(2) { attempt ->
                 try {
                     val combined = sources.combined.firstOrNull()
@@ -195,20 +202,18 @@ class DownloadService : Service() {
                     check(true)
                     progress(85)
                     val hit = sources.hit
-                    val art = timed("artwork") {
-                        hit.image?.let {
-                            try { library.art(Youtube.image(it).inputStream()) }
-                            catch (e: Failure) { if (e.problem == Problem.LIMIT) throw e else null }
-                            catch (_: IOException) { null }
-                            catch (_: IllegalArgumentException) { null }
-                        }
+                    val art = artwork?.await()?.let {
+                        check(true)
+                        try { library.art(it.inputStream()) }
+                        catch (_: IOException) { null }
+                        catch (_: IllegalArgumentException) { null }
                     }
-                    val track = Track(id = previous?.id ?: uuid(), title = hit.title, artist = hit.artist,
-                        video = job.video, source = previous?.source, query = previous?.query, art = art)
+                    val track = previous?.copy(art = art ?: previous.art)
+                        ?: Track(video = job.video, title = hit.title, artist = hit.artist, art = art)
                     val ext = if (job.video) "mp4" else "m4a"
                     library.publish(job.root, prepared, track, ext, if (job.video) "video/mp4" else "audio/mp4",
                         job.copy(youtube = id), ::progress, ::check)
-                    return
+                    return@coroutineScope
                 } catch (e: Failure) {
                     if (attempt > 0 || e.problem != Problem.UNAVAILABLE) throw e
                     delay(1500)
