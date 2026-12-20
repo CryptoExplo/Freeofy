@@ -361,8 +361,8 @@ $('new').onclick = () => editList()
 $('edit').onclick = () => editList(group)
 $('start').onclick = $('folder').onclick = () => openFolder(true)
 $('rescan').onclick = () => openFolder(false)
-$('about').onclick = () => popup('Freeofy Desktop', el('p',
-  'Version 0.2.0-dev · AGPL-3.0-only. YouTube requests use your installed yt-dlp. Optional phone sync shares media and favorites over your local network. Source opens in your browser.'),
+$('about').onclick = async () => popup('Freeofy Desktop', el('p',
+  'Version ' + await freeofy.version() + ' · AGPL-3.0-only. YouTube requests use your installed yt-dlp. Optional phone sync shares media and favorites over your local network. Source opens in your browser.'),
   [['View source', freeofy.source], ['Read license', freeofy.license]])
 $('restore').onclick = async () => {
   if (busy) return

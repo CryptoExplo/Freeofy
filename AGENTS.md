@@ -5,6 +5,10 @@
 For work requested by the owner in this checkout, automatically commit and push
 each completed Freeofy update unless the user asks to keep it local. This applies
 to code, documentation and project changes. Do not wait for a separate push request.
+For changes to an app, also publish the updated downloads for every affected
+platform on GitHub Releases as part of finishing the work. The owner has given
+standing approval for these releases. Do not wait for a separate release request.
+Documentation-only changes need a commit and push without a binary release.
 
 1. Check the working tree, branch and remote first. Preserve unrelated edits.
    The owner's repository is https://github.com/CryptoExplo/Freeofy.git.
@@ -18,6 +22,18 @@ to code, documentation and project changes. Do not wait for a separate push requ
    branch on origin. Never force-push. Verify the remote commit ID.
 4. Report the checks and link the pushed commit. If authentication, conflicts
    or a failed check block publication, preserve the work and explain the blocker.
+
+## Desktop releases
+
+For desktop updates publish both Windows and Linux. Increment the version in
+`desktop/package.json` and its lockfile. Follow `desktop/README.md` to test and
+build both packages, then push a new `desktop-v<version>` tag at the tested
+commit. Never move or replace a published tag. The desktop workflow publishes
+the archives and checksums with `--latest=false` to preserve the Android link.
+
+Wait for the release workflow, download both public archives and check them
+against the published SHA-256 values. Update and push the download links in
+`README.md` after verification. Include both direct links in the final response.
 
 ## Android releases
 

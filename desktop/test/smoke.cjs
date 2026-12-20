@@ -44,6 +44,10 @@ app.on('browser-window-created', (_, window) => {
       await waitFor('!busy && !welcome.hidden')
       assert.equal(await run('tracks.length'), 0)
       assert.equal(await run('$("youtube").disabled && $("phone").disabled'), true)
+      await run('$("about").click()')
+      await waitFor('dialog.open')
+      assert.ok((await run('dialog.textContent')).includes('Version ' + require('../package.json').version + ' ·'))
+      await run('dialog.close()')
       if (process.env.FREEOFY_TEST_SCREEN) {
         await delay(700)
         fs.writeFileSync(process.env.FREEOFY_TEST_SCREEN, (await page.capturePage()).toPNG())

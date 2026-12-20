@@ -15,13 +15,15 @@ To bring over an Android library, copy its whole folder to your computer without
 
 ## YouTube downloads
 
-These features require the updated builds from this source tree. The published desktop 0.1.0 and Android 0.1.13 downloads predate desktop transfers.
+Starting with Freeofy Desktop 0.2.0, **YouTube** and **Phone sync** appear directly below **Queue** in the left sidebar. Choose a library folder to enable them. Check **About Freeofy** to confirm your version.
 
 Install a current [official yt-dlp executable](https://github.com/yt-dlp/yt-dlp#installation) and [Deno or Node.js](https://github.com/yt-dlp/yt-dlp/wiki/EJS) on your PATH, then restart Freeofy. On Windows the executable is named `yt-dlp.exe`, on Linux `yt-dlp`. For a Python installation include yt-dlp-ejs. Optional FFmpeg enables merging higher resolution H.264 video and AAC audio. Without it, video needs a combined stream. These tools are installed separately. Local playback and phone sync work without them.
 
 Choose a library, open **YouTube** and enter keywords or paste an HTTPS video link. Choose **Save audio** (M4A or WebM) or **Save video** (MP4 or WebM). Only download material you have permission to save. Each save handles a single video, including links containing playlist parameters. Public availability and compatible formats vary. Freeofy shows progress and a Cancel button. Finished files appear under Audio or Video without stopping playback.
 
 ## Automatic phone sync
+
+Use a Freeofy Android build with **Settings → Pair desktop**. Android 0.1.13 predates pairing. You can use YouTube downloads on the desktop independently.
 
 1. Choose a library on each device. Use a private Wi-Fi or Ethernet network with direct access between devices. Open Android **Settings → Pair desktop**. Grant local network access if prompted.
 2. In **Phone sync** on Windows or Linux, enter the phone's IPv4 address and eight-digit code within five minutes. Compare the four fingerprint groups with the phone before clicking **Matches**. Review transfer counts and sizes and choose **Start sync**.

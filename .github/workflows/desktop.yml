@@ -49,7 +49,9 @@ jobs:
           {
             echo "Extract the full Windows ZIP and run Freeofy.exe, or extract the Linux tar.gz and run ./Freeofy/Freeofy. Both are unsigned x64 builds."
             echo
-            echo "YouTube audio and video downloads require yt-dlp and Deno or Node.js on PATH. Automatic media and favorite sync requires a Freeofy Android build with Pair desktop. See the desktop guide for setup."
+            echo "Choose a library folder to enable **YouTube** and **Phone sync** below **Queue** in the sidebar. Check **About Freeofy** for the installed version."
+            echo
+            echo "YouTube audio and video downloads require yt-dlp and Deno or Node.js on PATH. Automatic media and favorite sync requires **Settings → Pair desktop** on Android. Android 0.1.13 predates pairing. See the desktop guide for setup."
             echo
             echo "[Corresponding source](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA) · [Desktop guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/desktop/README.md)"
             echo

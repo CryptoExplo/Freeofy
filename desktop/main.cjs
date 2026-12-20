@@ -92,10 +92,12 @@ app.whenReady().then(async () => {
     loading = true
     try { return await loadFolder(choose) } finally { loading = false }
   }
+  const { version } = require('./package.json')
   const actions = {
     ...jobs.actions,
     choose: () => load(true), scan: () => load(false), restore,
-    source: () => shell.openExternal('https://github.com/CryptoExplo/Freeofy/tree/main/desktop'),
+    version: () => version,
+    source: () => shell.openExternal('https://github.com/CryptoExplo/Freeofy/tree/desktop-v' + version),
     license: () => shell.openPath(path.join(__dirname, 'LICENSE.txt'))
   }
   for (const [action, handler] of Object.entries(actions)) {
