@@ -1,4 +1,15 @@
-# Freeofy 0.1.15 for Android
+# Freeofy 0.1.16 for Android
+
+Build 18 adds in-app updates for the production-signed GitHub APK. It keeps `org.freeofy.player` and Room schema 3.
+
+- Clean debug, instrumentation and release assembly succeeded. After the final context and check-state changes, all three builds passed again. Unit tests passed 56 cases, including update ordering, invalid versions and check intervals. Four opt-in live tests were skipped. Lint reported zero errors and five existing storage warnings.
+- Checked the locked runtime graph and all 377 vendored source files. Verified APK contents, licensing, alignment, version and all four supported ABIs.
+- Both the downloaded public 0.1.15 APK and the signed 0.1.16 APK passed apksigner verification with certificate SHA-256 `c892bba1cb067a81725f51890b44dcba4c0365c6b803669820a2296dc705433b`.
+- Signed APK SHA-256 is `e3bb38f9c47d907418cb09673113edeeaf7a45beb3672d2da09cf11b60da881c`.
+
+The Android installer prompt for a future release and a physical phone upgrade remain untested.
+
+## Freeofy 0.1.15 for Android
 
 Build 17 adds QR pairing and sends ordered playlist and album memberships to Desktop 0.3.0. The package remains `org.freeofy.player` with Room schema 3. See the [previous report](REPORT-0.1.14.md) for build 16.
 

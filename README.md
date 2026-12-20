@@ -22,13 +22,15 @@ Open **Settings → About Freeofy** to confirm version 0.4.0. Choose a library f
 
 **Android 8.0 or newer** · One APK for phones and tablets · No account or Google Play required
 
-Open **Freeofy.apk** on your Android device and follow the installation prompts. For updates, use the same link and install over the public app. Your music stays on your device. A fresh installation starts empty. Choose a library folder to get started.
+Open **Freeofy.apk** and install it over your existing public app. Keep the old app installed during the upgrade. A fresh installation starts empty. Choose a library folder to get started.
+
+Starting with the official GitHub build of 0.1.16, use **Settings → Updates** to check manually or turn off daily GitHub checks. Choose **Update now** to download while listening. Tap **Install update** when ready. Android may ask you to allow installs from Freeofy the first time. Confirm the update in the system installer. The app checks the APK size, SHA-256, package, version and production signing certificate. You can cancel and retry without uninstalling. Debug and separately signed builds keep their own update channel.
 
 [Release notes and checksum](https://github.com/CryptoExplo/Freeofy/releases/latest) · [All releases](https://github.com/CryptoExplo/Freeofy/releases) · [Privacy](PRIVACY.md) · [License](LICENSE)
 
 Choose a download above to run the app. GitHub's “Source code” archives are for developers.
 
-## Freeofy for Android 0.1.15
+## Freeofy for Android 0.1.16
 
 Play local music and videos, organize albums and playlists, and search YouTube when online. In **Settings → About Freeofy**, read the license offline or open the source for your version. The appearance preview uses generic labels.
 
@@ -44,7 +46,7 @@ Keep both apps open. Each desktop checks about every 45 seconds while idle. File
 
 The public app (`org.freeofy.player`) installs alongside the earlier test app (`org.freeofy.player.debug`). **Keep the old app installed** until you verify your library. Back up albums, playlists and favorites from the old app's Settings, choose the same library folder in the public app, then restore the JSON backup. Keep the media files separately. App-private data and active transfers do not move automatically.
 
-For developers updating the test installation, use a debug APK signed with the same development key. Build 17 keeps database version 3. Android 17 and newer request local network access when you start pairing. See the [verification report](verification/REPORT.md).
+For developers updating the test installation, use a debug APK signed with the same development key. Build 18 keeps database version 3. Android 17 and newer request local network access when you start pairing. See the [verification report](verification/REPORT.md).
 
 ## Albums
 
@@ -133,7 +135,7 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.15, code 17. The public APK is signed separately. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.16, code 18. The public APK is signed separately. No signing key is part of the source tree for distribution.
 
 ## Migration formats
 

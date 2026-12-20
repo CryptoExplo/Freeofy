@@ -9,6 +9,18 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 class RulesTest {
+    @Test fun updateRules() {
+        assertTrue(newerRelease("0.1.10", "0.1.9"))
+        assertFalse(newerRelease("0.1.16", "0.1.16"))
+        assertFalse(newerRelease("0.1.99", "0.2.0"))
+        for (tag in listOf("desktop-v1.0.0", "0.2.0-beta", "0.2.0/other", "1000000.0.0")) {
+            assertTrue(runCatching { newerRelease(tag, "0.1.16") }.isFailure)
+        }
+        assertFalse(updateDue(100, 86_400_099))
+        assertTrue(updateDue(100, 86_400_100))
+        assertTrue(updateDue(101, 100))
+    }
+
     private val id = "NPdgPZ0u3zQ"
     @Test fun videoLinks() {
         listOf("https://www.youtube.com/watch?v=$id&list=abc","https://m.youtube.com/shorts/$id",

@@ -1,0 +1,1 @@
+Update Freeofy directly from Settings. Review release notes, download while listening and confirm the installation in Android. You can defer an update, disable daily GitHub checks or retry a failed download. Your library, settings and pairings stay in place.

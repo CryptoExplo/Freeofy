@@ -123,6 +123,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     val files = remember(assets) { assets.associateBy { it.id } }
     val songs = remember(tracks) { tracks.associateBy { it.id } }
     var page by rememberSaveable { mutableIntStateOf(if (shared == null) 4 else 1) }
+    val updates = rememberAppUpdates(ctx, prefs)
     var video by rememberSaveable(look[Setting.Start]) { mutableStateOf(look.on(Setting.Start)) }
     var group by rememberSaveable { mutableStateOf("") }
     var albumSong by rememberSaveable { mutableStateOf<String?>(null) }
@@ -397,6 +398,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
         Column(Modifier.fillMaxSize().padding(inset).padding(horizontal = 16.dp)) {
             problem?.let { message -> TextButton({ problem = null }) { Text(message, color = MaterialTheme.colorScheme.error) } }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (page != 3 || now) updates?.Banner()
             if (now && active != null && player != null) {
                 NowPlaying(active, player, playing, elapsed, songs, active.id in favorites,
                     { now = false }, { toggle() }, { favorite(active) }, { action = active.id })
@@ -622,6 +624,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                         Text("Wi-Fi only for downloads", Modifier.weight(1f))
                         Switch(prefs[wifiKey] == true, { on -> work { ctx.settings.edit { it[wifiKey] = on } } })
                     }
+                    updates?.Settings(prefs)
                     Heading("About Freeofy")
                     Text("${BuildConfig.VERSION_NAME}  ·  GNU AGPLv3 only", color = Muted)
                     TextButton({ dialog = "License" }) { Text("Read the license") }
