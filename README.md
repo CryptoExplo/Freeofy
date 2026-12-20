@@ -2,25 +2,38 @@
 
 Play music and videos from a folder you choose. A fresh installation starts empty. No account is required.
 
-## Download Freeofy Desktop 0.5.0
+## Download Freeofy
 
-| Platform | Download | How to start |
-| --- | --- | --- |
-| Windows 10 or 11, x64 | [**Download for Windows**](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy-Setup.exe) | Open **Freeofy-Setup.exe** once. From then on, press the Windows key and type **Freeofy**. |
-| Linux, x86-64 | [Freeofy.AppImage](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy.AppImage) | Keep it in a writable folder, allow execution in Properties or run `chmod +x Freeofy.AppImage`, then open it. |
+[![Download for Windows](docs/download-windows.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.1/Freeofy-Setup.exe)
 
-**On Windows**, setup installs Freeofy in your account’s Programs folder and adds Start menu and desktop shortcuts. Once Freeofy opens, you can delete **Freeofy-Setup.exe** from Downloads. Windows Settings lists Freeofy under **Apps** for removal.
+**Windows 10 or 11 · 64-bit · Version 0.5.1**
 
-**Future updates** appear inside Freeofy. Choose **Update now**, keep listening during the download, then **Restart and update**. Use **Settings → Updates** to check manually or disable daily GitHub checks. Freeofy checks the signed release information and download hash. The desktop files have no OS code signature. [Setup and recovery](desktop/README.md#updates) · [Release and checksums](https://github.com/CryptoExplo/Freeofy/releases/tag/desktop-v0.5.0)
+1. Click **Download for Windows** above.
+2. Open **Freeofy-Setup.exe** from your browser’s downloads. Freeofy installs and opens automatically.
+
+Next time, click the blue **Freeofy** icon on your desktop or in the Start menu. You can delete the installer after setup. Windows may show an unknown publisher warning because the installer has no Windows code signature.
+
+[Download for Linux](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.1/Freeofy.AppImage) · [Download for Android](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk)
+
+<details>
+<summary>Linux setup, desktop updates and troubleshooting</summary>
+
+On Linux x86-64, keep **Freeofy.AppImage** in a writable folder, allow execution in Properties or run `chmod +x Freeofy.AppImage`, then open it.
+
+On Windows and Linux, choose **Update now** inside Freeofy, keep listening during the download, then **Restart and update**. Use **Settings → Updates** to check manually or disable daily GitHub checks. Freeofy checks the signed release information and download hash. [Setup and recovery](desktop/README.md#updates) · [Release and checksums](https://github.com/CryptoExplo/Freeofy/releases/tag/desktop-v0.5.1)
+
+</details>
 
 <details>
 <summary>Switching from an old extracted folder or looking for a portable copy?</summary>
 
 Close the old copy and use the download above under the same account. Check your library, favorites and playlists before retiring old shortcuts or folders. Keep your music and backups separate. Freeofy leaves old portable copies alone.
 
-The [Windows ZIP](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy-Windows-x64.zip) and [Linux tar.gz](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.0/Freeofy-Linux-x64.tar.gz) require manual extraction. For in-place updates, choose the Windows installer or Linux AppImage above.
+The [Windows ZIP](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.1/Freeofy-Windows-x64.zip) and [Linux tar.gz](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.5.1/Freeofy-Linux-x64.tar.gz) require manual extraction. For in-place updates, choose the Windows installer or Linux AppImage above.
 
 </details>
+
+## Getting started on desktop
 
 Choose a library folder to enable **Search YouTube**, **Downloads** and **Phone sync** in the left sidebar. Open the queue from the button beside the playing song.
 
