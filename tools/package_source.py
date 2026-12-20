@@ -3,7 +3,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parents[1]
-target = root / "dist/Freeofy-source-0.1.10.zip"
+target = root / "dist/Freeofy-source-0.1.11.zip"
 target.parent.mkdir(exist_ok=True)
 entries = """
 .gitattributes .gitignore LICENSE README.md FREEOFY_UPDATE.md DEVELOPMENT_PLAN.md NOTICE.md PRIVACY.md

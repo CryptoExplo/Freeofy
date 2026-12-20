@@ -1,3 +1,13 @@
+# Repeating the 0.1.11 checks
+
+Use a disposable Android profile. Install build 12 and add music with album names and repeated playlist entries. Update to build 13 with the data intact. Check each album's track order and the unchanged playlist. Create a custom album and add tracks with +. Select a writable folder in Settings before running the tests below. Install the matching test APK and turn Wi-Fi only off. The synthetic download test saves three copies of a test tone through the real download service.
+
+```sh
+adb shell am instrument -w -r -e fixture synthetic -e class org.freeofy.player.DeviceTest#albumBackup,org.freeofy.player.DeviceTest#roomOccurrences,org.freeofy.player.UpdateTest#recoverMixedFolders,org.freeofy.player.UpdateTest#albumDownload org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Run the JVM suite in README for offline tests. To exercise the live metadata preview separately, set FREEOFY_ALBUM_LOOKUP=1 and run `gradlew :app:testDebugUnitTest --rerun-tasks --tests org.freeofy.player.LiveTest.albumMetadata`. It searches for Beethoven symphonies and reads one playlist without saving audio.
+
 # Repeating the 0.1.10 checks
 
 Use a disposable Android profile, an empty test folder and the matching debug and test APKs. Check the upgrade by installing build 11, choosing a folder, then updating to build 12 with app data intact. Run the two 0.1.8 tests below first, then run the queue tests. To repeat largeRestart independently, run UpdateTest#enableLargeForRestart with the synthetic fixture flag in a separate process before largeRestart. Each restart test uses a unique match to prevent reuse from an earlier run. Supply the AAC test file described below for refreshMidSong. To prepare the Opus fixture, run

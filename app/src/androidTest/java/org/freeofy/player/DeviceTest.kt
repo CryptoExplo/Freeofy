@@ -68,6 +68,35 @@ class DeviceTest {
         } finally { memory.close() }
     }
 
+    @Test fun albumBackup() {
+        val memory = Room.inMemoryDatabaseBuilder(ctx, Store::class.java).build()
+        val json = File.createTempFile("albums", ".json", ctx.cacheDir)
+        try {
+            val song = Track(video = false, title = "Opening", artist = "Guest", album = "Live",
+                albumArtist = "Band", trackNumber = 2)
+            val bonus = Track(video = false, title = "Encore", artist = "Band")
+            val custom = CustomAlbum(title = "My mix", artist = "Band")
+            val auto = libraryAlbums(listOf(song),emptyList(),emptyList()).single()
+            val d = memory.catalog()
+            d.put(custom)
+            memory.appendSongs(custom.id, listOf(bonus.id,song.id))
+            memory.appendSongs(custom.id, listOf(song.id))
+            memory.appendSongs(auto.id, listOf(bonus.id))
+            val members = runBlocking { d.albumEntries().first() }
+            Assert.assertEquals(3, members.size)
+            Backup.write(ctx,Uri.fromFile(json),listOf(song,bonus),emptyMap(),emptyList(),emptyList(),
+                emptyList(),listOf(custom),members)
+            d.clearAlbum(auto.id)
+            d.clearAlbum(custom.id)
+            d.deleteAlbum(custom.id)
+            repeat(2) { Backup.restore(ctx,Uri.fromFile(json),memory) }
+            val albums = runBlocking { libraryAlbums(d.allTracks(), d.customAlbums().first(),d.albumEntries().first()) }
+            Assert.assertEquals(listOf(bonus.id,song.id), albums.single { it.custom }.tracks.map { it.id })
+            Assert.assertEquals(listOf(song.id,bonus.id), albums.single { it.id == auto.id }.tracks.map { it.id })
+            Assert.assertEquals(2, d.track(song.id)?.trackNumber)
+        } finally { memory.close(); json.delete() }
+    }
+
     @Test fun portableBackup() {
         Assume.assumeTrue(args.getString("offline") == "true")
         val tree = root()

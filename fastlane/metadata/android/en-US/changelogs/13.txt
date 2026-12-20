@@ -1,0 +1,1 @@
+Browse saved songs by album and artist, create custom albums and add songs. Search for a YouTube playlist or share its link to preview and download the songs in order. Existing playlists stay intact.

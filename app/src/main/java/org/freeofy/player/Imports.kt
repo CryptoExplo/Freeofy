@@ -10,7 +10,8 @@ import java.util.zip.ZipInputStream
 import javax.xml.parsers.DocumentBuilderFactory
 
 data class SongRow(val provider: String, val title: String, val artist: String, val external: String?,
-                   val list: String?, val position: Int, val origin: String, val album: String = "") {
+                   val list: String?, val position: Int, val origin: String, val album: String = "",
+                   val albumArtist: String? = null, val discNumber: Int? = null, val trackNumber: Int? = null) {
     val identity get() = stable((if (provider == "CSV" && spotifyUri(external) != null) "Spotify" else provider) + "/" + (external?.takeIf { it.isNotBlank() }
         ?: listOf(title, artist).joinToString("\u001f") {
             Normalizer.normalize(it, Normalizer.Form.NFKC).lowercase().trim().replace(Regex("\\s+"), " ")
@@ -197,7 +198,8 @@ object Imports {
             if (d["Podcast"]?.tagName == "true" || d["Video Kind"] != null) return@forEach
             tracks[key] = SongRow("Apple", d["Name"]?.textContent.orEmpty(), d["Artist"]?.textContent.orEmpty(),
                 d["Persistent ID"]?.textContent ?: "$file/$key", null, tracks.size, "$file/$key",
-                d["Album"]?.textContent.orEmpty().trim())
+                d["Album"]?.textContent.orEmpty().trim(), d["Album Artist"]?.textContent?.trim(),
+                albumNumber(d["Disc Number"]?.textContent), albumNumber(d["Track Number"]?.textContent))
         }
         val listed = mutableSetOf<String>()
         main["Playlists"]?.elements()?.forEachIndexed { p, node ->
@@ -243,11 +245,13 @@ object Imports {
                     row.provider == "CSV" -> aliases[legacy]?.singleOrNull()?.let { byId[it.track] }
                     else -> null
                 }
-                val album = occurrences.firstOrNull { it.album.isNotBlank() }?.album.orEmpty()
+                val release = occurrences.firstOrNull { it.album.isNotBlank() } ?: row
                 val track = when {
                     match == null -> Track(video = false, title = row.title, artist = row.artist,
-                        source = key, query = row.query, album = album)
-                    match.album.isBlank() && album.isNotBlank() -> match.copy(album = album)
+                        source = key, query = row.query, album = release.album, albumArtist = release.albumArtist,
+                        discNumber = release.discNumber, trackNumber = release.trackNumber)
+                    match.album.isBlank() && release.album.isNotBlank() -> match.copy(album = release.album,
+                        albumArtist = release.albumArtist, discNumber = release.discNumber, trackNumber = release.trackNumber)
                     else -> match
                 }
                 if (track != match) { dao.put(track); byId[track.id] = track }

@@ -91,11 +91,17 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     val lists by remember { dao.lists() }.collectAsStateWithLifecycle(emptyList())
     val favorites by remember { dao.favorites() }.collectAsStateWithLifecycle(emptyList())
     val entries by remember { dao.entries() }.collectAsStateWithLifecycle(emptyList())
+    val customAlbums by remember { dao.customAlbums() }.collectAsStateWithLifecycle(emptyList())
+    val albumEntries by remember { dao.albumEntries() }.collectAsStateWithLifecycle(emptyList())
     val files = remember(assets) { assets.associateBy { it.id } }
     val songs = remember(tracks) { tracks.associateBy { it.id } }
     var page by rememberSaveable { mutableIntStateOf(if (shared == null) 4 else 1) }
     var video by rememberSaveable(look[Setting.Start]) { mutableStateOf(look.on(Setting.Start)) }
     var group by rememberSaveable { mutableStateOf("") }
+    var albumSong by rememberSaveable { mutableStateOf<String?>(null) }
+    var albumSearch by rememberSaveable { mutableStateOf(false) }
+    var albumFilter by rememberSaveable { mutableStateOf("") }
+    val albumScroll = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     var filter by rememberSaveable { mutableStateOf("") }
     val sorted = look[Setting.Sort]
     var now by rememberSaveable { mutableStateOf(false) }
@@ -138,6 +144,14 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     val active = songs[current]
     val selected = songs[action]
     val playlist = lists.find { it.id == group }
+    val albumDetail = group.startsWith("album/")
+    val albums = if (albumDetail || group == "albums" || dialog == "Add to album") {
+        val index by produceState(emptyList<Album>(), tracks, customAlbums, albumEntries) {
+            value = withContext(Dispatchers.Default) { libraryAlbums(tracks, customAlbums, albumEntries) }
+        }
+        index
+    } else emptyList()
+    val album = if (albumDetail) albums.find { it.id == group.removePrefix("album/") } else null
     fun favorite(track: Track) = work {
         if (track.id in favorites) dao.unfavorite(track.id) else dao.put(Favorite(track.id))
     }
@@ -218,7 +232,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
         else documents = ArrayList(uris)
     }
     val export = rememberLauncherForActivityResult(CreateDocument("application/json")) { uri ->
-        if (uri != null) work { Backup.write(ctx, uri, tracks, files, favorites, lists, entries) }
+        if (uri != null) work { Backup.write(ctx, uri, tracks, files, favorites, lists, entries, customAlbums, albumEntries) }
     }
     val m3u = rememberLauncherForActivityResult(CreateDocument("audio/x-mpegurl")) { uri ->
         if (uri != null) work { Backup.m3u(ctx, uri, entries.filter { it.playlist == group }.mapNotNull { files[songs[it.track]?.asset] }) }
@@ -228,8 +242,9 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     }
     val starred = remember(favorites) { favorites.toSet() }
     val ordered = remember(entries, group, songs) { entries.filter { it.playlist == group && it.track in songs } }
-    val visible = remember(tracks, ordered, starred, filter, video, sorted, group, look[Setting.Order]) {
-        val pool = if (group.isNotEmpty() && group != "favorites") ordered.mapNotNull { songs[it.track] }
+    val visible = remember(tracks, ordered, starred, filter, video, sorted, group, look[Setting.Order], album) {
+        val pool = if (albumDetail) album?.tracks.orEmpty()
+        else if (group.isNotEmpty() && group != "favorites") ordered.mapNotNull { songs[it.track] }
         else {
             val filtered = tracks.filter { (it.asset != null || it.source == null) && it.video == video &&
                 (group.isBlank() || it.id in starred) }
@@ -269,6 +284,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
         else pickFiles.launch(arrayOf("audio/*","video/*"))
     }
     fun replace(track: Track) {
+        albumSearch = false
         target = track.id
         query = track.query.orEmpty()
         action = null
@@ -279,6 +295,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
         when {
             now -> now = false
             page == 5 -> page = 3
+            page == 0 && albumDetail -> openLibrary("albums",false)
             page == 0 && group.isNotEmpty() -> openLibrary(if (playlist != null) "playlists" else "", video)
             else -> page = 4
         }
@@ -287,7 +304,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     val playerOpen = now && active != null && player != null
     val background = when {
         playerOpen -> lerp(Ink, Accent, .44f)
-        page == 0 && group.isNotEmpty() && group != "playlists" -> lerp(Ink, Accent, .35f)
+        page == 0 && group.isNotEmpty() && group != "playlists" && group != "albums" -> lerp(Ink, Accent, .35f)
         page == 4 -> lerp(Ink, Accent, .14f)
         else -> Ink
     }
@@ -330,36 +347,50 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
             } else when (page) {
                 4 -> Discover(saved,starred,lists,entries,songs,root != null,::choose,::importFiles,
                     { dialog = "New playlist" },::openLibrary,
-                    { query = it; target = null; page = 1 }, { page = 3 },
+                    { query = it; target = null; albumSearch = false; page = 1 }, { page = 3 },
                     { pool, index -> playFrom(pool,index) }, { action = it })
                 0 -> key(group,video) {
                     var editing by rememberSaveable { mutableStateOf(false) }
-                    var finding by rememberSaveable { mutableStateOf(filter.isNotEmpty()) }
-                    val detail = group.isNotEmpty() && group != "playlists"
+                    val browsingAlbums = group == "albums"
+                    var finding by rememberSaveable { mutableStateOf(if (browsingAlbums) albumFilter.isNotEmpty() else filter.isNotEmpty()) }
+                    val detail = group.isNotEmpty() && group != "playlists" && !browsingAlbums
                     @Composable fun libraryHeader() {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Heading("Your Library", Modifier.weight(1f))
                             IconKey("Folder",::choose)
                             if (group != "playlists") IconKey("Search","Find in library") {
                                 finding = !finding
-                                if (!finding) filter = ""
+                                if (!finding) { filter = ""; if (browsingAlbums) albumFilter = "" }
                             }
-                            IconKey("Create","New playlist") { dialog = "New playlist" }
+                            val create = if (browsingAlbums) "New album" else "New playlist"
+                            IconKey("Create",create) { dialog = create }
                         }
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             Pill("Audio", !video && group.isEmpty()) { openLibrary("",false) }
                             Pill("Video", video && group.isEmpty()) { openLibrary("",true) }
                             Pill("Playlists", group == "playlists") { openLibrary("playlists",video) }
+                            Pill("Albums", browsingAlbums) { openLibrary("albums",false) }
                             Pill("Favorites", false) { openLibrary("favorites",video) }
                         }
                     }
-                    if (group == "playlists") {
+                    if (browsingAlbums) {
+                        AlbumBrowser(albums, albumFilter, albumScroll, header = {
+                            libraryHeader()
+                            if (finding) OutlinedTextField(albumFilter, { albumFilter = it }, Modifier.fillMaxWidth(),
+                                singleLine = true, placeholder = { Text("Album or artist") }, shape = Rounded)
+                        }, create = { dialog = "New album" }, youtube = {
+                            query = ""; target = null; albumSearch = true; page = 1
+                        }, open = { openLibrary("album/${it.id}",false) })
+                    } else if (group == "playlists") {
                         LazyColumn {
                             item {
                                 libraryHeader()
                                 PlaylistRows(lists,entries,songs,{ dialog = "New playlist" }) { openLibrary(it,video) }
                             }
                         }
+                    } else if (albumDetail && album == null) {
+                        IconKey("Arrow","Back to albums",::back)
+                        Text("Loading album…", color = Muted)
                     } else LibraryContent(visible, files, starred, current, { playFrom(visible,it) }, { action = it }, header = {
                         Column {
                             if (!detail) libraryHeader()
@@ -367,16 +398,24 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     IconKey("Arrow","Back to library",::back)
                                     Spacer(Modifier.weight(1f))
-                                    IconKey("Search","Find in playlist") { finding = !finding; if (!finding) filter = "" }
-                                    if (playlist != null) IconKey("Create","Add tracks") { dialog = "Add tracks" }
-                                    if (playlist != null) TextButton({ editing = !editing }) { Text(if (editing) "Done" else "Edit") }
+                                    IconKey("Search",if (albumDetail) "Find in album" else "Find in playlist") { finding = !finding; if (!finding) filter = "" }
+                                    if (playlist != null || album != null) IconKey("Create","Add tracks") { dialog = "Add tracks" }
+                                    if (playlist != null || album?.custom == true || (album != null && album.tracks.size > album.originalCount))
+                                        TextButton({ editing = !editing }) { Text(if (editing) "Done" else "Edit") }
                                 }
                                 Box(Modifier.fillMaxWidth().padding(vertical = 8.dp),contentAlignment = Alignment.Center) {
-                                    if (playlist == null) FavoriteArt(170) else Cover(songs[ordered.firstOrNull()?.track],170)
+                                    if (album != null) Cover(album.cover,170)
+                                    else if (playlist == null) FavoriteArt(170) else Cover(songs[ordered.firstOrNull()?.track],170)
                                 }
-                                Text(playlist?.title ?: "Favorites", fontSize = 26.sp, lineHeight = 30.sp,
+                                Text(album?.title ?: playlist?.title ?: "Favorites", fontSize = 26.sp, lineHeight = 30.sp,
                                     fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
-                                if (playlist == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (album != null) {
+                                    Text(album.credit, color = Muted)
+                                    if (editing && album.custom) Row(Modifier.horizontalScroll(rememberScrollState())) {
+                                        TextButton({ dialog = "Edit album" }) { Text("Edit details") }
+                                        TextButton({ dialog = "Delete album" }) { Text("Delete album") }
+                                    }
+                                } else if (playlist == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Pill("Audio", !video) { openLibrary("favorites",false) }
                                     Pill("Video", video) { openLibrary("favorites",true) }
                                 }
@@ -392,7 +431,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                                 placeholder = { Text("Find in library") }, shape = Rounded)
                             if (visible.isNotEmpty()) {
                                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (playlist == null) TextButton({
+                                    if (playlist == null && album == null) TextButton({
                                         scope.launch { ctx.settings.edit { it[Setting.Sort.pref] = (sorted + 1) % Setting.Sort.values.size } }
                                     }) { Text(if (sorted == 2) "Added" else Setting.Sort.values[sorted]) }
                                     Text("${visible.size} tracks",color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -412,6 +451,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                         if (detail || filter.isNotEmpty()) {
                             Text(when {
                                 filter.isNotEmpty() -> "No matching items"
+                                album != null -> "Tap + above to add songs to this album."
                                 playlist == null -> "Tap + in the player to save a favorite."
                                 else -> "Tap + above to add tracks to this playlist."
                             }, Modifier.padding(vertical = 20.dp),color = Muted)
@@ -420,6 +460,15 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                             Welcome(root != null,::choose,::importFiles)
                         }
                 }, order = { i ->
+                    if (editing && album != null && filter.isEmpty() && i >= album.originalCount && i in album.tracks.indices) {
+                        val extra = album.tracks.drop(album.originalCount)
+                        OrderButtons(i - album.originalCount, extra.size, { to ->
+                            val order = extra.toMutableList().apply { add(to, removeAt(i - album.originalCount)) }
+                            work { db.runInTransaction {
+                                order.forEachIndexed { n, track -> dao.put(AlbumEntry(album.id, track.id, n)) }
+                            } }
+                        }, { work { dao.removeSong(album.id, album.tracks[i].id) } })
+                    }
                     if (editing && playlist != null && filter.isEmpty() && i in ordered.indices) {
                         OrderButtons(i, ordered.size, { to -> work {
                             val order = ordered.toMutableList().apply { add(to, removeAt(i)) }
@@ -429,7 +478,21 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                 })
                 }
                 1 -> Search(query, { query = it }, songs[target], { target = null }, saved,
-                    { pool,index -> playFrom(pool,index) }, { action = it }) { hit, mode ->
+                    { pool,index -> playFrom(pool,index) }, { action = it },
+                    albumSearch, { albumSearch = it }, root != null, ::choose, { release, title, artist ->
+                        if (root != null) {
+                            if (android.os.Build.VERSION.SDK_INT >= 33) notification.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            work {
+                                val count = db.queueAlbum(root, release, title, artist)
+                                if (count > 0) ctx.startTransfers()
+                                withContext(Dispatchers.Main) {
+                                    message(if (count == 0) "Already added. Check Albums or Downloads for retries."
+                                        else "Queued $count for $title. Saved songs will appear in Albums.")
+                                }
+                            }
+                            page = 2
+                        }
+                    }) { hit, mode ->
                     val data = JSONObject().put("id", hit.id).put("title", hit.title).put("artist", hit.artist)
                         .put("video", mode).put("target", target).toString()
                     if (root != null) enqueue(data, root) else work {
@@ -475,7 +538,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                             finally { busy = false }
                         } }) { Text("Rescan folder") }
                         TextButton({ migrations.launch(arrayOf("*/*")) }) { Text("Migrate a music library") }
-                        TextButton({ export.launch("Freeofy.json") }) { Text("Back up playlists and favorites") }
+                        TextButton({ export.launch("Freeofy.json") }) { Text("Back up albums, playlists and favorites") }
                         TextButton({ restore.launch(arrayOf("*/*")) }) { Text("Restore JSON backup") }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -497,14 +560,53 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
             dao.put(list)
             dao.put(Entry(playlist = list.id, track = selected.id,
                 position = 1 + (entries.filter { it.playlist == list.id }.maxOfOrNull { it.position } ?: -1)))
-        } }, onQueue = { next ->
+        } }, onAlbum = { albumSong = selected.id; dialog = "Add to album" }, onQueue = { next ->
             files[selected.asset]?.takeIf { it.present }?.let { file ->
                 if (player != null) player.addMediaItem(if (next) (player.currentMediaItemIndex + 1).coerceAtMost(player.mediaItemCount)
                     else player.mediaItemCount, selected.media(file))
             }
         })
-    if (dialog == "Add tracks") {
-        if (playlist != null) AddTracks(saved, { dialog = "" }) { ids ->
+    fun closeAlbumDialog() { albumSong = null; dialog = "" }
+    if (dialog == "Add to album") {
+        songs[albumSong]?.let { track ->
+            AlbumPicker(albums,track,::closeAlbumDialog,{ dialog = "New album" }) { choice ->
+                work { db.appendSongs(choice.id, listOf(track.id)) }
+                closeAlbumDialog()
+            }
+        }
+    } else if (dialog == "New album" || dialog == "Edit album") {
+        AlbumEditor(album.takeIf { dialog == "Edit album" }, ::closeAlbumDialog) { value ->
+            val song = albumSong
+            work {
+                db.runInTransaction {
+                    dao.put(value)
+                    if (song != null) dao.put(AlbumEntry(value.id, song, 0))
+                }
+            }
+            if (song == null) openLibrary("album/${value.id}", false)
+            closeAlbumDialog()
+        }
+    } else if (dialog == "Delete album" && album != null && album.custom) {
+        AlertDialog(onDismissRequest = ::closeAlbumDialog, title = { Text("Delete album?") },
+            text = { Text("Remove “${album.title}” from Albums? Your songs and playlists will stay in the library.") },
+            dismissButton = { TextButton(::closeAlbumDialog) { Text("Cancel") } },
+            confirmButton = { TextButton({
+                work { db.runInTransaction { dao.clearAlbum(album.id); dao.deleteAlbum(album.id) } }
+                closeAlbumDialog()
+                openLibrary("albums", false)
+            }) { Text("Delete") } })
+    } else if (dialog == "Add tracks") {
+        if (album != null) {
+            val choices = remember(saved, album) {
+                val present = album.tracks.mapTo(mutableSetOf()) { it.id }
+                saved.filter { !it.video && it.id !in present }
+            }
+            AddTracks(choices, { dialog = "" }, "All available songs are already in this album or your library has no audio.") { ids ->
+                work { db.appendSongs(album.id, ids) }
+                filter = ""
+                dialog = ""
+            }
+        } else if (playlist != null) AddTracks(saved, { dialog = "" }) { ids ->
             val start = (ordered.maxOfOrNull { it.position } ?: -1) + 1
             work {
                 db.runInTransaction {

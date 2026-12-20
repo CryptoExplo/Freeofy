@@ -24,7 +24,8 @@ data class Track(
     @PrimaryKey val id: String = uuid(), val video: Boolean, val title: String, val artist: String,
     val album: String = "", val asset: String? = null, val art: String? = null,
     val editTitle: String? = null, val editArtist: String? = null, val editArt: String? = null,
-    val source: String? = null, val query: String? = null
+    val source: String? = null, val query: String? = null,
+    val albumArtist: String? = null, val discNumber: Int? = null, val trackNumber: Int? = null
 ) {
     val name get() = editTitle ?: title
     val by get() = editArtist ?: artist
@@ -36,6 +37,10 @@ data class Asset(
     val youtube: String? = null, val format: String, val present: Boolean = true
 )
 @Entity data class Favorite(@PrimaryKey val track: String)
+@Entity data class CustomAlbum(@PrimaryKey val id: String = uuid(), val title: String, val artist: String)
+// Explicit additions only. Imported albums derive their original members from Track.
+@Entity(primaryKeys = ["album", "track"])
+data class AlbumEntry(val album: String, val track: String, val position: Int)
 @Entity data class Playlist(@PrimaryKey val id: String = uuid(), val title: String, val external: String? = null)
 @Entity data class Entry(@PrimaryKey val id: String = uuid(), val playlist: String, val track: String, val position: Int)
 @Entity data class Transfer(
@@ -60,6 +65,15 @@ data class Asset(
     @Query("SELECT * FROM Track ORDER BY rowid") fun tracks(): Flow<List<Track>>
     @Query("SELECT * FROM Asset") fun assets(): Flow<List<Asset>>
     @Query("SELECT * FROM Playlist ORDER BY title") fun lists(): Flow<List<Playlist>>
+    @Query("SELECT * FROM CustomAlbum") fun customAlbums(): Flow<List<CustomAlbum>>
+    @Query("SELECT * FROM AlbumEntry ORDER BY position, rowid") fun albumEntries(): Flow<List<AlbumEntry>>
+    @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM AlbumEntry WHERE album=:id") fun nextAlbumPosition(id: String): Int
+    @Query("DELETE FROM AlbumEntry WHERE album=:id AND track=:track") fun removeSong(id: String, track: String)
+    @Query("DELETE FROM AlbumEntry WHERE album=:id") fun clearAlbum(id: String)
+    @Query("DELETE FROM CustomAlbum WHERE id=:id") fun deleteAlbum(id: String)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) fun addSongs(entries: List<AlbumEntry>)
+    @Upsert fun put(value: CustomAlbum)
+    @Upsert fun put(value: AlbumEntry)
     @Query("SELECT e.* FROM Entry e LEFT JOIN ImportRow r ON r.id=e.id ORDER BY e.position, COALESCE(r.rowid, e.rowid), e.rowid") fun entries(): Flow<List<Entry>>
     @Query("SELECT track FROM Favorite") fun favorites(): Flow<List<String>>
     @Query("SELECT * FROM Transfer ORDER BY created DESC") fun jobs(): Flow<List<Transfer>>
@@ -173,8 +187,9 @@ data class Asset(
 }
 
 @Database(entities = [Track::class, Asset::class, Favorite::class, Playlist::class, Entry::class,
-    Transfer::class, Playback::class, ImportBatch::class, ImportRow::class, SpotifyLink::class],
-    version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
+    Transfer::class, Playback::class, ImportBatch::class, ImportRow::class, SpotifyLink::class,
+    CustomAlbum::class, AlbumEntry::class],
+    version = 3, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)])
 abstract class Store : RoomDatabase() {
     abstract fun catalog(): Catalog
     companion object {

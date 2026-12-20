@@ -53,6 +53,43 @@ class UpdateTest {
     }
     private fun root() = runBlocking { requireNotNull(ctx.settings.data.first()[folderKey]) }
     private fun fixture() = Assume.assumeTrue(args.getString("fixture") == "synthetic")
+    @Test fun albumDownload() {
+        fixture()
+        val folder = root()
+        val playlist = "PL" + uuid().replace("-", "")
+        val local = Local()
+        val songs = listOf("Opening", "Interlude", "Finale").mapIndexed { i, name ->
+            Hit(playlist.takeLast(10) + i, name, "Fixture artist $i", 3, null)
+        }
+        val release = YoutubeAlbum(playlist, "Fixture record", songs)
+        DownloadService.testProvider = object : Provider by local {
+            override fun album(id: String): YoutubeAlbum {
+                check(id == playlist)
+                return release
+            }
+        }
+        try {
+            ctx.startActivity(Intent(ctx, MainActivity::class.java).apply {
+                action = Intent.ACTION_SEND
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/playlist?list=$playlist")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+            click("Review album")
+            node(By.text("Opening"))
+            click("Download album")
+            val targets = release.targets(release.title, release.artist).map { it.second.id }
+            waitFor { targets.all { dao.track(it)?.asset != null } }
+            val audio = targets.map { requireNotNull(dao.track(it)) }
+            Assert.assertTrue(audio.all { dao.asset(requireNotNull(it.asset))?.present == true })
+            Assert.assertEquals(songs.map { it.id }.sorted(), local.downloads.sorted())
+            Assert.assertTrue(local.queries.isEmpty())
+            Assert.assertEquals(targets, libraryAlbums(audio.reversed(),emptyList(),emptyList()).single().tracks.map { it.id })
+            Assert.assertEquals(0,db.queueAlbum(folder,release,release.title,release.artist))
+            report("Shared playlist preview and Download album saved three exact videos in order. No searches or repeat jobs.")
+        } finally { DownloadService.testProvider = null }
+    }
+
     private inner class Local(parallel: Int = 1) : Provider {
         private val searches = CountDownLatch(parallel)
         private val lookups = CountDownLatch(parallel)

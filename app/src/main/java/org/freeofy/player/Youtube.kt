@@ -8,6 +8,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.schabi.newpipe.extractor.*
 import org.schabi.newpipe.extractor.downloader.*
 import org.schabi.newpipe.extractor.stream.*
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeStreamExtractor
 import org.schabi.newpipe.extractor.exceptions.*
@@ -19,7 +20,9 @@ data class Hit(val id: String, val title: String, val artist: String, val second
 data class Sources(val hit: Hit, val audio: List<String>, val combined: List<String>, val picture: List<String>,
                    val webm: List<String> = emptyList())
 enum class Problem(val label: String) {
-    LINK("Use an HTTPS YouTube video link."), PRIVATE("This video is private."),
+    LINK("Use an HTTPS YouTube video or playlist link."), PRIVATE("This video is private."),
+    PLAYLIST("Couldn’t read this playlist. Try a public YouTube playlist or album link."),
+    TOO_LONG("This playlist is too large. Choose an album with up to 500 songs."),
     AGE("This video has an age restriction."), REGION("This video is blocked in your region."),
     LIVE("Live streams are unavailable."), UNAVAILABLE("This video is unavailable."),
     REFUSED("YouTube declined the media request (403). Try again later."),
@@ -88,6 +91,8 @@ fun publicIp(ip: InetAddress): Boolean {
 }
 
 interface Provider {
+    fun playlists(phrase: String): List<PlaylistResult> = emptyList()
+    fun album(id: String): YoutubeAlbum = throw Failure(Problem.PLAYLIST)
     fun search(phrase: String): List<Hit>
     fun resolve(id: String): Sources
     fun resolveAudio(id: String): Sources = resolve(id)
@@ -164,6 +169,46 @@ object Youtube : Downloader(), Provider {
             val id = youtubeId(item.url) ?: return@mapNotNull null
             Hit(id, item.name, item.uploaderName.orEmpty(), item.duration, item.thumbnails.lastOrNull()?.url)
         }
+    }
+
+    override fun playlists(phrase: String): List<PlaylistResult> {
+        webVersion
+        val search = ServiceList.YouTube.getSearchExtractor(phrase, listOf("playlists"), "")
+        search.fetchPage()
+        return search.initialPage.items.filterIsInstance<PlaylistInfoItem>().mapNotNull { item ->
+            val id = youtubePlaylistId(item.url) ?: return@mapNotNull null
+            PlaylistResult(id, item.name, item.uploaderName.orEmpty(), item.streamCount)
+        }
+    }
+
+    override fun album(id: String): YoutubeAlbum {
+        val url = "https://www.youtube.com/playlist?list=$id"
+        require(youtubePlaylistId(url) == id)
+        webVersion
+        val list = ServiceList.YouTube.getPlaylistExtractor(url)
+        list.fetchPage()
+        val total = runCatching { list.streamCount }.getOrDefault(-1)
+        if (total > MAX_ALBUM_SONGS) throw Failure(Problem.TOO_LONG)
+        val songs = mutableListOf<Hit>()
+        var page = list.initialPage
+        var pages = 0
+        var incomplete = false
+        while (true) {
+            if (++pages > 20 || songs.size + page.items.size > MAX_ALBUM_SONGS) throw Failure(Problem.TOO_LONG)
+            if (page.errors.isNotEmpty()) incomplete = true
+            for (item in page.items) {
+                val video = youtubeId(item.url)
+                if (video == null || item.streamType != StreamType.VIDEO_STREAM ||
+                    item.name in listOf("[Private video]", "[Deleted video]", "Private video", "Deleted video")) {
+                    incomplete = true
+                } else songs += Hit(video, item.name, item.uploaderName.orEmpty().removeSuffix(" - Topic"),
+                    item.duration, item.thumbnails.lastOrNull()?.url)
+            }
+            if (!page.hasNextPage()) break
+            page = list.getPage(page.nextPage)
+        }
+        if (songs.isEmpty()) throw Failure(Problem.PLAYLIST)
+        return YoutubeAlbum(id, list.name, songs, incomplete || total > songs.size)
     }
 
     override fun resolve(id: String) = resolve(id, audioOnly = false)

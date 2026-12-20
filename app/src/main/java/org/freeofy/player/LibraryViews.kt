@@ -127,17 +127,18 @@ import androidx.compose.ui.unit.*
     else IconButton(action, Modifier.size(48.dp).semantics { contentDescription = label }) { DrawIcon(label, tint) }
 }
 
-@Composable fun AddTracks(saved: List<Track>, close: () -> Unit, add: (List<String>) -> Unit) {
+@Composable fun AddTracks(saved: List<Track>, close: () -> Unit,
+                          empty: String = "Save music to your library first.", add: (List<String>) -> Unit) {
     var selected by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(listOf<String>()) }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     val matches = remember(saved,query) {
-        saved.filter { it.name.contains(query,true) || it.by.contains(query,true) }
+        saved.filter { it.name.contains(query,true) || it.by.contains(query,true) || it.album.contains(query,true) }
     }
     AlertDialog(onDismissRequest = close, title = { Text("Add tracks") }, text = {
         Column {
-            if (saved.isEmpty()) Text("Save music to your library first.")
+            if (saved.isEmpty()) Text(empty)
             else {
-                OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("Title or artist") })
+                OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("Title, artist or album") })
                 if (matches.isEmpty()) Text("No matching tracks", Modifier.padding(vertical = 14.dp))
                 LazyVerticalGrid(GridCells.Fixed(1),Modifier.heightIn(max = 360.dp)) {
                     items(matches,key = { it.id }) { track ->
@@ -146,7 +147,7 @@ import androidx.compose.ui.unit.*
                             selected = if (checked) selected - track.id else selected + track.id
                         }.padding(vertical = 6.dp),verticalAlignment = Alignment.CenterVertically) {
                             Cover(track,40)
-                            Labels(track.name,track.by,Modifier.weight(1f))
+                            Labels(track.name,listOf(track.by,track.album).filter { it.isNotBlank() }.joinToString(" · "),Modifier.weight(1f))
                             Checkbox(checked,null)
                         }
                     }

@@ -92,7 +92,10 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
                 duration = tag(MediaMetadataRetriever.METADATA_KEY_DURATION).toLongOrNull() ?: 0,
                 format = path.substringAfterLast('.').lowercase())
             return Track(video = video, title = title, artist = tag(MediaMetadataRetriever.METADATA_KEY_ARTIST),
-                album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM), art = cover, asset = asset.id) to asset
+                album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM), art = cover, asset = asset.id,
+                albumArtist = tag(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST).ifBlank { null },
+                discNumber = albumNumber(tag(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)),
+                trackNumber = albumNumber(tag(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER))) to asset
         } finally { meta.release() }
     }
 

@@ -31,36 +31,52 @@ import java.io.File
 
 @Composable fun Search(query: String, change: (String) -> Unit, target: Track?, clear: () -> Unit,
                         saved: List<Track>, play: (List<Track>,Int) -> Unit, options: (String) -> Unit,
+                        albumSearch: Boolean, setAlbumSearch: (Boolean) -> Unit,
+                        hasFolder: Boolean, choose: () -> Unit, saveAlbum: (YoutubeAlbum,String,String) -> Unit,
                         save: (Hit, Boolean) -> Unit) {
-    var results by remember(query) { mutableStateOf(listOf<Hit>()) }
+    val playlistId = remember(query) { youtubePlaylistId(query) }
+    val videoId = remember(query) { youtubeId(query) }
+    val albumMode = target == null && (if (playlistId != null && videoId == null) true else albumSearch)
+    var results by remember(query,albumMode) { mutableStateOf(listOf<Hit>()) }
+    var playlists by remember(query,albumMode) { mutableStateOf(listOf<PlaylistResult>()) }
+    var preview by remember(query,albumMode) { mutableStateOf<YoutubeAlbum?>(null) }
     var selected by remember { mutableStateOf<Hit?>(null) }
     var busy by remember(query) { mutableStateOf(false) }
     var problem by remember(query) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     var request by remember { mutableStateOf<Job?>(null) }
-    fun submit() {
+    fun submit(fromResults: String? = null) {
+        if (busy) return
         val text = query.trim()
-        val id = youtubeId(text)
-        if (id == null && (text.contains("://") || text.startsWith("www.") || text.contains("youtu.be/"))) {
-            problem = Problem.LINK.label
+        val list = fromResults ?: playlistId.takeIf { albumMode }
+        val id = videoId.takeUnless { albumMode }
+        if (list == null && id == null && (text.contains("://") || text.startsWith("www.") || text.contains("youtu.be/"))) {
+            problem = if (albumMode) "Paste a YouTube playlist link. Radio mixes and single videos aren’t albums." else Problem.LINK.label
             return
         }
         busy = true
         problem = ""
         results = emptyList()
+        if (fromResults == null) playlists = emptyList()
         request = scope.launch {
             try {
-                if (id != null) selected = withContext(Dispatchers.IO) { mediaProvider().resolve(id).hit }
+                if (list != null) preview = withContext(Dispatchers.IO) { mediaProvider().album(list) }
+                else if (albumMode) {
+                    playlists = withContext(Dispatchers.IO) { mediaProvider().playlists(text) }
+                    if (playlists.isEmpty()) problem = "No playlists found. Try pasting a YouTube playlist link."
+                }
+                else if (id != null) selected = withContext(Dispatchers.IO) { mediaProvider().resolve(id).hit }
                 else {
                     results = withContext(Dispatchers.IO) { mediaProvider().search(text) }
                     if (results.isEmpty()) problem = Problem.NO_RESULT.label
                 }
-            } catch (e: Exception) { problem = classify(e).label }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { problem = classify(e, if (albumMode) Problem.PLAYLIST else Problem.EXTRACT).label }
             finally { busy = false }
         }
     }
-    val local = remember(query,saved,target) {
-        if (query.isBlank() || target != null) emptyList() else saved.filter {
+    val local = remember(query,saved,target,albumMode) {
+        if (query.isBlank() || target != null || albumMode) emptyList() else saved.filter {
             listOf(it.name,it.by,it.album).any { text -> text.contains(query.trim(),true) }
         }
     }
@@ -72,13 +88,25 @@ import java.io.File
         keyboard?.hide()
         if (!busy && query.isNotBlank()) submit()
     }
+    preview?.let { album ->
+        BackHandler { preview = null }
+        AlbumPreview(album, hasFolder, choose, { preview = null }) { name, credit ->
+            preview = null
+            saveAlbum(album, name, credit)
+        }
+        return
+    }
     LazyColumn(Modifier.fillMaxSize().imePadding(),contentPadding = PaddingValues(bottom = 20.dp)) {
         item {
             Heading("Search")
             if (target != null) TextButton(clear) { Text("Replacing ${target.name} · Cancel") }
+            else if (playlistId == null || videoId != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("Songs & videos", !albumMode) { if (!busy) { problem = ""; setAlbumSearch(false) } }
+                Pill("Albums", albumMode) { if (!busy) { problem = ""; setAlbumSearch(true) } }
+            }
             val transparent = Color.Transparent
             TextField(query, ::update, Modifier.fillMaxWidth(),
-                placeholder = { Text("What do you want to listen to?",fontWeight = FontWeight.SemiBold,
+                placeholder = { Text(if (albumMode) "Album or YouTube playlist link" else "What do you want to listen to?",fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,maxLines = 1,overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { DrawIcon("Search",Color.Black) },
                 trailingIcon = if (query.isEmpty()) null else {{
@@ -93,13 +121,22 @@ import java.io.File
                     unfocusedPlaceholderColor = Color.DarkGray,cursorColor = Color(0xff0061cb)),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { search() }),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search))
-            if (query.isBlank()) {
+            if (query.isBlank() && albumMode) {
+                Text("Search YouTube playlists by artist and album, or paste a playlist link to review the songs in order.",
+                    Modifier.padding(vertical = 16.dp),color = Muted)
+            } else if (query.isBlank()) {
                 SectionTitle("Browse all")
                 Browse { update(it) }
             } else {
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp),verticalAlignment = Alignment.CenterVertically) {
-                    Text("Search YouTube or paste a link",Modifier.weight(1f),color = Muted,style = MaterialTheme.typography.bodySmall)
-                    Button(::search,Modifier.semantics { contentDescription = "Search YouTube" },enabled = !busy) { Text("Search") }
+                    Text(when {
+                        playlistId != null && albumMode -> "YouTube playlist"
+                        playlistId != null && target == null -> "Choose Albums for the full playlist"
+                        albumMode -> "Search YouTube playlists"
+                        else -> "Search YouTube or paste a link"
+                    },Modifier.weight(1f),color = Muted,style = MaterialTheme.typography.bodySmall)
+                    Button(::search,Modifier.semantics { if (!albumMode) contentDescription = "Search YouTube" },
+                        enabled = !busy) { Text(if (albumMode && playlistId != null) "Review album" else "Search") }
                 }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (problem.isNotBlank()) Text(problem,color = MaterialTheme.colorScheme.error)
@@ -112,6 +149,13 @@ import java.io.File
                 Cover(track,48)
                 Labels(track.name,track.by,Modifier.weight(1f))
                 IconKey("More","Options for ${track.name}") { options(track.id) }
+            }
+        }
+        items(playlists) { list ->
+            Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { submit(list.id) }.padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Sleeve(list.title.hashCode(), Modifier.size(52.dp))
+                Labels(list.title, list.uploader + if (list.count > 0) " · ${list.count} videos" else "", Modifier.weight(1f))
             }
         }
         if (results.isNotEmpty()) item { SectionTitle("YouTube") }
@@ -133,6 +177,36 @@ import java.io.File
             }
         }, confirmButton = { Button({ selected = null; save(hit, false) }) { Text("Save audio") } },
             dismissButton = { if (target == null) OutlinedButton({ selected = null; save(hit, true) }) { Text("Save video") } })
+    }
+}
+
+@Composable private fun AlbumPreview(album: YoutubeAlbum, hasFolder: Boolean, choose: () -> Unit,
+                                    back: () -> Unit, save: (String,String) -> Unit) {
+    var title by rememberSaveable { mutableStateOf(album.title.removePrefix("Album - ")) }
+    var artist by rememberSaveable { mutableStateOf(album.artist) }
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(bottom = 20.dp)) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconKey("Arrow","Back to search",back)
+                Heading("Review album")
+            }
+            OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Album name") })
+            OutlinedTextField(artist, { artist = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Album artist") })
+            Text("${album.songs.size} songs · Audio only · Playlist order", Modifier.padding(top = 14.dp))
+            if (album.incomplete) Text("Some entries may be unavailable. Check the song list below.", color = Accent)
+            Text("Save only media you’re authorized to download.", Modifier.padding(vertical = 8.dp), color = Muted)
+            if (!hasFolder) Button(choose) { Text("Choose library folder") }
+            else Button({ save(title.trim(),artist.trim()) }, enabled = title.isNotBlank() && artist.isNotBlank()) {
+                Text("Download album")
+            }
+        }
+        itemsIndexed(album.songs) { index, hit ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 9.dp),verticalAlignment = Alignment.CenterVertically) {
+                Text((index + 1).toString(), color = Muted)
+                Labels(hit.title,hit.artist,Modifier.weight(1f))
+                if (hit.seconds > 0) Text(time(hit.seconds * 1000),color = Muted)
+            }
+        }
     }
 }
 

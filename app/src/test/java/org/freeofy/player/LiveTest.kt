@@ -8,6 +8,16 @@ import kotlin.system.measureTimeMillis
 
 // Opt-in, with synthetic input only. Never print provider exception messages or request URLs.
 class LiveTest {
+    @Test fun albumMetadata() {
+        Assume.assumeTrue(System.getenv("FREEOFY_ALBUM_LOOKUP") == "1")
+        val choices = Youtube.playlists("Beethoven symphonies")
+        Assert.assertTrue(choices.isNotEmpty())
+        val result = choices.firstOrNull { it.count in 2..100 } ?: choices.first()
+        val album = Youtube.album(result.id)
+        Assert.assertTrue(album.songs.size > 1)
+        println("Playlist results=${choices.size}, preview songs=${album.songs.size}")
+    }
+
     @Test fun audioOnly() {
         val id = System.getenv("FREEOFY_VIDEO_ID")
         Assume.assumeTrue(!id.isNullOrEmpty())

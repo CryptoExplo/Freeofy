@@ -149,6 +149,7 @@ private class Shortcut(val name: String, val seed: Int, val action: () -> Unit)
         listOf("All","Music","Videos","Playlists").forEachIndexed { i,label ->
             Pill(label,i == filter) { filter = i }
         }
+        Pill("Albums",false) { open("albums",false) }
     }
     key(filter) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {

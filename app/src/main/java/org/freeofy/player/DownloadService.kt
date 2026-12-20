@@ -254,7 +254,7 @@ class DownloadService : Service() {
         }
         var duration = 0L
         suspend fun save(match: String) {
-            if (large && previous != null && previous.asset == null &&
+            if (previous != null && (large || previous.source?.startsWith(YT_ALBUM) == true) && previous.asset == null &&
                 library.reuseAudio(job, match, previous, ::check)) return
             saveMatch(job, previous, match, provider, ::check) { duration = it }
         }

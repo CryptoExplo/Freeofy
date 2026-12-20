@@ -1,14 +1,24 @@
-# Freeofy 0.1.10 for Android
+# Freeofy 0.1.11 for Android
 
 Home shows recent additions, favorites, playlists and shortcuts for local music and videos. It runs without the Play Store, Google Play Services, an account, or a Freeofy server. The YouTube features require internet access. This is a development build. See [device evidence and open gates](verification/REPORT.md), [privacy](PRIVACY.md), and [source and license notes](NOTICE.md).
 
-## Update from 0.1.0 through 0.1.9
+## Update from 0.1.0 through 0.1.10
 
-Open **Freeofy-0.1.10-debug.apk** (build 12) in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. The database schema is unchanged since 0.1.1. Upgrading from 0.1.0 adds a Spotify identity table. No new permissions are required.
+Open **Freeofy-0.1.11-debug.apk** (build 13) in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. The update adds album tables and optional track metadata. No new permissions are required.
+
+## Albums
+
+Open **Library → Albums** to browse music already in the library. Your Spotify playlist stays intact. No CSV import or rescan is needed. Freeofy groups audio by album title and album artist. For older imports it uses the saved artist, ignoring semicolon-separated guests and featured credits. Tracks without album names stay in Audio. Albums with inconsistent credits can appear as separate groups. Album playback uses disc and track numbers when available and otherwise follows library insertion order.
+
+Tap **New album**, give it a name and tap **+** to choose songs. You can also tap a song’s **⋮ → Add to album**. Adding songs leaves their original tags and playlists intact. Edit a custom album to change its details, reorder songs, remove songs or delete the album. On automatic albums, Edit applies to manually added songs. JSON backups include albums and their membership. Copy the audio files separately.
+
+For a YouTube playlist with separate songs, tap **From YouTube** or **Search → Albums**. Search by name or paste a public playlist link. You can also share the link directly to Freeofy. If the link includes an individual video, choose Albums to get the playlist. Review the songs, edit the name and artist, then tap **Download album**. Only save media you’re authorized to download.
+
+The app queues each listed video as audio and keeps its playlist position. Saved songs appear automatically under Albums. Existing jobs for that playlist stay in Downloads, where you can retry failures. A playlist can contain up to 500 songs. Radio mixes, private playlists and splitting a single long video into songs are unsupported.
 
 ## Home and playback
 
-Tap a cover on Home to play from that row. Tap the mini-player to open Now Playing, use the plus button to save a favorite and tap Queue to reorder upcoming tracks. Library has audio, video, playlist and favorite filters. Open a playlist and tap Edit for reordering, removal, renaming or M3U8 export. The plus button in Library creates a playlist.
+Tap a cover on Home to play from that row. Tap the mini-player to open Now Playing, use the plus button to save a favorite and tap Queue to reorder upcoming tracks. Library has audio, video, playlist, album and favorite filters. Open a playlist and tap Edit for reordering, removal, renaming or M3U8 export. The plus button in Playlists creates a playlist.
 
 Search filters local titles, artists and albums as you type. Genre tiles fill the search field. Submit a query to search YouTube. The default theme uses blue accents. Existing custom accents and the order of the previous tabs are retained. Reset appearance in Settings to apply the new defaults.
 
@@ -78,7 +88,7 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.10, code 12. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.11, code 13. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
 
 ## Migration formats
 

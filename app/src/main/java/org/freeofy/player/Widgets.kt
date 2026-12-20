@@ -143,7 +143,7 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
 
 @Composable fun TrackActions(track: Track, favorite: Boolean, lists: List<Playlist>, onClose: () -> Unit,
     onFavorite: () -> Unit, onArt: () -> Unit, onEdit: (Track) -> Unit, onReplace: () -> Unit,
-    onAdd: (Playlist) -> Unit, onQueue: (Boolean) -> Unit) {
+    onAdd: (Playlist) -> Unit, onAlbum: () -> Unit, onQueue: (Boolean) -> Unit) {
     var title by remember { mutableStateOf(track.name) }
     var artist by remember { mutableStateOf(track.by) }
     var name by remember { mutableStateOf("") }
@@ -152,6 +152,7 @@ fun time(ms: Long) = if (ms <= 0) "–:–" else "%d:%02d".format(ms / 60000, ms
             TextButton({ onFavorite(); onClose() }) { Text(if (favorite) "Remove favorite" else "Add to Favorites") }
             TextButton({ onQueue(true); onClose() }) { Text("Play next") }
             TextButton({ onQueue(false); onClose() }) { Text("Add to queue") }
+            if (!track.video) TextButton({ onAlbum(); onClose() }) { Text("Add to album") }
             if (track.query != null) TextButton(onReplace) { Text("Replace match") }
             Text("Add to playlist", color = Muted)
             lists.forEach { list -> TextButton({ onAdd(list); onClose() }) { Text(list.title) } }

@@ -9,17 +9,24 @@ import java.util.UUID
 
 object Backup {
     fun write(context: Context, uri: Uri, tracks: List<Track>, files: Map<String, Asset>, stars: List<String>,
-              lists: List<Playlist>, entries: List<Entry>) {
-        val included = stars.toSet() + entries.map { it.track }
+              lists: List<Playlist>, entries: List<Entry>, albums: List<CustomAlbum> = emptyList(),
+              albumEntries: List<AlbumEntry> = emptyList()) {
+        val included = stars.toSet() + entries.map { it.track } + albumEntries.map { it.track }
         val json = JSONObject().put("version", 1).put("favorites", JSONArray(stars))
-        json.put("tracks", JSONArray(tracks.filter { it.id in included }.map { t ->
+        json.put("tracks", JSONArray(tracks.filter {
+            it.id in included || (!it.video && it.album.isNotBlank() && (it.asset != null || it.source == null))
+        }.map { t ->
             val asset = files[t.asset]
             JSONObject().put("id", t.id).put("video", t.video).put("title", t.name).put("artist", t.by)
                 .put("album", t.album).put("path", asset?.path).put("sha256", asset?.hash)
+                .put("albumArtist", t.releaseArtist()).put("discNumber", t.discNumber).put("trackNumber", t.trackNumber)
                 .put("editTitle", t.editTitle).put("editArtist", t.editArtist)
         }))
         json.put("playlists", JSONArray(lists.map { JSONObject().put("id", it.id).put("title", it.title) }))
         json.put("entries", JSONArray(entries.map { JSONObject().put("id", it.id).put("playlist", it.playlist)
+            .put("track", it.track).put("position", it.position) }))
+        json.put("albums", JSONArray(albums.map { JSONObject().put("id", it.id).put("title", it.title).put("artist", it.artist) }))
+        json.put("albumEntries", JSONArray(albumEntries.map { JSONObject().put("album", it.album)
             .put("track", it.track).put("position", it.position) }))
         requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { it.write(json.toString()) }
     }
@@ -80,6 +87,9 @@ object Backup {
                     row.getString("artist"), row.optString("album"))
                 val track = base.copy(asset = fileId,
                     album = base.album.ifBlank { row.optString("album") },
+                    albumArtist = base.albumArtist ?: row.optString("albumArtist").ifBlank { null },
+                    discNumber = base.discNumber ?: albumNumber(row.optString("discNumber")),
+                    trackNumber = base.trackNumber ?: albumNumber(row.optString("trackNumber")),
                     editTitle = base.editTitle ?: row.optString("editTitle").ifBlank { null },
                     editArtist = base.editArtist ?: row.optString("editArtist").ifBlank { null })
                 if (track != match) dao.put(track)
@@ -92,6 +102,12 @@ object Backup {
                 val list = e.id("playlist")
                 require(list in playlists)
                 dao.put(Entry(e.id(), list, mapped.getValue(e.id("track")), e.getInt("position")))
+            }
+            if (json.has("albums")) for (a in records("albums")) {
+                dao.put(CustomAlbum(a.id(), a.getString("title"), a.optString("artist")))
+            }
+            if (json.has("albumEntries")) for (e in records("albumEntries")) {
+                dao.put(AlbumEntry(e.id("album"), mapped.getValue(e.id("track")), e.getInt("position")))
             }
             val stars = json.getJSONArray("favorites")
             for (i in 0 until stars.length()) dao.put(Favorite(mapped.getValue(stars.getString(i))))
