@@ -46,12 +46,38 @@ internal class ImportRecovery(
 ) {
     private val cooldown = AtomicLong()
     private val pace = ImportPace()
+    private var misses = 0
+    private var breaks = 0
+    @Volatile private var resumeImportsAt = 0L
+
+    // Several different matches failing in succession can be temporary even
+    // without a Retry-After header. Keep this local wait separate from server
+    // deadlines so it never holds up a manual save.
+    @Synchronized private fun recordImport(problem: Problem?): Boolean {
+        if (problem == null) {
+            misses = 0
+            breaks = 0
+            resumeImportsAt = 0L
+            return false
+        }
+        if (problem !in setOf(Problem.UNAVAILABLE, Problem.REFUSED, Problem.AUDIO_FORMAT, Problem.FORMAT)) {
+            misses = 0
+            return false
+        }
+        if (resumeImportsAt > now() || ++misses < 3) return false
+        misses = 0
+        resumeImportsAt = now() + (120_000L shl breaks)
+        breaks = minOf(2, breaks + 1)
+        return true
+    }
 
     fun defer(interval: Long) {
         val current = now()
         val until = current + interval.coerceIn(0L, Long.MAX_VALUE - current)
         cooldown.updateAndGet { maxOf(it, until) }
     }
+
+    fun onImportBreak() = resumeImportsAt > now()
 
     fun remaining() = (cooldown.get() - now()).coerceAtLeast(0)
 
@@ -65,12 +91,14 @@ internal class ImportRecovery(
     ) {
         var retries = 0
         var throttles = 0
+        var retriedAfterBreak = false
         var retryAt = 0L
         while (true) {
             val offline = networkWait()
             val time = now()
             val remaining = remaining()
             val paced = !manual && large()
+            val importWait = if (manual) 0L else resumeImportsAt - time
             val gap = if (paced) pace.waitFor(time) else null
             when {
                 offline != null -> {
@@ -81,6 +109,10 @@ internal class ImportRecovery(
                     val seconds = (remaining - 1) / 1000 + 1
                     waiting("Server cooldown · continuing automatically in ${seconds}s")
                     sleep(minOf(remaining, 1000))
+                }
+                importWait > 0 -> {
+                    waiting("Several songs unavailable · retrying automatically in ${(importWait - 1) / 1000 + 1}s")
+                    sleep(minOf(importWait, 1000))
                 }
                 gap != null -> {
                     waiting(gap.second)
@@ -94,6 +126,7 @@ internal class ImportRecovery(
                     waiting(null)
                     try {
                         attempt()
+                        if (!manual) recordImport(null)
                         if (paced) pace.finished(now(), true)
                         return
                     } catch (e: CancellationException) {
@@ -113,6 +146,10 @@ internal class ImportRecovery(
                             throttles++
                             if (!paced && throttles > 3) throw Failure(Problem.LIMIT)
                         } else {
+                            if (!manual && !retriedAfterBreak && recordImport(problem)) {
+                                retriedAfterBreak = true
+                                continue
+                            }
                             if (manual || problem !in setOf(Problem.NETWORK, Problem.SERVER)) {
                                 if (paced && problem != Problem.INTERRUPTED) pace.finished(now(), false)
                                 throw e

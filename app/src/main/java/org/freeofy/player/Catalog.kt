@@ -13,6 +13,8 @@ val Context.settings by preferencesDataStore("settings")
 val folderKey = stringPreferencesKey("library")
 val wifiKey = booleanPreferencesKey("wifi")
 val pendingKey = stringPreferencesKey("pending")
+val alternativeKey = booleanPreferencesKey("tryMatchingAlternative")
+val manualMatchKey = stringSetPreferencesKey("manuallySelectedImports")
 val largeImportKey = booleanPreferencesKey("largeImport")
 val cooldownKey = longPreferencesKey("providerRetryAt")
 val slotsKey = intPreferencesKey("importParallelism")
@@ -66,7 +68,7 @@ data class Asset(
     @Query("SELECT * FROM Asset") fun allAssets(): List<Asset>
     @Query("SELECT * FROM Track") fun allTracks(): List<Track>
     @Query("SELECT * FROM Transfer WHERE id=:id") fun job(id: String): Transfer?
-    @Query("""SELECT * FROM Asset WHERE root=:root AND youtube=:videoId AND format='m4a'
+    @Query("""SELECT * FROM Asset WHERE root=:root AND youtube=:videoId AND format IN ('m4a','webm')
         AND owned=1 AND present=1 AND duration>0 AND size>0 ORDER BY rowid DESC LIMIT 1""")
     fun cachedAudio(root: String, videoId: String): Asset?
     @Query("SELECT art FROM Track WHERE asset=:asset AND art IS NOT NULL LIMIT 1")
@@ -94,6 +96,18 @@ data class Asset(
         AND target IN (SELECT id FROM Track WHERE asset IS NULL)
         AND target NOT IN (SELECT target FROM Transfer WHERE target IS NOT NULL AND state IN ('Running','Queued'))""")
     fun resumeBatch(batch: String, root: String): Int
+    // Only explicit recovery may move pending work to the selected tree.
+    // A prior attempt with a different tree must not disappear from the batch.
+    @Query("""UPDATE Transfer SET root=:root,state='Queued',reason='',progress=0
+        WHERE rowid IN (SELECT MAX(rowid) FROM Transfer
+            WHERE batch=:batch AND state IN ('Paused','Failed','Queued') AND video=0
+            AND (state='Queued' OR target NOT IN (SELECT target FROM Transfer
+                WHERE batch=:batch AND target IS NOT NULL AND state='Queued'))
+            AND target IN (SELECT id FROM Track WHERE asset IS NULL)
+            AND target NOT IN (SELECT target FROM Transfer WHERE target IS NOT NULL
+                AND (state='Running' OR (state IN ('Queued','Paused') AND (batch IS NULL OR batch!=:batch))))
+            GROUP BY target)""")
+    fun recoverBatch(batch: String, root: String): Int
     @Query("""UPDATE Transfer SET state='Queued',reason='',progress=0
         WHERE rowid IN (SELECT MIN(rowid) FROM Transfer
             WHERE batch=:batch AND root=:root AND state='Failed' AND video=0
@@ -114,7 +128,7 @@ data class Asset(
         OR rowid IN (SELECT MAX(t.rowid) FROM Transfer t
             WHERE t.state='Failed' AND t.target IS NULL AND t.youtube IS NOT NULL
             AND NOT EXISTS (SELECT 1 FROM Asset a WHERE a.present=1 AND a.youtube=t.youtube
-                AND a.format=CASE WHEN t.video THEN 'mp4' ELSE 'm4a' END)
+                AND ((t.video=1 AND a.format='mp4') OR (t.video=0 AND a.format IN ('m4a','webm'))))
             AND NOT EXISTS (SELECT 1 FROM Transfer b WHERE b.youtube=t.youtube AND b.video=t.video
                 AND b.state IN ('Running','Queued','Paused'))
             GROUP BY t.youtube,t.video)""")

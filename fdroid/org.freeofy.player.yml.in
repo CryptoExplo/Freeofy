@@ -11,8 +11,8 @@ RepoType: git
 Repo: @REPO_URL@
 
 Builds:
-  - versionName: 0.1.9
-    versionCode: 11
+  - versionName: 0.1.10
+    versionCode: 12
     commit: @RELEASE_COMMIT@
     subdir: app
     gradle:
@@ -20,5 +20,5 @@ Builds:
 
 AutoUpdateMode: None
 UpdateCheckMode: None
-CurrentVersion: 0.1.9
-CurrentVersionCode: 11
+CurrentVersion: 0.1.10
+CurrentVersionCode: 12

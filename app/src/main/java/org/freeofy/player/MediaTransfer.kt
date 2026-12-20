@@ -59,6 +59,7 @@ internal fun copyMedia(dest: File, report: (Int) -> Unit, blockSize: Long = MEDI
         response.use {
             val length = it.body.contentLength()
             when (it.code) {
+                403 -> throw Failure(Problem.REFUSED)
                 429 -> throw it.throttleFailure()
                 408, 500, 502, 503, 504 -> {
                     if (it.header("Retry-After") != null) throw it.throttleFailure()

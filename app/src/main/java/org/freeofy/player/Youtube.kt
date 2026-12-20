@@ -16,11 +16,13 @@ import java.net.*
 import java.util.concurrent.TimeUnit
 
 data class Hit(val id: String, val title: String, val artist: String, val seconds: Long, val image: String?)
-data class Sources(val hit: Hit, val audio: List<String>, val combined: List<String>, val picture: List<String>)
+data class Sources(val hit: Hit, val audio: List<String>, val combined: List<String>, val picture: List<String>,
+                   val webm: List<String> = emptyList())
 enum class Problem(val label: String) {
     LINK("Use an HTTPS YouTube video link."), PRIVATE("This video is private."),
     AGE("This video has an age restriction."), REGION("This video is blocked in your region."),
     LIVE("Live streams are unavailable."), UNAVAILABLE("This video is unavailable."),
+    REFUSED("YouTube declined the media request (403). Try again later."),
     EXTRACT("Could not read the video details from YouTube. Retry or choose another result."),
     SEARCH("Could not read the search results. Retry or find the song manually."),
     INTERNAL("Freeofy could not finish processing this download. Retry the item."),
@@ -33,6 +35,7 @@ enum class Problem(val label: String) {
     SAVE("Could not finish saving this file. Retry the download."),
     VERIFICATION("YouTube requires sign-in or human verification. Automatic retries have stopped."),
     LIMIT("YouTube is temporarily limiting requests. Wait before retrying."), NETWORK("Check your internet connection."),
+    AUDIO_FORMAT("This result has no playable AAC or WebM audio. Choose another match."),
     FORMAT("No compatible AAC / H.264 stream."), SPACE("Free up storage, then retry."),
     FOLDER("Reselect your library folder."), INTERRUPTED("Transfer stopped."), NO_RESULT("No video results.")
 }
@@ -181,10 +184,13 @@ object Youtube : Downloader(), Provider {
         // Only stream URL extraction uses NewPipe's shared player cache. Avoid
         // preparing video URLs for songs unless combined media is the only option.
         return synchronized(playerLock) {
-            val audio = stream.audioStreams.filter { it.direct() && it.format == MediaFormat.M4A }
-                .sortedByDescending { it.averageBitrate }.map { it.content }
-            val combined = if (!audioOnly || audio.isEmpty()) video(stream.videoStreams) else emptyList()
-            Sources(hit, audio, combined, if (audioOnly) emptyList() else video(stream.videoOnlyStreams))
+            val streams = stream.audioStreams.filter { it.direct() }.sortedByDescending { it.averageBitrate }
+            val audio = streams.filter { it.format == MediaFormat.M4A }.map { it.content }
+            val webm = if (audioOnly) streams.filter {
+                it.format == MediaFormat.WEBMA_OPUS || it.format == MediaFormat.WEBMA
+            }.map { it.content } else emptyList()
+            val combined = if (!audioOnly || (audio.isEmpty() && webm.isEmpty())) video(stream.videoStreams) else emptyList()
+            Sources(hit, audio, combined, if (audioOnly) emptyList() else video(stream.videoOnlyStreams), webm)
         }
     }
 

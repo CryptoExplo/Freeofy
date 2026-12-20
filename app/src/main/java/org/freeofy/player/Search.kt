@@ -153,6 +153,7 @@ import java.io.File
 
 @Composable fun Downloads(dao: Catalog, root: String?, slots: Int, setSlots: (Int) -> Unit,
                           largeImport: Boolean, setLargeImport: (Boolean) -> Unit,
+                          alternatives: Boolean, setAlternatives: (Boolean) -> Unit,
                           control: (String, Boolean) -> Unit, retryFailed: (String?) -> Unit, change: (Transfer,String) -> Unit,
                           manual: (Transfer) -> Unit) {
     val jobs by remember(dao) { dao.jobs() }.collectAsStateWithLifecycle(emptyList())
@@ -166,8 +167,8 @@ import java.io.File
         } }
     }
     val failedCount = jobs.count { it.state == "Failed" }
-    val batches = remember(jobs, root) {
-        jobs.filter { it.batch != null && it.root == root }.groupBy { requireNotNull(it.batch) }
+    val batches = remember(jobs) {
+        jobs.filter { it.batch != null }.groupBy { requireNotNull(it.batch) }
             .filterValues { batch -> batch.any { it.state in setOf("Queued", "Running", "Paused", "Failed") } }
     }
     LazyColumn {
@@ -175,6 +176,14 @@ import java.io.File
             Heading("Downloads")
             if (jobs.isEmpty()) Text("Saved audio and video will appear here.", color = Muted)
             else Text("${jobs.count { it.state == "Completed" }} of ${jobs.size} complete · ${jobs.count { it.state == "Failed" }} failed", color = Muted)
+            if (batches.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().toggleable(value = alternatives, role = Role.Switch,
+                    onValueChange = setAlternatives), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Try another match", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    Switch(alternatives, null)
+                }
+                Text("If an import has no playable audio, try one more result with the same title and artist.", color = Muted)
+            }
             if (failedCount > 0) {
                 if (root == null) Text("Choose a library folder in Settings to retry.", color = Muted)
                 else {
@@ -212,13 +221,16 @@ import java.io.File
                 val reason = batch.firstOrNull { it.state == "Paused" && it.reason.isNotBlank() }?.reason
                 if (wait != null) Text(wait, color = Accent)
                 else if (active == 0 && reason != null) Text(reason, color = Muted)
+                val moved = batch.any { it.state in setOf("Paused", "Failed", "Queued") && it.root != root }
+                if (root == null) Text("Choose a library folder in Settings to continue.", color = Muted)
+                else if (moved) Text("Unfinished songs will use your current library folder.", color = Muted)
                 Text(batch.last().title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val resumable = paused > 0 || (active == 0 && batch.any { it.state == "Queued" })
-                    if (resumable) Button({ control(id, true) }) {
-                        Text(if (largeImport && failed > 0) "Resume and retry failed" else "Resume import")
+                    if (root != null && resumable) Button({ control(id, true) }) {
+                        Text(if (failed > 0) "Resume and retry failed" else "Resume import")
                     }
-                    if (failed > 0 && batches.size > 1 && !(largeImport && resumable))
+                    if (root != null && !resumable && failed > 0 && batches.size > 1)
                         Button({ retryFailed(id) }) { Text("Retry failed ($failed)") }
                     if (active > 0 || batch.any { it.state == "Queued" })
                         OutlinedButton({ control(id, false) }) { Text("Pause import") }
@@ -237,7 +249,15 @@ import java.io.File
                     if (value <= 1) LinearProgressIndicator(Modifier.fillMaxWidth())
                     else LinearProgressIndicator({ value / 100f }, Modifier.fillMaxWidth())
                 } else Text("$kind · ${job.state}", color = Accent)
-                if (job.reason.isNotEmpty()) Text(job.reason, color = Muted)
+                if (job.reason.isNotEmpty()) {
+                    val reason = when (job.reason) {
+                        "Could not save or verify the file. Check your library folder and free space." ->
+                            "An earlier version could not save this file. Retry to check the cause."
+                        Problem.FORMAT.label if !job.video -> "Earlier attempt found no AAC audio. Retry to check other formats."
+                        else -> job.reason
+                    }
+                    Text(reason, color = Muted)
+                }
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     if (job.state in listOf("Queued","Running")) TextButton({ change(job, "Paused") }) { Text("Pause") }
                     if (job.state in listOf("Paused","Failed","Canceled")) TextButton({ change(job, "Queued") }) { Text("Retry") }

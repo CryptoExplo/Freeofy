@@ -15,11 +15,21 @@ object Containers {
         .firstOrNull { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == mime }
         ?: throw Failure(Problem.FORMAT)
 
+    private fun audioTrack(ex: MediaExtractor, video: Boolean, webm: Boolean? = null): Int {
+        val formats = when {
+            video || webm == false -> setOf(MediaFormat.MIMETYPE_AUDIO_AAC)
+            webm == true -> setOf(MediaFormat.MIMETYPE_AUDIO_OPUS, MediaFormat.MIMETYPE_AUDIO_VORBIS)
+            else -> setOf(MediaFormat.MIMETYPE_AUDIO_AAC, MediaFormat.MIMETYPE_AUDIO_OPUS, MediaFormat.MIMETYPE_AUDIO_VORBIS)
+        }
+        return (0 until ex.trackCount).firstOrNull { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME) in formats }
+            ?: throw Failure(Problem.FORMAT)
+    }
+
     fun validate(context: Context, uri: Uri, video: Boolean) {
         val ex = MediaExtractor()
         try {
             ex.setDataSource(context, uri, null)
-            format(ex, MediaFormat.MIMETYPE_AUDIO_AAC)
+            audioTrack(ex, video)
             if (video) format(ex, MediaFormat.MIMETYPE_VIDEO_AVC)
             else require((0 until ex.trackCount).none {
                 ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
@@ -29,11 +39,15 @@ object Containers {
 
     // Read the actual tracks before copying. Document providers can support a
     // sequential read for hashing without supporting media metadata or seeking.
-    fun inspect(file: File, video: Boolean): Long {
+    fun inspect(file: File, video: Boolean, webm: Boolean = false): Long {
         val ex = MediaExtractor()
         try {
             ex.setDataSource(file.path)
-            val audio = format(ex, MediaFormat.MIMETYPE_AUDIO_AAC)
+            if (webm) {
+                require(!video && java.io.DataInputStream(file.inputStream()).use { it.readInt() } == 0x1a45dfa3)
+                require(ex.trackCount == 1)
+            }
+            val audio = audioTrack(ex, video, webm)
             val tracks = if (video) listOf(audio, format(ex, MediaFormat.MIMETYPE_VIDEO_AVC))
                 else listOf(audio).also {
                     require((0 until ex.trackCount).none { index ->
@@ -45,8 +59,9 @@ object Containers {
                 val info = ex.getTrackFormat(track)
                 ex.selectTrack(track)
                 ex.seekTo(0, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
-                require(ex.sampleTrackIndex == track && ex.sampleTime >= 0 &&
+                require(ex.sampleTrackIndex == track && (ex.sampleTime >= 0 || webm && ex.sampleTime >= -100_000) &&
                     ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED == 0)
+                if (webm) require(ex.readSampleData(ByteBuffer.allocate(128 * 1024), 0) > 0)
                 val length = if (info.containsKey(MediaFormat.KEY_DURATION)) info.getLong(MediaFormat.KEY_DURATION) else 0L
                 if (length > 0) durationUs = maxOf(durationUs, length)
                 else {

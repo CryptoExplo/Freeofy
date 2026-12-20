@@ -1,3 +1,17 @@
+# Repeating the 0.1.10 checks
+
+Use a disposable Android profile, an empty test folder and the matching debug and test APKs. Check the upgrade by installing build 11, choosing a folder, then updating to build 12 with app data intact. Run the two 0.1.8 tests below first, then run the queue tests. To repeat largeRestart independently, run UpdateTest#enableLargeForRestart with the synthetic fixture flag in a separate process before largeRestart. Each restart test uses a unique match to prevent reuse from an earlier run. Supply the AAC test file described below for refreshMidSong. To prepare the Opus fixture, run
+
+```sh
+ffmpeg -f lavfi -i sine=frequency=456:duration=3 -vn -c:a libopus -b:a 56k tone0110.webm
+adb push tone0110.webm /data/local/tmp/
+adb shell am instrument -w -r -e fixture synthetic -e class org.freeofy.player.UpdateTest#recoverMixedFolders,org.freeofy.player.UpdateTest#recoverAudio org.freeofy.player.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+The mixed-folder fixture uses Room in memory. It checks 980 saved records, 14 failed jobs spread across two folders and 267 paused jobs, then repeats recovery with a duplicate failed attempt. The service fixture publishes to the selected directory, checks both playlist links and the WebM digest, and ensures the unavailable manual selection has no substitute. ImportMatchesTest covers title, artist, duration, recording type and stream order. LargeImportTest checks the temporary break after three consecutive failures in both modes using a simulated clock.
+
+LiveAudioTest.manual accepts the videoId argument. LiveAudioTest.csv accepts liveCsv=sample, songTitle and artist. These tests write real files to the test folder and use the network. Use authorized samples only. For a routed software guest without an Android default network, pass routedNetwork=true to the CSV test to use the live provider with the test network check and allow another match. Production network checks are unchanged.
+
 # Repeating the 0.1.8 checks
 
 Run the offline unit tests including LargeImportTest. Its simulated clock advances through 1,200 imports and checks manual jobs, batch breaks, longer server deadlines, repeated limits, recovery of normal speed and explicit verification. It never sends a network request.

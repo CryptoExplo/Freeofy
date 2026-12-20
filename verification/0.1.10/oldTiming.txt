@@ -1,0 +1,6 @@
+--------- beginning of system
+--------- beginning of main
+--------- beginning of crash
+12-20 02:02:20.130  3681  3705 D FreeofyTiming: resolve ms=2964 bytes=0 KiBps=0
+12-20 02:02:21.536  3681  3703 D FreeofyTiming: artwork ms=1386 bytes=0 KiBps=0
+12-20 02:02:24.204  3681  3705 D FreeofyTiming: resolve ms=1162 bytes=0 KiBps=0

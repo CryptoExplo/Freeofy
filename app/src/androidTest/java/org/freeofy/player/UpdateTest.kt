@@ -36,9 +36,21 @@ class UpdateTest {
             Thread.sleep(500)
         }
     }
-    private fun open() = ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    private fun open() {
+        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // Start user actions after the first screen is ready, even on software emulation.
+        node(By.text("Downloads"))
+    }
     private fun node(selector: BySelector) = requireNotNull(device.wait(Until.findObject(selector), 100000L)) { "Missing $selector" }
-    private fun click(text: String) = node(By.text(text)).click()
+    private fun click(text: String) {
+        val selector = By.text(text)
+        if (text in setOf("Resume import", "Resume and retry failed", "Pause import") &&
+            !device.wait(Until.hasObject(selector), 5000)) {
+            val x = device.displayWidth / 2
+            device.swipe(x, device.displayHeight * 3 / 4, x, device.displayHeight / 3, 30)
+        }
+        node(selector).click()
+    }
     private fun root() = runBlocking { requireNotNull(ctx.settings.data.first()[folderKey]) }
     private fun fixture() = Assume.assumeTrue(args.getString("fixture") == "synthetic")
     private inner class Local(parallel: Int = 1) : Provider {
@@ -277,6 +289,12 @@ class UpdateTest {
         }
     }
 
+    // Optional setup for repeating the cold-start test in an existing fixture profile.
+    @Test fun enableLargeForRestart() {
+        fixture()
+        runBlocking { ctx.settings.edit { it[largeImportKey] = true } }
+    }
+
     @Test fun largeRestart() {
         fixture()
         Assert.assertTrue(runBlocking { ctx.settings.data.first()[largeImportKey] } == true)
@@ -289,7 +307,10 @@ class UpdateTest {
             return Transfer(root = folder, video = false, youtube = id, title = id, artist = "Test",
                 target = track.id, batch = batch, state = "Paused", reason = reason).also { dao.put(it) }
         }
-        val stopped = pending("Restart", "Interrupted. Retry to restart.")
+        // A previous run may already have saved the synthetic audio. Use a
+        // new match so the test also checks exactly one provider transfer.
+        val interruptedMatch = "Restart-" + uuid()
+        val stopped = pending(interruptedMatch, "Interrupted. Retry to restart.")
         val deliberate = pending("Paused", "Paused by you")
         val verify = pending("Verify", Problem.VERIFICATION.label)
         DownloadService.testProvider = local
@@ -298,13 +319,110 @@ class UpdateTest {
             waitFor { dao.job(stopped.id)?.state == "Completed" }
             Assert.assertEquals("Paused", dao.job(deliberate.id)?.state)
             Assert.assertEquals("Paused", dao.job(verify.id)?.state)
-            Assert.assertEquals(listOf("Restart"), local.downloads.toList())
+            Assert.assertEquals(listOf(interruptedMatch), local.downloads.toList())
             report("Large mode survived restart and restored only an interrupted row. User pause and verification remained paused.")
         } finally {
             dao.pauseBatch(batch)
             dao.status(deliberate.id, "Canceled")
             dao.status(verify.id, "Canceled")
             runBlocking { ctx.settings.edit { it.remove(largeImportKey) } }
+            DownloadService.testProvider = null
+        }
+    }
+
+    @Test fun recoverMixedFolders() {
+        val memory = Room.inMemoryDatabaseBuilder(ctx, Store::class.java).build()
+        try {
+            val d = memory.catalog()
+            memory.runInTransaction {
+                repeat(1261) { i ->
+                    val state = when {
+                        i < 980 -> "Completed"
+                        i < 994 -> "Failed"
+                        else -> "Paused"
+                    }
+                    val track = Track(video = false, title = "$i", artist = "Test",
+                        asset = if (i < 980) "asset$i" else null)
+                    d.put(track)
+                    d.put(Transfer(root = if (i < 982) "old" else "current", video = false,
+                        youtube = "$i", target = track.id, batch = "import", title = "$i", artist = "Test",
+                        reason = if (i < 980) "" else "previous failure", state = state))
+                }
+            }
+            val before = runBlocking { d.jobs().first() }.filter { it.state == "Completed" }
+            Assert.assertEquals(980, before.size)
+            Assert.assertEquals(281, d.recoverBatch("import", "current"))
+            val after = runBlocking { d.jobs().first() }
+            Assert.assertEquals(before.toSet(), after.filter { it.state == "Completed" }.toSet())
+            Assert.assertEquals(281, after.count { it.state == "Queued" && it.root == "current" && it.reason.isEmpty() })
+            val queued = after.first { it.state == "Queued" }
+            d.put(queued.copy(id = uuid(), state = "Failed", root = "old"))
+            d.recoverBatch("import", "current")
+            Assert.assertEquals(281, runBlocking { d.jobs().first() }.count { it.state == "Queued" })
+            report("1,261 rows across two folders. Preserved 980 completed and queued 14 failed plus 267 paused.")
+        } finally { memory.close() }
+    }
+
+    @Test fun recoverAudio() {
+        fixture()
+        val folder = root()
+        val prefs = runBlocking { ctx.settings.data.first() }
+        val batch = uuid()
+        val local = Local()
+        val tone = File("/data/local/tmp/tone0110.webm")
+        val playlist = Playlist(title = "Recovery")
+        dao.put(playlist)
+        val jobs = listOf("dead", "webm", "chosen").mapIndexed { i, id ->
+            val track = Track(video = false, title = "Midnight", artist = "Ana, Jo", query = "Midnight Ana")
+            dao.put(track)
+            dao.put(ImportRow(uuid(), batch, track.id, playlist.id, i))
+            Transfer(root = "old", video = false, youtube = id, target = track.id, batch = batch,
+                title = track.title, artist = track.artist, state = if (i == 0) "Paused" else "Failed").also { dao.put(it) }
+        }
+        DownloadService.testProvider = object : Provider by local {
+            override fun resolveAudio(id: String) = when (id) {
+                "dead", "chosen" -> throw Failure(Problem.UNAVAILABLE)
+                "webm" -> local.resolve(id).copy(audio = emptyList(), webm = listOf("opus"))
+                else -> local.resolve(id)
+            }
+            override fun transfer(url: String, dest: File, report: (Int) -> Unit) {
+                if (url == "opus") {
+                    tone.copyTo(dest, overwrite = true)
+                    report(100)
+                } else local.transfer(url, dest, report)
+            }
+        }
+        try {
+            runBlocking { ctx.settings.edit {
+                it[largeImportKey] = false
+                it[alternativeKey] = true
+                it[manualMatchKey] = setOf(requireNotNull(jobs.last().target))
+            } }
+            open()
+            Assert.assertEquals(3, dao.recoverBatch(batch, folder))
+            ctx.startTransfers()
+            waitFor(160) { jobs.all { dao.job(it.id)?.state in setOf("Completed", "Failed") } }
+            jobs.take(2).forEachIndexed { i, job ->
+                val result = requireNotNull(dao.job(job.id))
+                Assert.assertEquals(result.reason, "Completed", result.state)
+                val asset = requireNotNull(dao.asset(requireNotNull(dao.track(job.target!!)!!.asset)))
+                Assert.assertEquals(if (i == 0) "first" else "webm", asset.youtube)
+                Assert.assertEquals(if (i == 0) "m4a" else "webm", asset.format)
+                if (i == 1) Assert.assertEquals(tone.inputStream().digest(), asset.hash)
+                Containers.validate(ctx, android.net.Uri.parse(asset.uri), false)
+                Assert.assertTrue(dao.pending(requireNotNull(job.target)).isEmpty())
+            }
+            Assert.assertEquals(2, runBlocking { dao.entries().first() }.count { it.playlist == playlist.id })
+            Assert.assertEquals("Failed", dao.job(jobs.last().id)?.state)
+            Assert.assertEquals(1, local.queries.size)
+            report("Recovered unavailable match and Opus-only song into playlist. Kept manual selection pinned.")
+        } finally {
+            jobs.forEach { dao.status(it.id, "Canceled") }
+            runBlocking { ctx.settings.edit {
+                it[largeImportKey] = prefs[largeImportKey] ?: false
+                it[alternativeKey] = prefs[alternativeKey] ?: false
+                it[manualMatchKey] = prefs[manualMatchKey].orEmpty()
+            } }
             DownloadService.testProvider = null
         }
     }

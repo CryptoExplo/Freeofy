@@ -1,16 +1,24 @@
-# Freeofy 0.1.9 for Android
+# Freeofy 0.1.10 for Android
 
 Home shows recent additions, favorites, playlists and shortcuts for local music and videos. It runs without the Play Store, Google Play Services, an account, or a Freeofy server. The YouTube features require internet access. This is a development build. See [device evidence and open gates](verification/REPORT.md), [privacy](PRIVACY.md), and [source and license notes](NOTICE.md).
 
-## Update from 0.1.0 through 0.1.8
+## Update from 0.1.0 through 0.1.9
 
-Open **Freeofy-0.1.9-debug.apk** (build 11) in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. The database schema is unchanged since 0.1.1. Upgrading from 0.1.0 adds a Spotify identity table. No new permissions are required.
+Open **Freeofy-0.1.10-debug.apk** (build 12) in the same GrapheneOS user profile and accept Android’s update prompt. Keep the old installation in place. If Android reports a signature conflict, stop and check the installed package and key. Uninstalling or clearing data removes the private library database. The debug ID remains `org.freeofy.player.debug`. The database schema is unchanged since 0.1.1. Upgrading from 0.1.0 adds a Spotify identity table. No new permissions are required.
 
 ## Home and playback
 
 Tap a cover on Home to play from that row. Tap the mini-player to open Now Playing, use the plus button to save a favorite and tap Queue to reorder upcoming tracks. Library has audio, video, playlist and favorite filters. Open a playlist and tap Edit for reordering, removal, renaming or M3U8 export. The plus button in Library creates a playlist.
 
 Search filters local titles, artists and albums as you type. Genre tiles fill the search field. Submit a query to search YouTube. The default theme uses blue accents. Existing custom accents and the order of the previous tabs are retained. Reset appearance in Settings to apply the new defaults.
+
+## Recover an existing import
+
+Check the selected folder, then open **Downloads**. A batch now includes its songs from earlier folder selections. **Resume and retry failed** in either mode sends paused and failed songs to the current folder, keeping completed files and playlist entries in place. Previous generic save errors are labeled as earlier attempts.
+
+After three consecutive unavailable or incompatible songs in either mode, imports wait two minutes and retry the current song once. Further streaks can extend the break to four and then eight minutes. A successful import resets the delay. Manual downloads skip these local breaks. The first two failed songs remain available for retry. YouTube limits and verification requests still apply.
+
+Freeofy first tries the same video, including WebM Opus or Vorbis audio when available. Turn on **Try another match** to allow one additional result for an unavailable or unusable import match. The title and artist channel must match and the duration must be close when known. An original recording can replace a remaster. This switch defaults to off and applies to imports in both modes. Standalone saves and manual matches picked from this version onward keep your choice. Older imports lack a record of manual choices. Leave the switch off to preserve those choices too.
 
 ## Large import mode
 
@@ -26,7 +34,7 @@ Use **Retry all failed** to restart eligible items. This retries failed imports 
 
 Freeofy checks the staged media tracks and duration before creating the destination. It checks the saved bytes against the original SHA-256 digest and reopens the file if the provider needs a moment after writing. A rejected filename gets a short fallback name. If an audio stream is unavailable or unusable, Freeofy can try a second AAC stream of the same video. File creation, writing, verification and library database errors have separate messages.
 
-During an import, a connection error on one song gets two automatic retries with a short delay. If those retries fail, the song stays available under **Retry failed** while later songs continue. Previously matched songs keep their match. Freeofy waits for a network or for Wi-Fi in Wi-Fi only mode. Downloads shows the reason while it waits. Standard mode honors HTTP server cooldowns and tries again automatically up to three times. Persistent limits, verification challenges, a missing folder or insufficient storage still require attention. A deliberate pause stays paused. If Android stops the service, reopen Downloads and use **Resume import**.
+During an import, a connection error on one song gets two automatic retries with a short delay. If those retries fail, the song stays available under **Retry failed** while later songs continue. Previously matched songs keep their match unless you allow a replacement. Freeofy waits for a network or for Wi-Fi in Wi-Fi only mode. Downloads shows the reason while it waits. Standard mode honors HTTP server cooldowns and tries again automatically up to three times. Persistent limits, verification challenges, a missing folder or insufficient storage still require attention. A deliberate pause stays paused. If Android stops the service, reopen Downloads and use **Resume import**.
 
 Build 7 fixes an artwork scaling error that stopped both manual and imported songs just before saving. An unreadable cover can now be skipped while the audio is still verified and added to the library. A broken media connection can trigger one fresh lookup after the block retries run out.
 
@@ -46,7 +54,7 @@ Tap a track to play, tap the mini-player for the queue, or use the row menu for 
 
 **Settings → Appearance & layout** changes the theme, accent, type, list or grid, library sorting and initial media tab, navigation order, mini-player, Now Playing and search results. Swipe the section selectors horizontally for more groups. Grid columns are a maximum. Fewer columns fit when space is limited or the font is large. Recently added uses local track insertion order. Playlist order stays manual. Reset appearance only clears appearance preferences.
 
-**Search** accepts words and HTTPS YouTube links, including individual watch links with playlist parameters. Saving queues an AAC/M4A or H.264/AAC MP4 in the chosen tree. The Android foreground service overlaps up to three audio transfers from one import on unmetered Wi-Fi. Individual saves and videos run one at a time. Pause or cancel in Downloads. Retry starts that item again. The progress indicator includes preparation and destination verification. Verified, seekable audio-only AAC in MP4 can be copied without remuxing. Combined files and separate video streams keep their original samples when muxed. Debug builds log local stage times, byte counts and throughput under FreeofyTiming. No cookies supplied by users, remote resolver, runtime code installation or extractor self-update. Only use media and services you are authorized to access and save. The release still needs terms and F-Droid review.
+**Search** accepts words and HTTPS YouTube links, including individual watch links with playlist parameters. Saving queues AAC/M4A, Opus or Vorbis in WebM, or H.264/AAC MP4 in the chosen tree. The Android foreground service overlaps up to three audio transfers from one import on unmetered Wi-Fi. Individual saves and videos run one at a time. Pause or cancel in Downloads. Retry starts that item again. The progress indicator includes preparation and destination verification. Verified, seekable audio-only AAC in MP4 can be copied without remuxing. Combined files and separate video streams keep their original samples when muxed. Debug builds log local stage times, byte counts and throughput under FreeofyTiming. No cookies supplied by users, remote resolver, runtime code installation or extractor self-update. Only use media and services you are authorized to access and save. The release still needs terms and F-Droid review.
 
 ## Command line build
 
@@ -70,7 +78,7 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.9, code 11. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.10, code 12. That ID is provisional pending owner verification. Release signing, repository publication, tagging and F-Droid submission belong to the release owner. No signing key is part of the source tree for distribution.
 
 ## Migration formats
 

@@ -2,6 +2,7 @@
 package org.freeofy.player
 
 import android.content.Intent
+import androidx.datastore.preferences.core.edit
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -63,8 +64,9 @@ class LiveAudioTest {
     }
 
     private fun save(job: Transfer) {
-        check(DownloadService.testProvider == null)
+        check(DownloadService.testProvider == null || DownloadService.testProvider === Youtube)
         ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        inst.waitForIdleSync()
         val start = SystemClock.elapsedRealtime()
         ctx.startTransfers()
         while (SystemClock.elapsedRealtime() - start < 180000) {
@@ -82,7 +84,7 @@ class LiveAudioTest {
                     Assert.assertEquals(job.title, track.title)
                     Assert.assertTrue(dao.pending(track.id).isEmpty())
                 }
-                report("Verified ${if (job.batch == null) "manual" else "CSV"} AAC, ${asset.size} bytes, ${asset.duration} ms, elapsed ${SystemClock.elapsedRealtime() - start} ms")
+                report("Verified ${if (job.batch == null) "manual" else "CSV"} ${asset.format}, ${asset.size} bytes, ${asset.duration} ms, elapsed ${SystemClock.elapsedRealtime() - start} ms")
                 return
             }
             Thread.sleep(400)
@@ -122,6 +124,24 @@ class LiveAudioTest {
         val job = requireNotNull(dao.next())
         check(job.batch != null && job.title == title)
         if (old == null) check(job.youtube == null) else check(old.id == job.id)
-        save(job)
+        // Some software guests route traffic without reporting an active
+        // Android network. Exercise the real provider and selected folder.
+        val routed = args.getString("routedNetwork") == "true"
+        val previous = runBlocking { ctx.settings.data.first()[alternativeKey] }
+        try {
+            if (routed) {
+                DownloadService.testProvider = Youtube
+                runBlocking { ctx.settings.edit { it[alternativeKey] = true } }
+                report("Routed test guest, live YouTube provider, alternative matches allowed.")
+            }
+            save(job)
+        } finally {
+            if (routed) {
+                DownloadService.testProvider = null
+                runBlocking { ctx.settings.edit {
+                    if (previous == null) it.remove(alternativeKey) else it[alternativeKey] = previous
+                } }
+            }
+        }
     }
 }

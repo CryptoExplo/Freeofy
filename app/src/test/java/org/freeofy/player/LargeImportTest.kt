@@ -59,6 +59,39 @@ class LargeImportTest {
         policy.run({ null }, {}, manual = true) { assertEquals(after + 45000, time) }
     }
 
+    @Test fun temporaryFailuresTakeAnImportOnlyBreak() = runBlocking {
+        for (paced in listOf(false, true)) {
+            var time = 0L
+            val policy = ImportRecovery({ time }) { time += it }
+            for (problem in listOf(Problem.UNAVAILABLE, Problem.AUDIO_FORMAT)) {
+                try {
+                    policy.run({ null }, {}, large = { paced }) { throw Failure(problem) }
+                    fail()
+                } catch (e: Failure) { assertEquals(problem, e.problem) }
+            }
+            var attempts = 0
+            var first = 0L
+            var checkedManual = false
+            policy.run({
+                if (attempts == 1 && !checkedManual) {
+                    assertTrue(policy.onImportBreak())
+                    val before = time
+                    policy.run({ null }, {}, manual = true) { assertEquals(before, time) }
+                    checkedManual = true
+                }
+                null
+            }, {}, large = { paced }) {
+                if (++attempts == 1) {
+                    first = time
+                    throw Failure(Problem.REFUSED)
+                }
+            }
+            assertTrue(checkedManual)
+            assertEquals(2, attempts)
+            assertEquals(120000L, time - first)
+        }
+    }
+
     @Test fun verificationStopsImmediately() = runBlocking {
         var calls = 0
         val policy = ImportRecovery({ 0L }) { fail("Unexpected wait") }

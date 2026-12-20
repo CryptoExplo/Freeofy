@@ -15,7 +15,16 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 fun Context.startTransfers() {
-    startForegroundService(Intent(this, DownloadService::class.java))
+    val intent = Intent(this, DownloadService::class.java)
+    // A visible activity can request an ordinary start. On cold launch the
+    // main thread may still be composing the library, which can exceed the
+    // foreground-start deadline before Android even delivers onStartCommand.
+    // Both paths promote the service before any queue or network work.
+    try {
+        startService(intent)
+    } catch (_: IllegalStateException) {
+        startForegroundService(intent)
+    }
 }
 
 internal fun mediaProvider(): Provider =
@@ -113,9 +122,10 @@ class DownloadService : Service() {
 
     private fun claim(active: List<Transfer>): Transfer? = db.runInTransaction<Transfer?> {
         if (stop.get()) return@runInTransaction null
+        val prioritizeManual = largeMode || recovery.onImportBreak()
         val next = when {
-            largeMode && active.isEmpty() -> dao.nextManual() ?: dao.next()
-            largeMode -> dao.nextManual()
+            prioritizeManual && active.isEmpty() -> dao.nextManual() ?: dao.next()
+            prioritizeManual -> dao.nextManual()
             active.isEmpty() -> dao.next()
             else -> dao.nextSong(requireNotNull(active.first().batch), active.map { it.id })
         }
@@ -153,7 +163,7 @@ class DownloadService : Service() {
                 paced = prefs[largeImportKey] == true
                 // On single-slot networks release a waiting job to let a manual
                 // request go first. Never interrupt a transfer already in progress.
-                if (paced && importWaits.value.containsKey(job.id) && recovery.remaining() == 0L &&
+                if ((paced || recovery.onImportBreak()) && importWaits.value.containsKey(job.id) && recovery.remaining() == 0L &&
                     dao.nextManual() != null) {
                     db.runInTransaction {
                         if (dao.job(job.id)?.state == "Running" && dao.nextManual() != null) {
@@ -225,20 +235,44 @@ class DownloadService : Service() {
         check(true)
         val previous = job.target?.let { dao.track(it) }
         val large = job.batch != null && !job.video && prefs[largeImportKey] == true
+        var results: List<Hit>? = null
+        fun search(phrase: String): List<Hit> {
+            check(true)
+            return results ?: during(Problem.SEARCH) {
+                timed("search") { provider.search(phrase) }
+            }.also { results = it }
+        }
         val id = job.youtube ?: run {
             val phrase = requireNotNull(previous?.query)
             val cached = if (large) synchronized(matches) { matches[phrase] } else null
-            cached ?: during(Problem.SEARCH) {
-                timed("search") { provider.search(phrase).firstOrNull()?.id }
-            }?.also { match -> if (large) synchronized(matches) { matches[phrase] = match } }
+            cached ?: search(phrase).firstOrNull()?.id?.also { match -> if (large) synchronized(matches) { matches[phrase] = match } }
         }
             ?: throw Failure(Problem.NO_RESULT)
         db.runInTransaction {
             check(true)
             if (job.youtube == null) dao.resolved(job.id, id)
         }
-        if (large && previous != null && previous.asset == null &&
-            library.reuseAudio(job, id, previous, ::check)) return@coroutineScope
+        var duration = 0L
+        suspend fun save(match: String) {
+            if (large && previous != null && previous.asset == null &&
+                library.reuseAudio(job, match, previous, ::check)) return
+            saveMatch(job, previous, match, provider, ::check) { duration = it }
+        }
+        try {
+            save(id)
+        } catch (e: Failure) {
+            if (!canTryAnother(e.problem) || job.video || job.batch == null || previous?.query == null ||
+                previous.asset != null || prefs[alternativeKey] != true || previous.id in prefs[manualMatchKey].orEmpty()) throw e
+            val alternative = alternativeFor(previous, id, search(previous.query), duration) ?: throw e
+            // The original match stays on disk until the alternative commits.
+            check(true)
+            save(alternative.id)
+            if (large) synchronized(matches) { matches[previous.query] = alternative.id }
+        }
+    }
+
+    private suspend fun saveMatch(job: Transfer, previous: Track?, id: String, provider: Provider,
+                                  check: (Boolean) -> Unit, duration: (Long) -> Unit) = coroutineScope {
         val scratch = File(cacheDir, job.id).apply { mkdirs() }
         val audio = File(scratch, "a.mp4")
         val video = File(scratch, "v.mp4")
@@ -252,7 +286,7 @@ class DownloadService : Service() {
             }
         }
         fun progress(n: Int) {
-            check()
+            check(false)
             val now = android.os.SystemClock.elapsedRealtime()
             if (n == percent || (now - shown < 300 && phase(n) == phase(percent))) return
             shown = now
@@ -267,6 +301,7 @@ class DownloadService : Service() {
         }
         try {
             var sources = resolve()
+            duration(sources.hit.seconds)
             check(true)
             // Fetch the optional cover alongside the media. Keep it in memory until
             // preparation succeeds, so a retry doesn't fetch or store another copy.
@@ -275,12 +310,15 @@ class DownloadService : Service() {
                     timed("artwork") { optionalArtwork { Youtube.image(url) } }
                 }
             }
-            var alternate = false
+            var choice = 0
             var refreshed = false
-            repeat(3) {
+            while (true) {
                 try {
                     val combined = sources.combined.firstOrNull()
-                    val aac = if (alternate) sources.audio.distinct().getOrNull(1) else sources.audio.firstOrNull()
+                    val stream = if (job.video) null else {
+                        sources.audioChoices().getOrNull(choice) ?: throw Failure(Problem.AUDIO_FORMAT)
+                    }
+                    val webm = stream?.kind == AudioKind.WEBM
                     progress(1)
                     val prepared = if (job.video && combined != null) {
                         during(Problem.NETWORK) {
@@ -289,7 +327,7 @@ class DownloadService : Service() {
                         output
                     } else {
                         during(Problem.NETWORK) {
-                            provider.transfer(aac ?: combined ?: throw Failure(Problem.FORMAT), audio) {
+                            provider.transfer(stream?.url ?: sources.audio.firstOrNull() ?: throw Failure(Problem.FORMAT), audio) {
                                 progress(1 + if (job.video) it * 18 / 100 else it * 73 / 100)
                             }
                         }
@@ -303,7 +341,7 @@ class DownloadService : Service() {
                         }
                         check(true)
                         progress(75)
-                        if (!job.video && aac != null && timed("probe", audio) { Containers.canCopyAudio(audio) }) audio
+                        if (webm || (stream?.kind == AudioKind.AAC && timed("probe", audio) { Containers.canCopyAudio(audio) })) audio
                         else {
                             if (scratch.usableSpace < audio.length() + video.length() + 8388608L) throw Failure(Problem.SPACE)
                             during(Problem.PREPARE) {
@@ -323,11 +361,15 @@ class DownloadService : Service() {
                     }
                     val track = previous?.copy(art = art ?: previous.art)
                         ?: Track(video = job.video, title = hit.title, artist = hit.artist, art = art)
-                    val ext = if (job.video) "mp4" else "m4a"
+                    val (ext, mime) = when {
+                        job.video -> "mp4" to "video/mp4"
+                        webm -> "webm" to "audio/webm"
+                        else -> "m4a" to "audio/mp4"
+                    }
                     try {
                         during(Problem.SAVE) {
-                            library.publish(job.root, prepared, track, ext, if (job.video) "video/mp4" else "audio/mp4",
-                                job.copy(youtube = id), ::progress, ::check)
+                            library.publish(job.root, prepared, track, ext, mime,
+                                job.copy(youtube = id), ::progress, check)
                         }
                     } catch (e: Exception) {
                         if (art != null && dao.job(job.id)?.state != "Completed") File(filesDir, art).delete()
@@ -335,19 +377,22 @@ class DownloadService : Service() {
                     }
                     return@coroutineScope
                 } catch (e: Failure) {
-                    // Use only streams from the chosen video. Do not repeat
-                    // publication, switch songs, or retry provider restrictions.
+                    // Refresh once for a failed transfer. Try each remaining
+                    // encoding once. Never replay a storage or verification error.
                     val refresh = !refreshed && percent in 1..74 &&
-                        e.problem in setOf(Problem.UNAVAILABLE, Problem.NETWORK)
-                    val fallback = !job.video && !alternate && sources.audio.distinct().size > 1 &&
-                        e.problem in setOf(Problem.UNAVAILABLE, Problem.FORMAT, Problem.PREPARE)
-                    if (!refresh && !fallback) throw e
+                        e.problem in setOf(Problem.UNAVAILABLE, Problem.REFUSED, Problem.NETWORK)
+                    val fallback = !job.video && choice + 1 < sources.audioChoices().size && canTryAnother(e.problem)
+                    if (!refresh && !fallback) {
+                        if (!job.video && e.problem == Problem.FORMAT) throw Failure(Problem.AUDIO_FORMAT)
+                        throw e
+                    }
                     check(true)
                     progress(0)
                     if (refresh) {
                         refreshed = true
                         sources = resolve()
-                    } else alternate = true
+                        choice = 0
+                    } else choice++
                 }
             }
         } finally {

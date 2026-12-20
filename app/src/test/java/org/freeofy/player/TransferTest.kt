@@ -164,7 +164,7 @@ class TransferTest {
             assertEquals(when (status) {
                 429 -> Problem.LIMIT
                 503 -> Problem.SERVER
-                else -> Problem.UNAVAILABLE
+                else -> Problem.REFUSED
             }, error.problem)
         }
     }

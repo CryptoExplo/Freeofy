@@ -218,7 +218,7 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
         // Validate the deterministic local file once, before touching the library.
         // Some providers cannot service MediaMetadataRetriever's random reads.
         val duration = if (job != null) during(Problem.PREPARE) {
-            Containers.inspect(stage, track.video)
+            Containers.inspect(stage, track.video, extension == "webm")
         } else 0L
         val tags = if (job == null || track.album.isBlank() || duration <= 0) {
             try {

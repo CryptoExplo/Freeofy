@@ -1,0 +1,7 @@
+    versionCode=12 minSdk=26 targetSdk=37
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+    versionCode=12 minSdk=26 targetSdk=37
+431dd1e84408e9e954b8a6de60a4f66c38e34cba4618c5af9c102a21c62516b6

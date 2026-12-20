@@ -1,0 +1,14 @@
+--------- beginning of system
+--------- beginning of main
+--------- beginning of crash
+12-20 02:02:20.130  3681  3705 D FreeofyTiming: resolve ms=2964 bytes=0 KiBps=0
+12-20 02:02:21.536  3681  3703 D FreeofyTiming: artwork ms=1386 bytes=0 KiBps=0
+12-20 02:02:24.204  3681  3705 D FreeofyTiming: resolve ms=1162 bytes=0 KiBps=0
+12-20 02:04:10.891  3829  3861 D FreeofyTiming: resolve ms=5633 bytes=0 KiBps=0
+12-20 02:04:13.728  3829  3857 D FreeofyTiming: artwork ms=2800 bytes=0 KiBps=0
+12-20 02:04:25.574  3829  3861 D FreeofyTiming: network ms=14577 bytes=7852068 KiBps=526
+12-20 02:04:26.098  3829  3861 D FreeofyTiming: probe ms=500 bytes=7852068 KiBps=15335
+12-20 02:05:01.363  3829  3861 D FreeofyTiming: mux ms=35260 bytes=7848510 KiBps=217
+12-20 02:05:01.585  3829  3861 D FreeofyTiming: cover ms=192 bytes=0 KiBps=0
+12-20 02:05:02.713  3829  3861 D FreeofyTiming: publish ms=578 bytes=7848510 KiBps=13243
+12-20 02:05:03.159  3829  3861 D FreeofyTiming: verify ms=414 bytes=7848510 KiBps=18510

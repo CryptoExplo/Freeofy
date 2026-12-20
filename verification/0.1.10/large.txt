@@ -1,0 +1,31 @@
+INSTRUMENTATION_STATUS: class=org.freeofy.player.UpdateTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+org.freeofy.player.UpdateTest:
+INSTRUMENTATION_STATUS: test=largeMode
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: stream=
+Manual save finished during the batch break in 2691 ms.
+
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: stream=
+14 imported rows finished after one tap. Repeated match reused a verified file. One additional manual save.
+
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=org.freeofy.player.UpdateTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=largeMode
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 142.622
+
+OK (1 test)
+
+
+INSTRUMENTATION_CODE: -1

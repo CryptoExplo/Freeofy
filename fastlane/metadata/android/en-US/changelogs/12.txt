@@ -1,0 +1,1 @@
+Resume paused and failed imports together across folder changes. Keep saved songs in place. Try WebM audio if AAC fails. Enable Try another match to allow one more result with a matching title and artist for unavailable imports. New manual choices stay pinned.

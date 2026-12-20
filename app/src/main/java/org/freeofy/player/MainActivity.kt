@@ -77,7 +77,11 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     LaunchedEffect(largeImport, root) {
         // On return after Android reclaimed the process, pick up interrupted
         // imports only. User pauses, verification and storage errors stay paused.
-        if (largeImport && root != null && withContext(Dispatchers.IO) {
+        if (!largeImport || root == null) return@LaunchedEffect
+        // Let Compose draw the first screen and apply the initial library
+        // snapshot before starting Android's service delivery deadline.
+        repeat(2) { withFrameNanos { } }
+        if (withContext(Dispatchers.IO) {
                 dao.restoreInterrupted(root)
                 dao.hasQueuedImport(root)
             }) ctx.startTransfers()
@@ -153,11 +157,16 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
             val id = obj.getString("id")
             val mode = obj.getBoolean("video")
             val to = obj.optString("target").ifBlank { null }
-            val ext = if (mode) "mp4" else "m4a"
-            val existing = dao.allAssets().firstOrNull { it.root == folder && it.present && it.youtube == id && it.format == ext }
+            val existing = dao.allAssets().firstOrNull {
+                it.root == folder && it.present && it.youtube == id &&
+                    (if (mode) it.format == "mp4" else it.format in setOf("m4a", "webm"))
+            }
             if (existing != null && to == null) {
                 withContext(Dispatchers.Main) { message("Already saved in Library") }
             } else {
+                if (to != null && !mode) ctx.settings.edit {
+                    it[manualMatchKey] = it[manualMatchKey].orEmpty() + to
+                }
                 val queued = db.runInTransaction<Boolean> {
                     if (to != null && dao.active(to) > 0) return@runInTransaction false
                     if (to == null || mode || dao.retryWithMatch(to, id, folder) == 0) {
@@ -430,20 +439,19 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                 }
                 2 -> Downloads(dao, root, songLimit(prefs[slotsKey] ?: MAX_SONGS, true),
                     largeImport = largeImport,
+                    alternatives = prefs[alternativeKey] == true,
+                    setAlternatives = { enabled -> work { ctx.settings.edit { it[alternativeKey] = enabled } } },
                     setLargeImport = { enabled -> work { ctx.settings.edit { it[largeImportKey] = enabled } } },
                     setSlots = { n -> work { ctx.settings.edit { it[slotsKey] = n } } },
                     control = { batch, resume -> work {
                         if (resume && root != null) {
-                            db.runInTransaction {
-                                dao.resumeBatch(batch, root)
-                                if (largeImport) dao.retryFailed(batch, root)
-                            }
-                            ctx.startTransfers()
+                            if (dao.recoverBatch(batch, root) > 0) ctx.startTransfers()
+                            else withContext(Dispatchers.Main) { message("These songs are already saved or active.") }
                         } else if (!resume) dao.pauseBatch(batch)
                     } },
                 retryFailed = { batch -> work {
                     if (root != null) {
-                        val count = if (batch == null) dao.retryAllFailed(root) else dao.retryFailed(batch, root)
+                        val count = if (batch == null) dao.retryAllFailed(root) else dao.recoverBatch(batch, root)
                         if (count > 0) ctx.startTransfers()
                         else withContext(Dispatchers.Main) { message("These songs are already saved or queued.") }
                     }

@@ -1,0 +1,7 @@
+> Task :app:assembleDebug
+> Task :app:assembleDebugAndroidTest UP-TO-DATE
+> Task :app:testDebugUnitTest
+> Task :app:assembleRelease
+> Task :app:lintDebug
+BUILD SUCCESSFUL in 1m 58s
+145 actionable tasks: 29 executed, 116 up-to-date
