@@ -4,6 +4,8 @@ Freeofy plays local music and videos on Windows, Linux and macOS.
 
 ## macOS
 
+> **Experimental on Apple silicon and Intel.** I don’t have a Mac to test Freeofy on myself. The builds go through automated checks, but some features may not work as expected. Please [send me a bug report](https://github.com/CryptoExplo/Freeofy/issues/new?title=%5BmacOS%5D%20) with your macOS version, chip, Freeofy version and steps to reproduce the problem. Leave out private files and pairing codes.
+
 Check **About This Mac**. For an Apple chip use Freeofy-macOS-arm64.dmg. For an Intel processor use Freeofy-macOS-x64.dmg. Open the disk image, drag Freeofy into Applications and launch it from there. Allow access to your chosen music folder and local network for sync. Your profile normally lives in `~/Library/Application Support/Freeofy`.
 
 The Mac builds have local ad-hoc signatures and no Apple notarization. Gatekeeper may block first launch. Check the release source and published SHA-256 before deciding whether to use [Apple's instructions for opening trusted apps](https://support.apple.com/en-us/102445). Keep system protections enabled. Settings checks the same signed version feed as Windows and Linux. **Get installer** opens the matching disk image download. Quit Freeofy before replacing it in Applications.

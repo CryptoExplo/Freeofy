@@ -8,7 +8,9 @@
 
 **iPhone & iPad** · [Open Freeofy in Safari](https://cryptoexplo.github.io/Freeofy/) and choose **Share → Add to Home Screen**. Open the new icon before importing music. [Download Later and computer sync](web/README.md)
 
-**macOS** · [Find the desktop release](https://github.com/CryptoExplo/Freeofy/releases) and choose the Apple silicon (arm64) or Intel (x64) disk image. [Mac installation and updates](desktop/README.md#macos)
+**macOS · Experimental** · [Find the desktop release](https://github.com/CryptoExplo/Freeofy/releases) and choose the Apple silicon (arm64) or Intel (x64) disk image. [Mac installation and updates](desktop/README.md#macos)
+
+> I don’t own a MacBook or another Mac, so I haven’t tested these builds myself. Some features may not work as expected. If you run into a problem, please [report it to me on GitHub](https://github.com/CryptoExplo/Freeofy/issues/new?title=%5BmacOS%5D%20). Include your macOS version, Mac chip and what happened.
 
 | [![Download for Android](docs/download-android.svg)](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk) | [![Download for Windows](docs/download-windows.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.6.1/Freeofy-Setup.exe) | [![Download for Linux](docs/download-linux.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.6.1/Freeofy.AppImage) |
 | :---: | :---: | :---: |
