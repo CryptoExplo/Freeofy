@@ -9,6 +9,7 @@ const { once } = require('node:events')
 const { createHash } = require('node:crypto')
 const { youtube, videoId } = require('../youtube.cjs')
 const { privateAddress, channel, sync, mergeFavorites } = require('../sync.cjs')
+const { coverCache } = require('../covers.cjs')
 const { filename } = require('../media-files.cjs')
 
 async function temp(t) {
@@ -116,7 +117,7 @@ test('favorite changes propagate from either side after initial union', () => {
 })
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
-async function exchange(t, root, handler) {
+async function exchange(t, root, handler, artwork) {
   const server = net.createServer()
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -126,7 +127,7 @@ async function exchange(t, root, handler) {
   server.close()
   t.after(() => { socket.destroy(); phone.destroy() })
   const wire = channel(phone)
-  const client = sync({ socket, root, signal: AbortSignal.timeout(5000), token: 'test',
+  const client = sync({ socket, root, artwork, signal: AbortSignal.timeout(5000), token: 'test',
     favorites: new Set(), baseline: new Set(), cache: new Map(), paired() {}, progress() {} })
   assert.equal((await wire.receive()).version, 1)
   const [result] = await Promise.all([client, handler(wire, phone)])
@@ -166,6 +167,71 @@ test('bidirectional sync verifies bytes, skips matching content and refuses a co
     wire.send({ ok: true })
   })
   assert.equal(repeat.sent + repeat.received, 0)
+})
+
+test('song covers backfill existing media, persist, skip unchanged images and update independently', async t => {
+  const root = await temp(t)
+  const profile = await temp(t)
+  const songs = [Buffer.from('existing'), Buffer.from('new')]
+  const existing = path.join(root, 'renamed.mp3')
+  await fs.writeFile(existing, songs[0])
+  const items = songs.map(data => ({ title: 'Song', artist: '', size: data.length, hash: hash(data),
+    video: false, ext: 'mp3', favorite: false }))
+  const images = [1, 2, 3].map(n => Buffer.from([255, 216, 255, n, 255, 217]))
+  const [a, b] = items.map(item => item.hash)
+  const revisions = { [a]: a, [b]: b }
+  async function run(expected) {
+    const cache = await coverCache(profile)
+    return exchange(t, root, async (wire, phone) => {
+      wire.send({ items, covers: true })
+      let command = await wire.receive()
+      if (command.op === 'get') {
+        assert.equal(command.hash, b)
+        phone.write(songs[1])
+        command = await wire.receive()
+      }
+      assert.equal(command.op, 'covers')
+      wire.send(revisions)
+      for (const [hash, data] of expected) {
+        assert.deepEqual(await wire.receive(), { op: 'cover', hash })
+        wire.send({ size: data.length })
+        if (data.length) phone.write(data)
+      }
+      assert.equal((await wire.receive()).op, 'done')
+      wire.send({ ok: true })
+    }, cache)
+  }
+  const first = await run([[a, images[0]], [b, images[1]]])
+  assert.equal(first.coverCount, 2)
+  assert.equal(first.received, 1)
+  const fresh = path.join(root, first.labels[0][0])
+  const reopened = await coverCache(profile)
+  assert.deepEqual(await reopened.read(existing), images[0])
+  assert.deepEqual(await reopened.read(fresh), images[1])
+  assert.equal((await run([])).coverCount, 0)
+  revisions[a] = '11111111-2222-3333-4444-555555555555'
+  assert.equal((await run([[a, Buffer.alloc(0)]])).coverCount, 0)
+  assert.equal((await run([[a, Buffer.from('invalid')]])).coverCount, 0)
+  assert.deepEqual(await (await coverCache(profile)).read(existing), images[0])
+  const edit = await run([[a, images[2]]])
+  assert.equal(edit.received + edit.sent, 0)
+  assert.equal(edit.coverCount, 1)
+  const updated = await coverCache(profile)
+  assert.deepEqual(await updated.read(existing), images[2])
+  assert.deepEqual(await fs.readFile(existing), songs[0])
+  assert.deepEqual(await fs.readFile(fresh), songs[1])
+  await fs.writeFile(existing, 'replacement')
+  assert.equal(await updated.read(existing), undefined)
+})
+
+test('oversize cover frames are rejected before reading the body', async t => {
+  const root = await temp(t)
+  const hash = 'a'.repeat(64)
+  const replies = [{ [hash]: hash }, { size: 2097153 }]
+  const wire = { send() {}, receive: () => replies.shift() }
+  const cache = await coverCache(await temp(t))
+  const local = new Map([[hash, { id: 'test.mp3', stamp: 'test' }]])
+  await assert.rejects(cache.receive(root, local, wire, AbortSignal.timeout(5000), () => {}), /Invalid cover size/)
 })
 
 test('desktop QR pins only a response authenticated by this invitation', () => {

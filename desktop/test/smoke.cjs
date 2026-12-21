@@ -9,6 +9,20 @@ const { setTimeout: delay } = require('node:timers/promises')
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'freeofy-test-'))
 app.setPath('userData', temp)
+const main = process.env.FREEOFY_TEST_APP || path.resolve(__dirname, '../main.cjs')
+const modules = path.dirname(main)
+// Simulate the paired phone's cover response while exercising the packaged
+// cache, protocol handler and UI with a real JPEG and unchanged audio.
+require(path.join(modules, 'sync.cjs')).connectPhone = async ({ root, artwork, signal, progress }) => {
+  const id = 'A & B.wav'
+  const stamp = require(path.join(modules, 'covers.cjs')).fileStamp(fs.statSync(path.join(root, id)))
+  const image = require('electron').nativeImage.createFromBitmap(Buffer.alloc(16, 255), { width: 2, height: 2 }).toJPEG(88)
+  const hash = 'a'.repeat(64)
+  const replies = [{ [hash]: hash }, { size: image.length }]
+  const wire = { send() {}, receive: () => replies.shift(), read: () => image }
+  const coverCount = await artwork.receive(root, new Map([[hash, { id, stamp }]]), wire, signal, progress)
+  return { received: 0, sent: 0, coverCount, next: [], changes: [], labels: [] }
+}
 const folder = path.join(temp, 'Music')
 fs.mkdirSync(folder)
 const sound = Buffer.alloc(44 + 160000)
@@ -117,6 +131,9 @@ app.on('browser-window-created', (_, window) => {
       await waitFor('media.currentTime > 0 && !media.paused')
       await run('$("details").click()')
       await waitFor('dialog.open && $("playing") && !$("playing").querySelector("details").open')
+      await run('transfer({mode:"phone",host:"192.168.1.5",code:"12345678"})')
+      await waitFor('[".row", "#art", "#playing"].every(s => document.querySelector(s + " img")?.naturalWidth === 2)')
+      assert.ok(await run('!media.paused && current.title === "A & B"'))
       await run('dialog.close()')
       await run('seek.value = 500; seek.oninput()')
       await waitFor('media.currentTime >= 5 && !media.seeking')
@@ -163,7 +180,7 @@ app.on('browser-window-created', (_, window) => {
       assert.deepEqual(await run('state.playlists.at(-1).tracks'), ['Second.wav', 'Second.wav'])
       assert.deepEqual(await run('state.albums.at(-1).tracks'), ['Second.wav'])
       assert.equal(await run('tracks.length'), 2)
-      console.log('PASS empty profile, playback, lists, favorites, settings, appearance, backup, migration and phone sync UI')
+      console.log('PASS empty profile, playback, lists, favorites, settings, appearance, backup, migration and synced artwork during playback')
       app.exit(0)
     } catch (error) {
       console.error(error)
@@ -172,4 +189,4 @@ app.on('browser-window-created', (_, window) => {
   })
 })
 setTimeout(() => { console.error('Smoke test timed out'); app.exit(1) }, 45000)
-require(process.env.FREEOFY_TEST_APP || '../main.cjs')
+require(main)

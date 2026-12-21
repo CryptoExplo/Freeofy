@@ -1,0 +1,1 @@
+Phone sync now sends saved thumbnails and custom song covers to Freeofy Desktop 0.6.1 or newer. Update both apps and choose Sync now on your computer to fill in missing covers for songs already there.

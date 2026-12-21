@@ -100,7 +100,7 @@ For an import in progress, open **Downloads → Resume import** on unmetered Wi-
 
 ## Pair your phone with Windows and Linux
 
-1. Update both apps, choose a library folder on each device and join the same private network. Already paired? Keep Freeofy visible on your phone and choose **Phone sync → Sync now** on your computer. This imports playlists and albums even if the songs arrived in an earlier version.
+1. Update both apps, choose a library folder on each device and join the same private network. Already paired? Keep Freeofy visible on your phone and choose **Phone sync → Sync now** on your computer. This imports playlists, albums and saved song covers even if the songs arrived in an earlier version. Cover sync requires Android 0.1.18 and Desktop 0.6.1 or newer.
 2. For a new pairing, open **Phone sync → Show QR code** on the computer. In Freeofy on Android, open **Settings → Scan desktop QR code**. Allow camera and local network access when asked, then scan your computer’s code. Review the transfer sizes and choose **Start sync** on the computer.
 3. You can pair a second computer the same way. For manual pairing, choose **Settings → Pair desktop** or **Pair another desktop** and enter the address and code in **Phone sync**. Check all four fingerprint groups before confirming.
 

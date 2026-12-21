@@ -26,6 +26,30 @@ private const val PORT = 39521
 private const val KEY = "FreeofySyncTLS"
 private val formats = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "mp4", "webm", "m4v")
 private const val MAX_SYNC_FILE = 16L * 1024 * 1024 * 1024
+private const val MAX_SYNC_COVER = 2 * 1024 * 1024
+private val coverName = Regex("(?:[a-f0-9]{64}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})[.]jpg")
+
+// Library.art assigns a fresh UUID to each download or edit, and the media hash
+// to extracted artwork. These names let us detect edits without reading every JPEG.
+internal fun syncCovers(tracks: List<Track>, hashes: Map<String, String>): Map<String, String> {
+    val covers = mutableMapOf<String, String>()
+    for (track in tracks) {
+        val hash = hashes[track.asset] ?: continue
+        val name = track.editArt ?: track.art ?: continue
+        if (coverName.matches(name) && (track.editArt != null || hash !in covers)) covers[hash] = name
+    }
+    return covers
+}
+
+internal fun readSyncCover(directory: File, name: String?): ByteArray? {
+    if (name == null || !coverName.matches(name)) return null
+    return try {
+        val file = File(directory, name)
+        if (file.length() !in 1L..MAX_SYNC_COVER.toLong()) return null
+        file.inputStream().use { it.readNBytesCompat(MAX_SYNC_COVER) }
+    } catch (_: IOException) { null }
+    catch (_: IllegalArgumentException) { null }
+}
 
 // Keep invitations in memory. Known desktops can reconnect without consuming a new code.
 internal class PairCode(val code: String, private val issued: Long, val qr: DesktopQr? = null) {
@@ -177,6 +201,8 @@ internal class PhoneSync(private val ctx: Context, private val root: String,
         val eligible = dao.allAssets().filter { it.present && it.root == root && it.id in songs &&
             it.size in 1..MAX_SYNC_FILE && it.format.lowercase() in formats }
         val assets = eligible.associateBy { it.hash }
+        val hashes = eligible.associate { it.id to it.hash }
+        val covers by lazy { syncCovers(tracks, hashes) }
         val ids = assets.mapValues { songs.getValue(it.value.id).id }.toMutableMap()
         val stars = dao.favorites().first().toSet()
         val items = JSONArray()
@@ -186,7 +212,7 @@ internal class PhoneSync(private val ctx: Context, private val root: String,
                 .put("title", song.name.take(256)).put("artist", song.by.take(256))
                 .put("video", song.video).put("favorite", song.id in stars))
         }
-        output.send(JSONObject().put("items", items).put("collections", true))
+        output.send(JSONObject().put("items", items).put("collections", true).put("covers", true))
         while (true) {
             val request = input.message()
             currentCoroutineContext().ensureActive()
@@ -220,9 +246,24 @@ internal class PhoneSync(private val ctx: Context, private val root: String,
                         ids[hash] = track.id
                     } finally { stage.delete() }
                 }
+                "covers" -> {
+                    val revisions = JSONObject()
+                    for ((media, name) in covers) revisions.put(media, name.removeSuffix(".jpg"))
+                    output.send(revisions)
+                    continue
+                }
+                "cover" -> {
+                    // The desktop can only request a library item by media hash.
+                    val bytes = readSyncCover(ctx.filesDir, covers[hash])
+                    output.send(JSONObject().put("size", bytes?.size ?: 0))
+                    if (bytes != null) {
+                        output.write(bytes)
+                        output.flush()
+                    }
+                    continue
+                }
                 "collections" -> {
                     // Several logical songs can use the same physical asset.
-                    val hashes = eligible.associate { it.id to it.hash }
                     val byTrack = tracks.mapNotNull { t -> hashes[t.asset]?.let { t.id to it } }.toMap()
                     val available = tracks.filter { it.id in byTrack }
                     val memberships = dao.entries().first().groupBy { it.playlist }

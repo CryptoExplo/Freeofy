@@ -6,6 +6,29 @@ import org.junit.Test
 import java.io.*
 
 class PhoneSyncTest {
+    @Test fun customArtworkWinsForSharedMediaAndOnlyEligibleSongsAreExposed() {
+        val hash = "a".repeat(64)
+        val track = Track(video = false, title = "Song", artist = "", asset = "file", art = "$hash.jpg")
+        val edit = track.copy(editArt = "${uuid()}.jpg")
+        val hashes = mapOf("file" to hash, "duplicate" to hash)
+        assertEquals(track.art, syncCovers(listOf(track), hashes)[hash])
+        assertEquals(mapOf(hash to edit.editArt), syncCovers(listOf(edit, track.copy(asset = "duplicate")), hashes))
+        assertTrue(syncCovers(listOf(edit.copy(asset = "other"), track.copy(art = "../$hash.jpg")), hashes).isEmpty())
+    }
+
+    @Test fun onlyBoundedLocalArtworkIsRead() {
+        val dir = java.nio.file.Files.createTempDirectory("covers").toFile()
+        val file = File(dir, "${uuid()}.jpg")
+        try {
+            assertNull(readSyncCover(dir, file.name))
+            file.writeBytes(byteArrayOf(1, 2, 3))
+            assertArrayEquals(file.readBytes(), readSyncCover(dir, file.name))
+            assertNull(readSyncCover(dir, "./${file.name}"))
+            RandomAccessFile(file, "rw").use { it.setLength(2097153L) }
+            assertNull(readSyncCover(dir, file.name))
+        } finally { file.delete(); dir.delete() }
+    }
+
     @Test fun desktopQrIsPrivateAndMatchesDesktopProof() {
         val key = "b".repeat(64)
         val pin = "A".repeat(64)

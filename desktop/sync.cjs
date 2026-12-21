@@ -6,6 +6,7 @@ const { isIPv4 } = require('node:net')
 const { once } = require('node:events')
 const { createHash, randomBytes } = require('node:crypto')
 const { listMedia } = require('./library.cjs')
+const { fileStamp } = require('./covers.cjs')
 const { extensions, stageFile, publish } = require('./media-files.cjs')
 
 const maxSize = 16 * 1024 ** 3
@@ -76,9 +77,10 @@ async function inventory(root, cache, favorites, signal) {
     if (!extensions.has(ext)) continue
     const file = await openTrack(root, id)
     try {
-      const { size, mtimeMs, ctimeMs, ino } = await file.stat()
+      const stat = await file.stat()
+      const { size } = stat
       if (!size || size > maxSize) continue
-      const stamp = [size, mtimeMs, ctimeMs, ino].join('/')
+      const stamp = fileStamp(stat)
       let hash = cache.get(id)?.stamp === stamp ? cache.get(id).hash : null
       if (!hash) {
         const sha = createHash('sha256')
@@ -86,7 +88,7 @@ async function inventory(root, cache, favorites, signal) {
         hash = sha.digest('hex')
         cache.set(id, { stamp, hash })
       }
-      if (!result.has(hash) || favorites.has(id)) result.set(hash, { id, item: {
+      if (!result.has(hash) || favorites.has(id)) result.set(hash, { id, stamp, item: {
         hash, size, ext, title: track.title.slice(0, 256), artist: '', favorite: favorites.has(id)
       } })
     } finally { await file.close() }
@@ -160,10 +162,10 @@ function resolveCollections(data, local, pin) {
   return { playlists: resolve(data.playlists), albums: resolve(data.albums) }
 }
 
-async function sync({ socket, root, token, code, pin, signal, cache, favorites, baseline, progress, approve, paired }) {
+async function sync({ socket, root, token, code, pin, signal, cache, artwork, favorites, baseline, progress, approve, paired }) {
   const wire = channel(socket)
   wire.send({ version: 1, token, code })
-  const { items, collections } = await wire.receive()
+  const { items, collections, covers } = await wire.receive()
   if (!Array.isArray(items) || items.length > 50000) throw Error('Invalid library')
   const remote = new Map()
   for (const item of items) {
@@ -186,7 +188,8 @@ async function sync({ socket, root, token, code, pin, signal, cache, favorites, 
   for (const item of downloads) {
     progress('From phone · ' + (++count) + ' of ' + downloads.length)
     const id = await pull(root, wire, item, signal)
-    local.set(item.hash, { id, item: { ...item, favorite: false, received: true } })
+    const stamp = fileStamp(await fs.stat(path.join(root, id)))
+    local.set(item.hash, { id, stamp, item: { ...item, favorite: false, received: true } })
     labels.push([id, { title: item.title, artist: item.artist }])
   }
   count = 0
@@ -205,9 +208,10 @@ async function sync({ socket, root, token, code, pin, signal, cache, favorites, 
     wire.send({ op: 'collections' })
     groups = resolveCollections(await wire.receive(), local, pin)
   }
+  const coverCount = covers === true && artwork ? await artwork.receive(root, local, wire, signal, progress) : 0
   wire.send({ op: 'done' })
   await wire.ack()
-  return { groups, labels, changes, next, received: downloads.length, sent: uploads.length }
+  return { groups, labels, changes, next, coverCount, received: downloads.length, sent: uploads.length }
 }
 
 async function connectPhone(options) {

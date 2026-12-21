@@ -25,7 +25,7 @@ APP = ["index.html", "style.css", "mark.svg", "player.js", "main.cjs",
        "preload.cjs", "library.cjs", "package.json", "media-files.cjs",
        "pairing.cjs", "youtube.cjs", "sync.cjs", "transfers.cjs", "backup.cjs",
        "wifi.cjs", "imports.cjs", "settings.js", "settings.css", "migration.js",
-       "updates.cjs", "updates.js"]
+       "updates.cjs", "updates.js", "covers.cjs"]
 
 
 def digest(file):

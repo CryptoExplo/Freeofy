@@ -1,4 +1,13 @@
-# Freeofy 0.1.17 for Android
+# Freeofy 0.1.18 for Android
+
+Build 20 adds optional song cover transfers for Desktop 0.6.1. The package remains `org.freeofy.player` with the same permissions.
+
+- The clean debug, instrumentation and release builds passed. The unit suite passed 60 tests and skipped four optional live tests. Lint found zero errors and five existing storage warnings.
+- Android tests covered custom cover priority, shared media, library scope and missing or oversized files. The 22 desktop tests included a simulated phone over a local socket, artwork for new and existing songs, repeated sync, cover changes and cache persistence. A packaged Windows test displayed a generated JPEG in the library, mini-player and Now Playing without interrupting playback. A physical phone was not used.
+- Checked the locked runtime dependencies, 377 vendored files, APK contents, licenses, package metadata, alignment and signatures. The public 0.1.17 APK and signed 0.1.18 APK share certificate SHA-256 `c892bba1cb067a81725f51890b44dcba4c0365c6b803669820a2296dc705433b`.
+- Signed APK SHA-256 is `ba1f88e34c3fa4475a00fdf1a30c9f771d8d2ae51df18bac3ccdeb6aca8e43a8`.
+
+## Freeofy 0.1.17 for Android
 
 Build 19 keeps `org.freeofy.player` and Room schema 3. It recognizes the verification pause stored by build 18.
 

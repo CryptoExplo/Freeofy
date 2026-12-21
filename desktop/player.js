@@ -362,6 +362,7 @@ function clock(value) {
   const seconds = Math.floor(Number.isFinite(value) ? value : 0)
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
+let coverVersion = 0
 function artwork(track, style = 'artwork') {
   const art = el('div')
   art.className = style
@@ -371,7 +372,7 @@ function artwork(track, style = 'artwork') {
     img.loading = 'lazy'
     img.alt = ''
     img.onerror = () => img.remove()
-    img.src = track.url.replace('/media/', '/cover/')
+    img.src = track.url.replace('/media/', '/cover/') + '?v=' + coverVersion
     art.append(img)
   }
   return art
@@ -578,7 +579,11 @@ async function transfer(data, automatic = false) {
       applyLabels()
       save()
     }
-    if (result.added?.length || result.changes?.length || imported || result.saved) {
+    if (result.coverCount) {
+      coverVersion++
+      updatePlayer()
+    }
+    if (result.added?.length || result.changes?.length || imported || result.saved || result.coverCount) {
       recordAdded()
       render()
     }
@@ -685,7 +690,7 @@ $('phone').onclick = async () => {
       body.append(code)
     }
     if (!saved.persistent) body.append(el('p', 'No secure keyring available. Pairing will last only for this session.'))
-    body.append(el('p', 'While both apps are open, missing files copy both ways and favorites stay in sync. Desktop imports playlists and albums from Android.'))
+    body.append(el('p', 'While both apps are open, missing files copy both ways and favorites stay in sync. Desktop imports playlists, albums and song covers from Android. For covers, use Android 0.1.18 or newer.'))
     choices.push([saved.host ? 'Sync now' : 'Pair phone', () => transfer({ mode: 'phone', host: host.value.trim(), code: code.value.trim() })])
   }
   if (saved.host || saved.other || saved.error) choices.push(['Forget phone', async () => {

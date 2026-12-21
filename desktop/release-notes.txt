@@ -1,1 +1,1 @@
-YouTube search and saving now come with Freeofy for Windows and Linux. Choose a library folder, open Search YouTube, then pick Save audio or Save video. Freeofy files the result in your folder and adds it to your library. No extra installs needed.
+Phone sync now brings saved thumbnails and custom song covers from Android to your computer. Update Android to 0.1.18 or newer and choose Phone sync → Sync now to fill in covers for songs already on your computer. Your music files stay unchanged.

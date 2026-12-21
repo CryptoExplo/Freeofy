@@ -72,7 +72,9 @@ Sync copies missing files both ways and merges favorites. Later favorite changes
 
 Desktop imports Android playlists and albums containing available media in the selected folder, including custom, CSV and YouTube albums. Song order and repeated playlist entries are preserved. A check updates existing imports even when no files need copying. Changes to desktop lists stay on that computer. If you edit a playlist on both devices, the next sync keeps your desktop copy and imports the changed phone playlist separately. Deleting a list on the phone leaves the imported copy on desktop.
 
-Synced copies get new safe filenames. Folder paths, artwork overrides and later title edits are not mirrored. Keep independent backups.
+Android 0.1.18 and Desktop 0.6.1 or newer also sync downloaded thumbnails and custom song artwork from the phone. Choose **Sync now** to fill in missing covers or pick up changes made with **Choose artwork**. Freeofy stores the images in the desktop profile and leaves the original media files unchanged. Songs without saved artwork still use embedded covers or the media icon.
+
+Synced copies get new safe filenames. Folder paths and later title edits are not mirrored. Keep independent backups.
 
 ## Privacy and updates
 

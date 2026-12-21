@@ -6,6 +6,7 @@ const { pathToFileURL } = require('node:url')
 const { createHash, randomUUID } = require('node:crypto')
 const { scan, mediaResponse, importBackup } = require('./library.cjs')
 const { inventory } = require('./sync.cjs')
+const { coverCache } = require('./covers.cjs')
 const { transfers } = require('./transfers.cjs')
 const { backup } = require('./backup.cjs')
 const { Worker } = require('node:worker_threads')
@@ -15,7 +16,7 @@ if (process.platform === 'win32') app.setAppUserModelId('org.freeofy.desktop')
 protocol.registerSchemesAsPrivileged([{
   scheme: 'freeofy', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true }
 }])
-let win, root, tracks = [], generation
+let win, root, tracks = [], generation, artwork
 const assets = new Set(['/index.html', '/style.css', '/settings.css', '/settings.js', '/migration.js', '/player.js', '/updates.js', '/mark.svg'])
 async function serve(request) {
   const url = new URL(request.url)
@@ -29,6 +30,8 @@ async function serve(request) {
     try {
       const file = path.join(root, track.id)
       if (await fs.realpath(file) !== file) throw Error('Library changed')
+      const saved = await artwork.read(file)
+      if (saved) return new Response(saved, { headers: { 'Content-Type': 'image/jpeg' } })
       const { parseFile } = await import('music-metadata')
       const { common } = await parseFile(file)
       const image = common.picture?.find(p => /^image\/(png|jpeg|webp)$/.test(p.format) && p.data.length <= 8 * 1024 ** 2)
@@ -138,7 +141,8 @@ app.whenReady().then(async () => {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   win.webContents.on('will-navigate', event => event.preventDefault())
   let loading = false
-  const jobs = transfers(win, () => loading ? null : root, refresh)
+  artwork = await coverCache(app.getPath('userData'))
+  const jobs = transfers(win, () => loading ? null : root, refresh, artwork)
   async function load(choose) {
     if (jobs.busy() || loading) return null
     loading = true

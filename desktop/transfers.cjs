@@ -8,7 +8,7 @@ const { scan } = require('./pairing.cjs')
 const { youtube } = require('./youtube.cjs')
 const { wifi } = require('./wifi.cjs')
 
-function transfers(win, library, refresh) {
+function transfers(win, library, refresh, artwork) {
   const profile = path.join(app.getPath('userData'), 'phone.json')
   let peer, active, checkNetwork
   const cache = new Map()
@@ -56,7 +56,7 @@ function transfers(win, library, refresh) {
       (list.reduce((total, item) => total + item.size, 0) / 1048576).toFixed(1) + ' MB)'
     progress('Connecting to phone…')
     const result = await connectPhone({
-      ...peer, host, code: saved.host ? undefined : data.code, ...qr, root, signal, cache, progress,
+      ...peer, host, code: saved.host ? undefined : data.code, ...qr, root, signal, cache, artwork, progress,
       favorites: new Set(data.favorites), baseline: new Set(saved.host ? data.baseline : []),
       confirmPin: fingerprint => confirm('Does your phone show ' + fingerprint + '?',
         'Compare all four groups in Android Settings before sending the pairing code.', 'Matches'),
@@ -66,7 +66,7 @@ function transfers(win, library, refresh) {
       approve: saved.auto ? undefined : async (from, to) => {
         if (!await confirm('Turn on automatic sync?',
           'From phone · ' + summarize(from) + '\nTo phone · ' + summarize(to) +
-          '\n\nMerge favorites and copy missing media both ways while both apps are open. Import Android playlists and albums. A file removed on just one device can return.',
+          '\n\nMerge favorites and copy missing media both ways while both apps are open. Import Android song covers, playlists and albums. A file removed on just one device can return.',
           'Start sync')) return false
         signal.throwIfAborted()
         await remember({ ...peer, auto: true })
@@ -75,6 +75,7 @@ function transfers(win, library, refresh) {
     })
     if (!result) return { message: 'Paired. Choose Sync now to review and enable automatic sync.' }
     return { ...result, added: await refresh(), message: 'Synced · ' + result.received + ' received · ' + result.sent + ' sent' +
+      (result.coverCount ? ' · ' + result.coverCount + ' covers' : '') +
       (result.groups ? ' · ' + result.groups.playlists.length + ' playlists · ' + result.groups.albums.length + ' albums' :
         ' · Update Android for playlists and albums') }
   }

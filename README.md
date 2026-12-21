@@ -175,6 +175,7 @@ Choose a folder on each device and connect both to your home Wi-Fi.
 <summary>Automatic sync and manual pairing</summary>
 
 - The computer checks automatically while both apps are open. Choose **Phone sync → Sync now** to check immediately.
+- **Missing song covers?** Update to Android 0.1.18 and Desktop 0.6.1 or newer. Choose **Sync now** to bring over saved thumbnails and custom artwork, even for songs already on the computer.
 - Missing files copy both ways. Changes to favorites travel both ways too. The computer receives Android playlists and albums in order. Edits to lists on the computer stay there.
 - A phone can pair with **two computers**. Scan each computer’s code. Without a camera, choose **Settings → Pair desktop** and follow the [manual pairing instructions](desktop/README.md#automatic-phone-sync).
 - To stop, **Unlink desktop** on Android and **Forget phone** on the computer. Existing copies stay put. [Connection help](docs/android.md#pair-your-phone-with-windows-and-linux)
@@ -251,7 +252,7 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.17, code 19. The public APK is signed separately. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.18, code 20. The public APK is signed separately. No signing key is part of the source tree for distribution.
 
 </details>
 
