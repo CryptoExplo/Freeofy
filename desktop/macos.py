@@ -1,5 +1,6 @@
-"""Build an ad-hoc signed Mac disk image on a native GitHub-hosted runner."""
+"""Build an ad-hoc signed Mac disk image, normally on a native runner."""
 # SPDX-License-Identifier: AGPL-3.0-only
+import argparse
 import json
 import platform
 import plistlib
@@ -13,6 +14,7 @@ from build import app_files, DIST, ELECTRON, HERE
 from bundled_tools import fetch, NOTICES, SOURCES, YT, DENO, REVISION
 
 ARCH = {"arm64": "arm64", "x86_64": "x64"}[platform.machine()]
+HOST = ARCH
 RUNTIME = {
     "arm64": "4b70082b29acbb746d1a0d4f20290ca7f988f2c07a29a2082b2b3b88bac79b1e",
     "x64": "5f24b6b10fdc4c40ca1ff4927cc4f7f29a3743f63230a4970d10c282f5b8ab2f",
@@ -42,7 +44,11 @@ def tools(work, target):
     ff = work / "ffmpeg"
     ff.mkdir()
     run("tar", "-xzf", fetch(*SOURCES[f"FFmpeg-{REVISION}.tar.gz"]), "--strip-components=1", "-C", ff)
-    run("./configure", "--disable-autodetect", "--disable-doc", "--disable-debug",
+    cross = [] if ARCH == HOST else [
+        "--enable-cross-compile", "--arch=arm64", "--target-os=darwin",
+        "--cc=clang -arch arm64", "--ld=clang -arch arm64", "--disable-asm",
+    ]
+    run("./configure", *cross, "--disable-autodetect", "--disable-doc", "--disable-debug",
         "--disable-x86asm", "--disable-network", "--disable-everything", "--disable-ffplay",
         "--enable-protocol=file,pipe", "--enable-indev=lavfi",
         "--enable-filter=color,anullsrc,format,aformat,aresample,scale,null,anull,trim,atrim",
@@ -94,7 +100,15 @@ def package(work):
     for item in sorted(nested, key=lambda p: len(p.parts), reverse=True) + [app]:
         run("codesign", "--force", "--sign", "-", item)
     run("codesign", "--verify", "--deep", "--strict", app)
-    run("node", HERE / "test/check-tools.cjs", resources)
+    if ARCH == HOST:
+        run("node", HERE / "test/check-tools.cjs", resources)
+    else:
+        # Intel cannot execute the Apple silicon binaries. Check their slices
+        # and signatures here, then test the mounted JS with native Electron.
+        for file in ["MacOS/Electron", "Resources/tools/deno", "Resources/tools/yt-dlp",
+                     "Resources/tools/bin/ffmpeg", "Resources/tools/bin/ffprobe"]:
+            run("lipo", contents / file, "-verify_arch", "arm64")
+            run("codesign", "--verify", "--all-architectures", contents / file)
     (image / "Applications").symlink_to("/Applications")
     DIST.mkdir(exist_ok=True)
     run("hdiutil", "create", "-ov", "-volname", "Freeofy", "-srcfolder", image,
@@ -104,5 +118,9 @@ def package(work):
 if __name__ == "__main__":
     if platform.system() != "Darwin":
         raise SystemExit("Build on macOS")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--arm64", action="store_true", help="Target Apple silicon even on an Intel Mac")
+    if parser.parse_args().arm64:
+        ARCH = "arm64"
     with tempfile.TemporaryDirectory() as tmp:
         package(Path(tmp).resolve())

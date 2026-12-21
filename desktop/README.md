@@ -112,6 +112,8 @@ The distribution uses Electron 45.8.2 (MIT). See LICENSE and LICENSES.chromium.h
 
 On a Mac use Python 3.12, Xcode command line tools and Node.js 24. Run `npm ci --ignore-scripts`, `npm test` and `python3 macos.py` in desktop/. Build once per architecture. The script verifies the Electron, yt-dlp and Deno downloads, compiles FFmpeg and FFprobe from the same source revision as the other platforms, signs the app locally, runs the offline media tool test and writes the DMG in dist/. The desktop workflow verifies and mounts each disk image and runs the player test against its packaged code. The matching tool sources archive includes the Mac build script and FFmpeg source.
 
+If GitHub cannot allocate an Apple silicon runner, the desktop workflow can retry an unpublished tag with `cross_arm64`. It first builds and tests the Intel image, then runs `python3 macos.py --arm64` on that same Mac. This checks the ARM binaries and signatures, mounts the disk image and runs its packaged player code in Intel Electron. Native Apple silicon playback and tool execution remain untested in this fallback.
+
 ### Windows and Linux
 
 From desktop/ with Python 3.11+ and Node.js 24, run
