@@ -118,13 +118,14 @@ data class AlbumPosition(val album: String, val position: Int)
     @Query("""UPDATE Transfer SET root=:root,state='Queued',reason='',progress=0
         WHERE rowid IN (SELECT MAX(rowid) FROM Transfer
             WHERE batch=:batch AND state IN ('Paused','Failed','Queued') AND video=0
+            AND (:onlyReason IS NULL OR (state='Paused' AND reason=:onlyReason))
             AND (state='Queued' OR target NOT IN (SELECT target FROM Transfer
                 WHERE batch=:batch AND target IS NOT NULL AND state='Queued'))
             AND target IN (SELECT id FROM Track WHERE asset IS NULL)
             AND target NOT IN (SELECT target FROM Transfer WHERE target IS NOT NULL
                 AND (state='Running' OR (state IN ('Queued','Paused') AND (batch IS NULL OR batch!=:batch))))
             GROUP BY target)""")
-    fun recoverBatch(batch: String, root: String): Int
+    fun recoverBatch(batch: String, root: String, onlyReason: String? = null): Int
     @Query("""UPDATE Transfer SET state='Queued',reason='',progress=0
         WHERE rowid IN (SELECT MIN(rowid) FROM Transfer
             WHERE batch=:batch AND root=:root AND state='Failed' AND video=0

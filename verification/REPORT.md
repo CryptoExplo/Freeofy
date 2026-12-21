@@ -1,4 +1,19 @@
-# Freeofy 0.1.16 for Android
+# Freeofy 0.1.17 for Android
+
+Build 19 keeps `org.freeofy.player` and Room schema 3. It recognizes the verification pause stored by build 18.
+
+- Ran a clean Android build, then rebuilt the debug, instrumentation and release APKs after the last test and UI edits. The unit suite passed 58 tests, including simulated pacing over 1,200 songs and rejection of ambiguous local matches. Four optional live tests were skipped. Lint reported zero errors and five existing storage warnings.
+- Checked the locked runtime graph and verified the 377 vendored files against the pinned archives. The signed release passed APK content, license, package, ABI and alignment checks. Its permissions are unchanged.
+- The public 0.1.16 download and the signed 0.1.17 APK both passed signature verification with certificate SHA-256 `c892bba1cb067a81725f51890b44dcba4c0365c6b803669820a2296dc705433b`.
+- Signed APK SHA-256 is `c84f878faaac27cdfafcded854b1e1bb9ade8dbf0729c72d092142298a42ccff`.
+
+The recovery query ran against the exported Room schema in SQLite. It preserved 1,076 completed songs and queued only the 105 paused for verification. A second invocation queued zero. Separate failed, canceled and deliberately paused rows stayed unchanged.
+
+In a disposable Android 9 x86-64 VM, all three instrumented tests passed. They covered the verification queue, mixed library folders, and linking a local song with two playlist positions. Linking rejected canceled jobs and changed files. The signed app upgraded over public 0.1.16 with the same Android user ID and first-install time. After a temporary Android System UI timeout, Home and Downloads both opened with an empty library.
+
+The import tests used synthetic data. They cannot establish when YouTube will allow anonymous access to resume on a particular connection. A physical phone upgrade and a live Spotify library import were not tested.
+
+## Freeofy 0.1.16 for Android
 
 Build 18 adds in-app updates for the production-signed GitHub APK. It keeps `org.freeofy.player` and Room schema 3.
 

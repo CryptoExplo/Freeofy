@@ -367,6 +367,87 @@ class UpdateTest {
         }
     }
 
+    @Test fun linkVerifiedLocalSong() {
+        fixture()
+        val memory = Room.inMemoryDatabaseBuilder(ctx, Store::class.java).build()
+        val audio = File(ctx.cacheDir, uuid() + ".m4a")
+        val previous = runBlocking { ctx.settings.data.first()[folderKey] }
+        val folder = previous ?: "fixture"
+        try {
+            if (previous == null) runBlocking { ctx.settings.edit { it[folderKey] = folder } }
+            val d = memory.catalog()
+            val library = Library(ctx, memory)
+            inst.context.assets.open("tone.m4a").use { input -> audio.outputStream().use { input.copyTo(it) } }
+            val asset = Asset(root = folder, uri = android.net.Uri.fromFile(audio).toString(), path = audio.name,
+                hash = audio.inputStream().digest(), size = audio.length(), duration = 3000, format = "m4a")
+            val track = Track(title = "Tone", artist = "Test", video = false)
+            val job = Transfer(root = folder, title = track.title, artist = track.artist, batch = "import", video = false,
+                target = track.id, youtube = "match", state = "Paused", reason = Problem.VERIFICATION.label)
+            val match = LocalMatch(job, asset)
+            d.put(asset)
+            d.put(track)
+            d.put(job)
+            d.put(ImportRow("first", "import", track.id, "list", 7))
+            d.put(ImportRow("repeat", "import", track.id, "list", 19))
+            d.status(job.id, "Canceled")
+            Assert.assertFalse(runBlocking { library.linkLocal(match) })
+            d.put(job)
+            val bytes = audio.readBytes()
+            audio.appendText("changed")
+            Assert.assertFalse(runBlocking { library.linkLocal(match) })
+            Assert.assertEquals(job, d.job(job.id))
+            audio.writeBytes(bytes)
+            Assert.assertTrue(runBlocking { library.linkLocal(match) })
+            Assert.assertFalse(runBlocking { library.linkLocal(match) })
+            Assert.assertEquals(asset.id, d.track(track.id)?.asset)
+            Assert.assertEquals("Completed", d.job(job.id)?.state)
+            Assert.assertEquals(listOf(7, 19), runBlocking { d.entries().first() }.map { it.position })
+            Assert.assertTrue(d.pending(track.id).isEmpty())
+        } finally {
+            if (previous == null) runBlocking { ctx.settings.edit { it.remove(folderKey) } }
+            memory.close()
+            audio.delete()
+        }
+    }
+
+    @Test fun recoverVerification() {
+        val memory = Room.inMemoryDatabaseBuilder(ctx, Store::class.java).build()
+        try {
+            val d = memory.catalog()
+            memory.runInTransaction {
+                repeat(1181) { i ->
+                    val done = i < 1076
+                    val song = Track(video = false, title = "Track $i", artist = "Test",
+                        asset = if (done) "file$i" else null)
+                    d.put(song)
+                    d.put(Transfer(root = "old", video = false, title = song.title, artist = song.artist,
+                        youtube = "match$i", target = song.id, batch = "spotify",
+                        state = if (done) "Completed" else "Paused",
+                        reason = if (done) "" else "YouTube requires sign-in or human verification. Automatic retries have stopped."))
+                }
+                for (state in listOf("Failed", "Canceled", "Paused")) {
+                    val song = Track(video = false, title = state, artist = "Test")
+                    d.put(song)
+                    d.put(Transfer(root = "old", video = false, title = state, artist = song.artist,
+                        youtube = null, target = song.id, batch = "spotify", state = state, reason = "Other"))
+                }
+            }
+            val before = runBlocking { d.jobs().first() }
+            Assert.assertEquals(105, d.recoverBatch("spotify", "current", Problem.VERIFICATION.label))
+            Assert.assertEquals(0, d.recoverBatch("spotify", "current", Problem.VERIFICATION.label))
+            val after = runBlocking { d.jobs().first() }
+            Assert.assertEquals(before.map {
+                if (it.needsVerification) it.copy(root = "current", state = "Queued", reason = "") else it
+            }.toSet(), after.toSet())
+            val first = requireNotNull(d.next())
+            d.status(first.id, "Running")
+            d.pauseAll(Problem.VERIFICATION.label)
+            d.pauseForVerification(Problem.VERIFICATION.label)
+            Assert.assertNull(d.next())
+            Assert.assertEquals(105, runBlocking { d.jobs().first() }.count { it.needsVerification })
+        } finally { memory.close() }
+    }
+
     @Test fun recoverMixedFolders() {
         val memory = Room.inMemoryDatabaseBuilder(ctx, Store::class.java).build()
         try {

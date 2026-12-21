@@ -564,11 +564,22 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                     setAlternatives = { enabled -> work { ctx.settings.edit { it[alternativeKey] = enabled } } },
                     setLargeImport = { enabled -> work { ctx.settings.edit { it[largeImportKey] = enabled } } },
                     setSlots = { n -> work { ctx.settings.edit { it[slotsKey] = n } } },
-                    control = { batch, resume -> work {
+                    control = { batch, resume, verification -> work {
                         if (resume && root != null) {
-                            if (dao.recoverBatch(batch, root) > 0) ctx.startTransfers()
+                            // Set pacing before making any work visible to the service.
+                            if (verification) ctx.settings.edit { it[largeImportKey] = true }
+                            val reason = if (verification) Problem.VERIFICATION.label else null
+                            if (dao.recoverBatch(batch, root, reason) > 0) ctx.startTransfers()
                             else withContext(Dispatchers.Main) { message("These songs are already saved or active.") }
                         } else if (!resume) dao.pauseBatch(batch)
+                    } },
+                    saved = saved, files = files,
+                    linkLocal = { matches -> work {
+                        busy = true
+                        try {
+                            val linked = matches.count { library.linkLocal(it) }
+                            withContext(Dispatchers.Main) { message("Linked $linked of ${matches.size} songs. Other songs stay paused.") }
+                        } finally { busy = false }
                     } },
                 retryFailed = { batch -> work {
                     if (root != null) {
@@ -724,7 +735,12 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
         documents = arrayListOf()
         work {
             val outcome = Imports.start(db, requireNotNull(root), data)
-            if (outcome.queued > 0) ctx.startTransfers()
+            if (outcome.queued > 0) {
+                if (outcome.queued >= LARGE_IMPORT_SIZE) ctx.settings.edit {
+                    it[largeImportKey] = defaultLargeMode(it[largeImportKey], outcome.queued)
+                }
+                ctx.startTransfers()
+            }
             else if (data.rows.any { it.albums != CsvAlbums.NONE }) withContext(Dispatchers.Main) {
                 if (outcome.albums > 0) {
                     if (page == 2) { albumFilter = ""; openLibrary("albums", false) }

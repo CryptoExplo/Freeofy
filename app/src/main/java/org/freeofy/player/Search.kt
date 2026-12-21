@@ -23,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
@@ -228,8 +229,38 @@ import java.io.File
 @Composable fun Downloads(dao: Catalog, root: String?, slots: Int, setSlots: (Int) -> Unit,
                           largeImport: Boolean, setLargeImport: (Boolean) -> Unit,
                           alternatives: Boolean, setAlternatives: (Boolean) -> Unit,
-                          control: (String, Boolean) -> Unit, retryFailed: (String?) -> Unit, change: (Transfer,String) -> Unit,
+                          control: (String, Boolean, Boolean) -> Unit,
+                          saved: List<Track>, files: Map<String, Asset>, linkLocal: (List<LocalMatch>) -> Unit,
+                          retryFailed: (String?) -> Unit, change: (Transfer,String) -> Unit,
                           manual: (Transfer) -> Unit) {
+    val context = LocalContext.current
+    var review by remember(root) { mutableStateOf<List<LocalMatch>?>(null) }
+    review?.let { matches ->
+        var selected by remember(matches) { mutableStateOf(matches.toSet()) }
+        AlertDialog(onDismissRequest = { review = null }, title = { Text("Review local songs") },
+            text = {
+                Column {
+                    Text("Check each recording. Freeofy will use the existing file for each selected song and keep its playlist entries.")
+                    LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                        items(matches, key = { it.job.id }) { match ->
+                            Row(Modifier.fillMaxWidth().toggleable(match in selected, role = Role.Checkbox) {
+                                selected = if (it) selected + match else selected - match
+                            }.padding(vertical = 8.dp)) {
+                                Checkbox(match in selected, null)
+                                Column(Modifier.padding(start = 8.dp)) {
+                                    Text("${match.job.title} · ${match.job.artist}")
+                                    Text(match.asset.path, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ review = null; linkLocal(selected.toList()) }, enabled = selected.isNotEmpty()) {
+                Text("Link selected (${selected.size})")
+            } },
+            dismissButton = { TextButton({ review = null }) { Text("Cancel") } })
+    }
     val jobs by remember(dao) { dao.jobs() }.collectAsStateWithLifecycle(emptyList())
     val ordered = remember(jobs) {
         jobs.sortedBy { when (it.state) {
@@ -289,25 +320,43 @@ import java.io.File
             val active = batch.count { it.state == "Running" }
             val paused = batch.count { it.state == "Paused" }
             val failed = batch.count { it.state == "Failed" }
+            val verification = batch.any { it.needsVerification }
             Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 Text("Import · ${batch.count { it.state == "Completed" }} of ${batch.size} saved · $active active", color = Accent)
                 val wait = batch.firstNotNullOfOrNull { waits[it.id] }
                 val reason = batch.firstOrNull { it.state == "Paused" && it.reason.isNotBlank() }?.reason
                 if (wait != null) Text(wait, color = Accent)
-                else if (active == 0 && reason != null) Text(reason, color = Muted)
+                else if (verification) {
+                    Text("YouTube requested verification. Your saved songs are safe. Freeofy can’t use your YouTube sign-in, and there’s no fixed wait time.", color = Muted)
+                    Text("Choose Resume slowly to turn on Large import mode. It tries one song at a time and stops if YouTube asks again.", color = Muted)
+                    TextButton({
+                        try {
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                "https://www.youtube.com/".toUri()))
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            android.widget.Toast.makeText(context, "Open youtube.com in your browser.", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }) { Text("Open YouTube") }
+                    if (root != null) {
+                        val matches = remember(batch, saved, files, root) { localMatches(batch, saved, files, root) }
+                        if (matches.isNotEmpty()) OutlinedButton({ review = matches }) {
+                            Text("Review local songs (${matches.size})")
+                        } else Text("Have the audio files? Add them to your library folder and rescan to match by title and artist.", color = Muted)
+                    }
+                } else if (active == 0 && reason != null) Text(reason, color = Muted)
                 val moved = batch.any { it.state in setOf("Paused", "Failed", "Queued") && it.root != root }
                 if (root == null) Text("Choose a library folder in Settings to continue.", color = Muted)
                 else if (moved) Text("Unfinished songs will use your current library folder.", color = Muted)
-                Text(batch.last().title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
+                if (!verification) Text(batch.last().title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val resumable = paused > 0 || (active == 0 && batch.any { it.state == "Queued" })
-                    if (root != null && resumable) Button({ control(id, true) }) {
-                        Text(if (failed > 0) "Resume and retry failed" else "Resume import")
+                    if (root != null && resumable) Button({ control(id, true, verification) }) {
+                        Text(if (verification) "Resume slowly" else if (failed > 0) "Resume and retry failed" else "Resume import")
                     }
                     if (root != null && !resumable && failed > 0 && batches.size > 1)
                         Button({ retryFailed(id) }) { Text("Retry failed ($failed)") }
                     if (active > 0 || batch.any { it.state == "Queued" })
-                        OutlinedButton({ control(id, false) }) { Text("Pause import") }
+                        OutlinedButton({ control(id, false, false) }) { Text("Pause import") }
                 }
             }
         }
@@ -323,7 +372,8 @@ import java.io.File
                     if (value <= 1) LinearProgressIndicator(Modifier.fillMaxWidth())
                     else LinearProgressIndicator({ value / 100f }, Modifier.fillMaxWidth())
                 } else Text("$kind · ${job.state}", color = Accent)
-                if (job.reason.isNotEmpty()) {
+                if (job.needsVerification && job.batch != null) Text("Waiting for YouTube verification", color = Muted)
+                else if (job.reason.isNotEmpty()) {
                     val reason = when (job.reason) {
                         "Could not save or verify the file. Check your library folder and free space." ->
                             "An earlier version could not save this file. Retry to check the cause."

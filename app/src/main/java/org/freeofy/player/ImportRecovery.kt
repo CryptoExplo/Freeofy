@@ -8,6 +8,15 @@ import java.util.concurrent.atomic.AtomicLong
 
 internal val importWaits = MutableStateFlow<Map<String, String>>(emptyMap())
 
+internal const val LARGE_IMPORT_SIZE = 100
+
+// The reason is persisted by older versions too. Keep it stable across upgrades.
+internal val Transfer.needsVerification: Boolean
+    get() = state == "Paused" && reason == Problem.VERIFICATION.label
+
+internal fun defaultLargeMode(preference: Boolean?, queued: Int) =
+    preference ?: (queued >= LARGE_IMPORT_SIZE)
+
 // Only large imports use this pacing. It spaces song starts without slowing
 // the media transfer itself. A run of successful saves gradually restores speed.
 internal class ImportPace {

@@ -8,6 +8,31 @@ import org.junit.Test
 import org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException
 
 class LargeImportTest {
+    @Test fun largeImportsDefaultToPacingUnlessTheUserChoseOtherwise() {
+        assertFalse(defaultLargeMode(null, 99))
+        assertTrue(defaultLargeMode(null, 100))
+        assertTrue(defaultLargeMode(null, 1181))
+        assertFalse(defaultLargeMode(false, 1181))
+        assertTrue(defaultLargeMode(true, 1))
+    }
+
+    @Test fun localReviewRequiresOneMatchingAudioFileInTheSelectedFolder() {
+        val job = Transfer(root = "old", title = "Song", artist = "Artist", batch = "import",
+            video = false, target = "track", youtube = "match", state = "Paused", reason = Problem.VERIFICATION.label)
+        val song = Track(title = "SONG ", artist = "artist", video = false, asset = "file")
+        val file = Asset("file", "current", "content://audio", "song.mp3", "digest", 12, 123, format = "mp3")
+        val other = file.copy(id = "other")
+        fun review(jobs: List<Transfer>, songs: List<Track>, assets: List<Asset> = listOf(file)) =
+            localMatches(jobs, songs, assets.associateBy { it.id }, "current")
+        val jobs = listOf(job, job.copy(state = "Completed"), job.copy(state = "Canceled"),
+            job.copy(reason = "Paused by you"), job.copy(provisional = "unfinished"), job.copy(batch = null))
+        assertEquals(listOf(LocalMatch(job, file)), review(jobs, listOf(song, song.copy(id = "same-file"))))
+        assertTrue(review(jobs, listOf(song, song.copy(asset = "other")), listOf(file, other)).isEmpty())
+        assertTrue(review(jobs, listOf(song.copy(video = true), song.copy(artist = "Cover"))).isEmpty())
+        assertTrue(review(jobs, listOf(song), listOf(file.copy(root = "old"))).isEmpty())
+        assertTrue(review(jobs, listOf(song), listOf(file.copy(present = false))).isEmpty())
+    }
+
     @Test fun paced1200WithManualPriority() = runBlocking {
         var time = 0L
         val policy = ImportRecovery({ time }) { time += it }

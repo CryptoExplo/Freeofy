@@ -61,6 +61,11 @@ The preview explains network and storage implications. One query uses each origi
 
 ## Recover an existing import
 
+If YouTube asks for verification, keep your installation and open **Downloads**. Don't submit the export again. You can use **Open YouTube** to check for a prompt. Freeofy makes anonymous requests and has no access to your YouTube login. Signing in elsewhere or waiting an hour does not guarantee access.
+
+* Choose **Resume slowly** when ready. This turns on **Large import mode** and retries just the songs paused for verification, one at a time. A new challenge stops the queue again. Saved songs, canceled items, separate failures and songs you paused yourself are left alone.
+* To finish without YouTube, put audio files you own in the selected library folder and use **Settings → Rescan folder**. In **Downloads**, choose **Review local songs**. Freeofy suggests a file only when the title and artist match and there is a single matching audio file. Check each path and uncheck any different recordings before choosing **Link selected**. Freeofy verifies the file against its library hash and keeps the imported track and playlist positions. The local and imported entries share one file.
+
 Check the selected folder, then open **Downloads**. A batch now includes its songs from earlier folder selections. **Resume and retry failed** in either mode sends paused and failed songs to the current folder, keeping completed files and playlist entries in place. Previous generic save errors are labeled as earlier attempts.
 
 After three consecutive unavailable or incompatible songs in either mode, imports wait two minutes and retry the current song once. Further streaks can extend the break to four and then eight minutes. A successful import resets the delay. Manual downloads skip these local breaks. The first two failed songs remain available for retry. YouTube limits and verification requests still apply.
@@ -69,7 +74,7 @@ Freeofy first tries the same video, including WebM Opus or Vorbis audio when ava
 
 ## Large import mode
 
-Turn on **Downloads → Large import mode** before starting an import, or switch it on for an existing queue. The setting stays on until you turn it off. Existing transfers can finish. For a paused batch, tap **Resume import** or **Resume and retry failed** once. If only failures remain, tap **Retry all failed**. Do not select your export again.
+When a music library import queues 100 or more new songs, Freeofy turns on **Downloads → Large import mode** by default unless you've switched it off. You can also turn it on for an existing queue. The setting stays on until you turn it off. Existing transfers can finish. For a normal pause, tap **Resume import** or **Resume and retry failed** once. If only failures remain, tap **Retry all failed**. Do not select your export again.
 
 Large mode starts one import song at a time. It normally waits two seconds between songs and takes a 30-second break after each group of 12. After temporary network or server errors it increases the gap and reduces the group size. Six successful saves lower the delay by one step. Timed server limits pause new downloads until the deadline. Repeated limits extend the wait and large imports resume automatically. The countdown appears on Downloads. YouTube verification, insufficient space and lost folder access still require attention. After an Android process interruption, reopen Freeofy to pick up unfinished imports. Intentional pauses stay paused.
 
@@ -105,6 +110,6 @@ Keep both apps open. Each desktop checks about every 45 seconds while idle. File
 
 The public app (`org.freeofy.player`) installs alongside the earlier test app (`org.freeofy.player.debug`). **Keep the old app installed** until you verify your library. Back up albums, playlists and favorites from the old app's Settings, choose the same library folder in the public app, then restore the JSON backup. Keep the media files separately. App-private data and active transfers do not move automatically.
 
-For developers updating the test installation, use a debug APK signed with the same development key. Build 18 keeps database version 3. Android 17 and newer request local network access when you start pairing. See the [verification report](../verification/REPORT.md).
+For developers updating the test installation, use a debug APK signed with the same development key. Build 19 keeps database version 3. Android 17 and newer request local network access when you start pairing. See the [verification report](../verification/REPORT.md).
 
 [Build from source](../README.md#android-command-line-build) · [Privacy](../PRIVACY.md) · [License](../LICENSE)

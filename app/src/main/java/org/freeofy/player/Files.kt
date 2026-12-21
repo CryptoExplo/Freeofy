@@ -341,6 +341,21 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
     // Only share bytes previously published for this exact video in this tree.
     internal fun reuseAudio(job: Transfer, videoId: String, track: Track, check: (Boolean) -> Unit): Boolean {
         val asset = dao.cachedAudio(job.root, videoId) ?: return false
+        return linkAsset(job.copy(youtube = videoId), track, asset, check)
+    }
+
+    internal suspend fun linkLocal(match: LocalMatch): Boolean {
+        val (job, asset) = match
+        if (ctx.settings.data.first()[folderKey] != asset.root) return false
+        val track = job.target?.let(dao::track) ?: return false
+        // Recheck the paused row in the commit transaction in case Resume or
+        // Cancel ran while the document provider was reading the file.
+        return linkAsset(job.copy(root = asset.root, youtube = null, reason = ""), track, asset,
+            check = {}, eligible = { dao.job(job.id) == job && job.needsVerification && dao.active(track.id) == 1 })
+    }
+
+    private fun linkAsset(job: Transfer, track: Track, asset: Asset, check: (Boolean) -> Unit,
+                          eligible: () -> Boolean = { true }): Boolean {
         val actual = try {
             resolver.openInputStream(asset.uri.toUri())?.digest { check(false) }
         } catch (e: Failure) { throw e }
@@ -350,9 +365,9 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
         return db.runInTransaction<Boolean> {
             check(true)
             val current = dao.track(track.id) ?: return@runInTransaction false
-            if (current.asset != null || dao.asset(asset.id) != asset) return@runInTransaction false
+            if (current.asset != null || dao.asset(asset.id) != asset || !eligible()) return@runInTransaction false
             dao.put(current.copy(asset = asset.id, art = current.art ?: dao.savedArt(asset.id)))
-            dao.put(job.copy(youtube = videoId, state = "Completed", progress = 100, provisional = null))
+            dao.put(job.copy(state = "Completed", progress = 100, provisional = null))
             finishRows(dao, current.id)
             true
         }

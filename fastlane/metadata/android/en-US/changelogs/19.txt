@@ -1,0 +1,1 @@
+Large music imports now default to one song at a time with breaks. If YouTube asks for verification, open Downloads and choose Resume slowly when ready. You can also review matching audio files in your library and link them to paused songs. Saved tracks and playlist positions stay in place.
