@@ -109,6 +109,7 @@ function transfers(win, library, refresh) {
     } catch (err) {
       if (blocked) return { blocked, error: 'Wi-Fi only is on. Connect to Wi-Fi or change Settings.' }
       if (controller.signal.aborted) return { error: 'Transfer canceled.' }
+      if (err.code === 'TOOLS_UNAVAILABLE') return { blocked: true, error: err.message }
       if (err.code === 'ENOSPC') return { error: 'Not enough disk space.' }
       if (err.code === 'EACCES' || err.code === 'EPERM') return { error: 'Check write access to the library folder.' }
       if (data.mode === 'phone') {

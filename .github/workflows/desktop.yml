@@ -52,6 +52,8 @@ jobs:
           if ((Get-Item $exe).VersionInfo.ProductName -ne 'Freeofy') { throw "Incorrect app name" }
           node test/check-icons.cjs $setup $exe
           if ($LASTEXITCODE) { exit 1 }
+          node test/check-tools.cjs (Join-Path (Split-Path $exe) 'resources')
+          if ($LASTEXITCODE) { exit 1 }
           $env:FREEOFY_TEST_APP = Join-Path (Split-Path $exe) 'resources/app/main.cjs'
           Expand-Archive ../.tools/electron-*-win32-x64.zip "$env:RUNNER_TEMP/runtime"
           $p = Start-Process "$env:RUNNER_TEMP/runtime/electron.exe" -ArgumentList 'test/smoke.cjs' -WindowStyle Hidden -Wait -PassThru
@@ -87,6 +89,8 @@ jobs:
       - name: Test the packaged Linux player
         run: |
           tar -xzf dist/Freeofy-Linux-x64.tar.gz -C "$RUNNER_TEMP"
+          node desktop/test/check-tools.cjs "$RUNNER_TEMP/Freeofy/resources"
+          node desktop/test/check-tools.cjs dist/squashfs-root/resources
           unzip -q .tools/electron-*-linux-x64.zip -d "$RUNNER_TEMP/runtime"
           cd "$RUNNER_TEMP/runtime"
           sudo chown root:root chrome-sandbox
@@ -124,7 +128,7 @@ jobs:
         run: |
           test "$GITHUB_REF_NAME" = "desktop-v$(node -p "require('./desktop/package.json').version")"
           cd dist
-          sha256sum Freeofy-Setup.exe >> Freeofy-Desktop-SHA256SUMS.txt
+          sha256sum Freeofy-Setup.exe Freeofy-Tool-Sources.zip >> Freeofy-Desktop-SHA256SUMS.txt
           sha256sum -c Freeofy-Desktop-SHA256SUMS.txt
           # The download buttons move to this release once its signed feed is on main.
           {
@@ -136,7 +140,11 @@ jobs:
             echo
             echo "Choose a library folder to enable **Search YouTube**, **Downloads** and **Phone sync**. The queue button is beside the playing track. Check **About Freeofy** for the installed version."
             echo
-            echo "YouTube audio and video downloads require yt-dlp and Deno or Node.js on PATH. For playlist and album imports use Android 0.1.15 or newer. Choose **Phone sync → Show QR code** and scan it from Android Settings. Already paired? Choose **Sync now**. See the desktop guide for setup."
+            echo "YouTube tools are included. Search sends your words or video link to YouTube. Saves go into Audio or Video in your library folder. Only save media you have permission to download."
+            echo
+            echo "For phone playlists and albums use Android 0.1.15 or newer. Choose **Phone sync → Show QR code** and scan it from Android Settings. Already paired? Choose **Sync now**."
+            echo
+            echo "The separate Freeofy-Tool-Sources.zip contains sources for the bundled yt-dlp and FFmpeg (LGPLv3) tools and FFmpeg build scripts. You do not need it to run Freeofy."
             echo
             echo "[Corresponding source](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA) · [Desktop guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/desktop/README.md)"
             echo
@@ -147,4 +155,4 @@ jobs:
           } > "$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --latest=false --title "Freeofy Desktop ${GITHUB_REF_NAME#desktop-v}" --notes-file "$RUNNER_TEMP/notes.md" \
-            Freeofy-Setup.exe Freeofy.AppImage Freeofy-Windows-x64.zip Freeofy-Linux-x64.tar.gz Freeofy-Desktop-SHA256SUMS.txt
+            Freeofy-Setup.exe Freeofy.AppImage Freeofy-Windows-x64.zip Freeofy-Linux-x64.tar.gz Freeofy-Tool-Sources.zip Freeofy-Desktop-SHA256SUMS.txt

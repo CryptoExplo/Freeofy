@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="306" viewBox="0 0 900 306" role="img" aria-labelledby="title desc">
   <title id="title">How Freeofy works on Linux</title>
-  <desc id="desc">Select a folder in Linux. Optional YouTube saves use yt-dlp with Deno or Node.js and can use ffmpeg to merge streams. Freeofy reads tags with music-metadata and plays files in Electron via Chromium.</desc>
+  <desc id="desc">Select a folder in Linux. YouTube saves use the included yt-dlp, Deno, FFmpeg and FFprobe. Freeofy reads tags with music-metadata and plays files in Electron via Chromium.</desc>
   <defs>
     <linearGradient id="background" x2=".85" y2=".5">
       <stop stop-color="#152541"/><stop offset="1" stop-color="#0c1019"/>
@@ -33,10 +33,10 @@
     <text x="94" y="123" font-size="23" font-weight="700">Choose a folder</text>
     <text x="94" y="149" font-size="19" fill="#bdcce1">Linux folder picker</text>
     <text x="94" y="212" font-size="23" font-weight="700">YouTube</text>
-    <text x="204" y="210" font-size="16" font-weight="600" fill="#87bfff" letter-spacing="1">OPTIONAL</text>
+    <text x="204" y="210" font-size="16" font-weight="600" fill="#87bfff" letter-spacing="1">BUILT IN</text>
     <g font-size="18" fill="#bdcce1">
-      <text x="94" y="240">yt-dlp + Deno or Node.js</text>
-      <text x="94" y="264">Optional merge · ffmpeg</text>
+      <text x="94" y="240">yt-dlp + Deno</text>
+      <text x="94" y="264">FFmpeg + FFprobe</text>
     </g>
 
     <!-- A record sleeve represents the indexed library. -->

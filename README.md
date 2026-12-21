@@ -1,6 +1,6 @@
 <h1 align="center"><img src="docs/freeofy.svg" width="100%" alt="Freeofy — Your music, on your terms."></h1>
 
-**Freeofy plays your music and videos offline.** It’s free and open source, with no account, ads or tracking.
+**Freeofy plays your music and videos offline.** Pick a folder, search YouTube or add your own files. Freeofy organizes them in your library. Free and open source, with no account or ads.
 
 [Get started](#how-freeofy-works) · [All features](#feature-guide) · [Phone sync](#pair-your-phone-with-windows-and-linux)
 
@@ -97,22 +97,31 @@ Select the title at the bottom to open **Now Playing**. **Queue** shows what pla
 
 ### Save from YouTube
 
-![Search for a video, choose Save audio to listen or Save video to watch, then find it in Library.](docs/guide/save.svg)
+![Search YouTube. Save audio puts the song in the Audio folder. Save video puts the video in the Video folder. Freeofy adds both to your library automatically.](docs/guide/save.svg)
 
-**Android** has this built in. On **Windows and Linux**, [install the YouTube tools](desktop/README.md#youtube-downloads) first. Playing your own files and syncing need no extra tools.
+**No extra installs.** YouTube search and saving come with Android and with Freeofy 0.6.0 or later on Windows and Linux.
 
-1. Open **Search** on Android or **Search YouTube** on a computer.
-2. Enter a name or paste a video link. Press **Search**. If Android shows a list, tap a result.
-3. Choose **Save audio** or **Save video**. Follow progress in **Downloads**.
+1. **Find it.** Open **Search** on Android or **Search YouTube** on a computer. Enter a name or paste a video link. Press **Search**.
+2. **Choose a result.** Pick **Save audio** to keep just the sound or **Save video** to watch it. Only save media you have permission to download.
+3. **Play offline.** Freeofy puts the file in **Audio** or **Video** inside the folder you chose and adds it to **Library** automatically.
 
-Only save music and videos you have permission to download.
+**What does YouTube see?** Searching your own library stays on your device. An online search sends your words or video ID to YouTube, which can see your IP address. Freeofy doesn’t need your YouTube login. [Privacy details](PRIVACY.md)
+
+<details>
+<summary>How Freeofy gets the sound and picture</summary>
+
+On **Windows and Linux**, [yt-dlp](https://github.com/yt-dlp/yt-dlp) looks up public results and downloads the recording you choose. Deno runs the JavaScript it needs. FFprobe checks media details and FFmpeg joins the picture and sound if they arrive separately. All four tools come with Freeofy.
+
+On **Android**, NewPipeExtractor finds results and streams. OkHttp downloads the data and Android combines the tracks when needed. Both apps contact YouTube directly. There’s no Freeofy search server or personal API key to set up.
+
+</details>
 
 <details>
 <summary>Whole albums, Wi-Fi only and retries</summary>
 
 - **Android** can receive a shared YouTube link. For a whole album, use **Search → Albums**, enter a name or paste a public playlist link, review the songs and tap **Download album**. Each video becomes one audio track, up to 500. A single long video stays one track.
-- **Android Downloads** lets you pause, cancel or retry a save. **Retry all failed** leaves completed songs alone.
-- **Windows and Linux** save one video at a time. You can cancel a save and keep listening. Install `yt-dlp` and either Deno or Node.js, then restart Freeofy. Optional FFmpeg combines separate video and sound.
+- **Downloads** shows progress on Android and lists finished saves on a computer. On Android you can pause, cancel or retry a save. **Retry all failed** leaves completed songs alone.
+- **Windows and Linux** save one video at a time. You can cancel a save and keep listening. [Desktop guide](desktop/README.md#youtube-downloads)
 - **Settings → Wi-Fi only for downloads** limits saves and imports. Searches and phone sync can still use other connections.
 
 </details>
@@ -127,7 +136,7 @@ Freeofy can rebuild playlists from **Spotify**, **Apple Music** or a **spreadshe
 2. In Freeofy, open **Settings → Migrate a music library**. Choose the file and check the preview.
 3. **Start import** sends missing titles and artists to YouTube and saves the first result as audio. Check that it’s the recording you wanted.
 
-The export stays on your device. Only import music you have permission to save. [Set up YouTube on a computer](desktop/README.md#youtube-downloads)
+The export stays on your device. Only import music you have permission to save.
 
 <details>
 <summary>Accepted files and album options</summary>
@@ -209,9 +218,9 @@ To restore, choose the copied folder in Freeofy, then **Settings → Restore JSO
 
 ![Android uses built-in NewPipeExtractor and OkHttp for YouTube, Room for the library and Media3 ExoPlayer for playback.](docs/flow-android.svg)
 
-![Windows uses yt-dlp with Deno or Node.js for YouTube, music-metadata for tags and Chromium for playback.](docs/flow-windows.svg)
+![Windows includes yt-dlp, Deno, FFmpeg and FFprobe for YouTube. It uses music-metadata for tags and Chromium for playback.](docs/flow-windows.svg)
 
-![Linux uses yt-dlp with Deno or Node.js for YouTube, music-metadata for tags and Chromium for playback.](docs/flow-linux.svg)
+![Linux includes yt-dlp, Deno, FFmpeg and FFprobe for YouTube. It uses music-metadata for tags and Chromium for playback.](docs/flow-linux.svg)
 
 For Wi-Fi checks, Windows uses PowerShell to identify the active network adapter. Linux reads routes from `/proc/net` and adapter information from `/sys/class/net`.
 

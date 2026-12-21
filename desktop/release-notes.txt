@@ -1,1 +1,1 @@
-Windows setup and shortcuts now use the blue Freeofy icon. Open Freeofy-Setup.exe once and Freeofy starts automatically. For future launches, choose Freeofy in the Start menu.
+YouTube search and saving now come with Freeofy for Windows and Linux. Choose a library folder, open Search YouTube, then pick Save audio or Save video. Freeofy files the result in your folder and adds it to your library. No extra installs needed.

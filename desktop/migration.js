@@ -279,7 +279,7 @@ async function runBatch() {
         recordAdded()
         state.downloads = [job.saved, ...(state.downloads || []).filter(id => id !== job.saved)]
         applyBatch()
-      } else if (result.blocked || /Install yt-dlp|disk space|write access/.test(result.error)) {
+      } else if (result.blocked || /disk space|write access/.test(result.error)) {
         batch.message = result.error
         break
       } else if (!pauseRequested) job.error = result.error

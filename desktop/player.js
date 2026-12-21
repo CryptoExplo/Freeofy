@@ -505,7 +505,7 @@ $('edit').onclick = () => editList(group)
 $('start').onclick = $('folder').onclick = () => openFolder(true)
 $('rescan').onclick = () => openFolder(false)
 $('about').onclick = async () => popup('Freeofy Desktop', el('p',
-  'Version ' + await freeofy.version() + ' · AGPL-3.0-only. YouTube requests use your installed yt-dlp. Optional phone sync shares media, favorites, playlists and albums over your local network. Source opens in your browser.'),
+  'Version ' + await freeofy.version() + ' · AGPL-3.0-only. Includes yt-dlp, Deno and FFmpeg with FFprobe (LGPLv3) for YouTube. Optional phone sync shares media, favorites, playlists and albums over your local network. Source opens in your browser.'),
   [['View source', freeofy.source], ['Read license', freeofy.license]])
 $('restore').onclick = async () => {
   if (busy) return notice('Wait for the current transfer to finish.')

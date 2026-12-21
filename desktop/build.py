@@ -11,6 +11,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 from urllib.request import urlopen
+from bundled_tools import PREFIX, executables, tool_files, verify_tools, write_sources
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -98,6 +99,9 @@ def contents(platform):
     for name, file in app_files():
         data = file.read_bytes().replace(b"\r\n", b"\n")
         yield "Freeofy/" + name, 0o644, len(data), io.BytesIO(data)
+    # Preserve binary bytes, including all helpers, their dependencies and notices.
+    for name, data in tool_files(platform):
+        yield PREFIX + name, 0o755 if name in executables(platform) else 0o644, len(data), io.BytesIO(data)
 
 
 def build(platform):
@@ -129,16 +133,19 @@ def verify(file):
             assert archive.testzip() is None
             names = archive.namelist()
             assert archive.read("Freeofy/Freeofy.exe")[:2] == b"MZ"
+            verify_tools(archive, "win32")
     else:
         with tarfile.open(file) as archive:
             names = archive.getnames()
             assert archive.getmember("Freeofy/Freeofy").mode == 0o755
             assert archive.extractfile("Freeofy/Freeofy").read(4) == b"\x7fELF"
+            verify_tools(archive, "linux")
     assert len(set(names)) == len(names)
     assert all("Freeofy/" + name in names for name, _ in app_files())
     assert {"Freeofy/LICENSE", "Freeofy/LICENSES.chromium.html"} <= set(names)
     assert all("/test/" not in name and not name.endswith((".asar", ".mp3", ".mp4", ".m4a",
-               ".webm", ".wav", ".csv", ".db", ".jks", ".pem", ".key", ".keystore")) for name in names)
+               ".webm", ".wav", ".csv", ".db", ".jks", ".pem", ".key", ".keystore")) for name in names
+               if name != PREFIX + "_internal/certifi/cacert.pem")  # Public trust roots from the pinned yt-dlp build.
 
 
 if __name__ == "__main__":
@@ -149,6 +156,7 @@ if __name__ == "__main__":
         print(runtime(args.runtime))
     else:
         DIST.mkdir(exist_ok=True)
+        write_sources(DIST / "Freeofy-Tool-Sources.zip")
         checksums = ""
         for platform in RUNTIMES:
             artifact = build(platform)

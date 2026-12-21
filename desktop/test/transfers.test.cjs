@@ -57,6 +57,48 @@ test('search, staged download, collision, interruption and unsafe destination', 
   assert.deepEqual(await fs.readdir(outside), [])
 })
 
+test('video saves prefer separate H.264 and AAC and land in Video', async t => {
+  const root = await temp(t)
+  const id = 'abcdefghijk'
+  const result = await youtube(root, { mode: 'video', query: 'https://youtu.be/' + id },
+    new AbortController().signal, null, async (args, dir) => {
+      assert.match(args[args.indexOf('-f') + 1], /avc\]\+ba\[ext=m4a\]\/b\[ext=mp4\]/)
+      await fs.writeFile(path.join(dir, 'media.mp4'), 'synthetic')
+      return [{ id, title: 'Example', ext: 'mp4' }]
+    })
+  assert.equal(result.saved, 'Video/Example - abcdefghijk.mp4')
+  assert.deepEqual(await fs.readdir(root), ['Video'])
+})
+
+test('bundled YouTube helpers resolve inside the app even when PATH points elsewhere', async t => {
+  const root = await temp(t)
+  const app = path.join(root, 'app')
+  const tools = path.join(root, 'tools')
+  await fs.mkdir(app)
+  await fs.mkdir(path.join(tools, 'bin'), { recursive: true })
+  for (const name of ['youtube.cjs', 'media-files.cjs']) {
+    await fs.copyFile(path.resolve(__dirname, '..', name), path.join(app, name))
+  }
+  const { toolCommand } = require(path.join(app, 'youtube.cjs'))
+  const file = name => path.join(tools, name + (process.platform === 'win32' ? '.exe' : ''))
+  const previous = process.env.PATH
+  t.after(() => { process.env.PATH = previous })
+  process.env.PATH = root
+  await fs.writeFile(path.join(root, path.basename(file('yt-dlp'))), '', { mode: 0o755 })
+  await assert.rejects(toolCommand(), { code: 'TOOLS_UNAVAILABLE' })
+  for (const name of ['yt-dlp', 'deno', 'bin/ffmpeg', 'bin/ffprobe']) {
+    await fs.writeFile(file(name), '', { mode: 0o755 })
+  }
+  const command = await toolCommand()
+  assert.equal(command.file, file('yt-dlp'))
+  assert.equal(command.args[command.args.indexOf('--js-runtimes') + 1], 'deno:' + file('deno'))
+  assert.equal(command.args[command.args.indexOf('--ffmpeg-location') + 1], path.join(tools, 'bin'))
+  for (const option of ['--ignore-config', '--no-plugin-dirs', '--no-remote-components', '--no-cache-dir',
+    '--no-js-runtimes', '--no-update']) assert.ok(command.args.includes(option))
+  await fs.unlink(file('bin/ffprobe'))
+  await assert.rejects(toolCommand(), { code: 'TOOLS_UNAVAILABLE' })
+})
+
 test('only private numeric IPv4 phone addresses are accepted', () => {
   for (const host of ['192.168.1.4', '10.0.2.15', '172.31.0.1']) assert.ok(privateAddress(host))
   for (const host of ['127.0.0.1', '192.168.300.1', 'host', '172.32.0.1', '1.1.1.1']) assert.ok(!privateAddress(host))

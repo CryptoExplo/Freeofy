@@ -42,16 +42,20 @@ Choose or rescan your library in Settings. **Back up albums, playlists and favor
 
 1. Choose a library and open **Settings → Migrate a music library**. Select up to 64 CSV, TSV, Spotify JSON or ZIP, or Apple Music/iTunes XML files. Limits are 16 MiB per file, 32 MiB total and 50,000 rows. Use UTF-8 or BOM-marked UTF-16. Spotify ZIPs can have up to 256 entries and 16 MiB of expanded data.
 2. Review samples and excluded files locally. For CSV or TSV, **Map columns** lets you choose title, artist, playlist, position and album. You can use the filename for a playlist when no playlist column is selected. **Create albums from this file** groups new songs by album and artist. **Also link matching saved songs** includes existing matches without editing them.
-3. **Start import** reuses prior imports or a unique title and artist match. For missing songs it searches YouTube by title and artist and saves the first result as audio. This requires the tools below. Only save authorized material and review your results. New songs without a playlist go to Favorites. Repeated playlist entries keep their positions.
+3. **Start import** reuses prior imports or a unique title and artist match. For missing songs it searches YouTube by title and artist and saves the first result as audio. Only save authorized material and review your results. New songs without a playlist go to Favorites. Repeated playlist entries keep their positions.
 4. Use **Downloads** to pause, resume after reopening, retry failures or dismiss remaining rows. Desktop runs one import at a time per folder and saves one song at a time. Pause an import to use phone sync or save a different video.
 
 ## YouTube downloads
 
-Choose a library folder to enable **Search YouTube**, **Downloads** and **Phone sync** in the left sidebar. The queue button is beside the current track at bottom left.
+**Everything needed for YouTube comes with Freeofy Desktop 0.6.0 and later**, including the portable downloads. Choose a library folder to get started.
 
-Install a current [official yt-dlp executable](https://github.com/yt-dlp/yt-dlp#installation) and [Deno or Node.js](https://github.com/yt-dlp/yt-dlp/wiki/EJS) on your PATH, then restart Freeofy. On Windows the executable is named `yt-dlp.exe`, on Linux `yt-dlp`. For a Python installation include yt-dlp-ejs. Optional FFmpeg enables merging higher resolution H.264 video and AAC audio. Without it, video needs a combined stream. These tools are installed separately. Local playback and phone sync work without them.
+1. Click **Search YouTube** on the left. Type a name and press **Search**, or paste a public YouTube video link.
+2. Choose **Save audio** to listen or **Save video** to watch. You can cancel while the file downloads.
+3. Open **Downloads** to see finished saves. Freeofy puts the file in **Audio** (M4A or WebM) or **Video** (MP4 or WebM) inside your folder and adds it to **Library** automatically. Playback can continue.
 
-Choose a library, open **Search YouTube** and enter keywords or paste an HTTPS video link. Choose **Save audio** (M4A or WebM) or **Save video** (MP4 or WebM). Only download material you have permission to save. Each save handles a single video, including links containing playlist parameters. Public availability and compatible formats vary. Freeofy shows progress and a Cancel button. Finished saves appear in **Downloads** and under Audio or Videos without stopping playback. Downloads tracks saves made in this version or newer for the current folder.
+The ordinary search box filters your current list on this computer. **Search YouTube** sends the words you submit or the video ID to YouTube using yt-dlp. Deno runs the included JavaScript tools. FFprobe reads media details and FFmpeg can join separate audio and video tracks. Freeofy does not use your browser login. YouTube and its media hosts see your IP address. [Privacy details](../PRIVACY.md#windows-and-linux)
+
+Only save media you have permission to download. Each save handles one video, even if its link includes a playlist. Some videos require verification or lack a compatible format. If a public video stops working, check **Settings → Updates**. Freeofy updates its tools with the app.
 
 ## Automatic phone sync
 
@@ -78,6 +82,12 @@ The app starts empty. Folder selection, favorites, playlists and imported metada
 
 Freeofy code is licensed under AGPL-3.0-only. See resources/app/LICENSE.txt in the archive and the matching source linked from each [release](https://github.com/CryptoExplo/Freeofy/releases).
 
+The YouTube tools run as separate programs in `resources/tools`. The release includes **Freeofy-Tool-Sources.zip** for developers with yt-dlp, yt-dlp-ejs, Mutagen, certifi, FFmpeg and its build scripts. See [bundled_tools.py](bundled_tools.py) for exact upstream URLs and SHA-256 values.
+
+- [yt-dlp 2026.12.12](https://github.com/yt-dlp/yt-dlp/tree/2026.12.12) uses the Unlicense. Its official PyInstaller bundles are GPL-3.0-or-later and include yt-dlp-ejs 0.9.0. See `yt-dlp-LICENSE.txt`, `COPYING.GPLv3` and `_internal/THIRD_PARTY_LICENSES.txt` for component notices.
+- [Deno 2.9.9](https://github.com/denoland/deno/tree/v2.9.9) is MIT licensed. See `Deno-LICENSE.txt`.
+- [FFmpeg and FFprobe](https://github.com/FFmpeg/FFmpeg/tree/b19b76de5528db185d0887a931957afbb16d3194) use the [9.1 LGPL shared builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45). See `FFmpeg-LICENSE.txt` and `COPYING.GPLv3`. The unmodified programs and replaceable shared libraries are separate from Electron. Build with the included FFmpeg-Builds scripts for `win64 lgpl-shared 9.1` or `linux64 lgpl-shared 9.1`. Run the bundled `bin/ffmpeg -buildconf` for the exact configuration.
+
 Migration uses csv-parse, yauzl and pend (MIT) and sax (Blue Oak Model License 1.0.0). Their licenses are included under resources/app/node_modules.
 
 The distribution uses Electron 45.8.2 (MIT). See LICENSE and LICENSES.chromium.html in the archive for Electron, Chromium, FFmpeg and other runtime notices. Runtime sources are at https://github.com/electron/electron/tree/v45.8.2 and https://releases.electronjs.org/release/v45.8.2 for component revisions. The QR generator is qrcode-generator 2.0.4 by Kazuhiko Arase (MIT). The music-metadata reader and its dependencies retain their MIT or BSD-3-Clause licenses under resources/app/node_modules. The lockfile records exact versions, upstream archives and integrity checks.
@@ -93,4 +103,6 @@ From desktop/ with Python 3.11+ and Node.js 24, run
 
 The last step uses electron-builder on Windows for the per-user NSIS installer and Linux for the AppImage. It packages the previously checked archive contents. Windows setup and the app share Freeofy.ico, a multi-size export of mark.svg. The build uses resedit to set the app icon and version details on a temporary copy of the verified runtime. The desktop release workflow runs both jobs. After verifying all public downloads, the release owner runs `tools/desktop-feed.ps1 -Directory <download-folder>` from the repository root and commits the signed desktop/updates.json with the README links. The private signing key stays outside the repository in the release owner's Windows account. Preserve that account's encrypted key and recovery credentials for future releases.
 
-The script verifies the official Electron archives, assembles both x64 packages in ../dist, checks their contents and writes Freeofy-Desktop-SHA256SUMS.txt. Python may be called python3 on Linux. For the launch test, extract the verified archive from ../.tools and run its electron executable with test/smoke.cjs as the argument from desktop/. The test uses an isolated profile and temporary generated audio. No test fixtures are packaged.
+The script verifies Electron, tool archives, notices and tool sources, assembles both x64 packages in ../dist, checks their contents and writes Freeofy-Desktop-SHA256SUMS.txt. The first build needs GitHub and PyPI. Tool downloads are cached by hash under ../.tools/desktop-deps. Python may be called python3 on Linux.
+
+Extract the portable archive for your system and run `node test/check-tools.cjs <path-to-Freeofy/resources>` from desktop/. It clears PATH for the test and merges generated audio and video offline. For the launch test, extract the verified Electron archive from ../.tools and run its electron executable with test/smoke.cjs as the argument from desktop/. Set FREEOFY_TEST_APP to the absolute path of the packaged resources/app/main.cjs. The test uses an isolated profile and temporary generated audio. No test fixtures are packaged.
