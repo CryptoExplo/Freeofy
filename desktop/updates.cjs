@@ -5,7 +5,9 @@ const crypto = require('node:crypto')
 const path = require('node:path')
 const { wifi } = require('./wifi.cjs')
 const { version } = require('./package.json')
-const assets = { win32: 'Freeofy-Setup.exe', linux: 'Freeofy.AppImage' }
+const assets = { win32: 'Freeofy-Setup.exe', linux: 'Freeofy.AppImage',
+  'darwin-arm64': 'Freeofy-macOS-arm64.dmg', 'darwin-x64': 'Freeofy-macOS-x64.dmg' }
+const target = process.platform === 'darwin' ? 'darwin-' + process.arch : process.platform
 const feedUrl = 'https://raw.githubusercontent.com/CryptoExplo/Freeofy/main/desktop/updates.json'
 const key = crypto.createPublicKey({ format: 'der', type: 'spki',
   key: Buffer.from('MCowBQYDK2VwAyEA3ubzd2Vn+fb71iYrlVYSJf2qSp4v9CuNXWiUBtUjGR0=', 'base64') })
@@ -45,7 +47,7 @@ async function check() {
     text += Buffer.from(bytes).toString('latin1')
     if (text.length > 16384) throw Error('Oversized feed')
   }
-  return readFeed(Buffer.from(text, 'latin1').toString(), process.platform)
+  return readFeed(Buffer.from(text, 'latin1').toString(), target)
 }
 
 async function download(release, file, guard, progress) {
@@ -87,7 +89,7 @@ function createUpdater(app, win, busy) {
   const windows = process.platform === 'win32'
   const image = process.env.APPIMAGE
   const folder = path.join(app.getPath('userData'), 'updates')
-  const file = path.join(folder, assets[process.platform] || 'unsupported')
+  const file = path.join(folder, assets[target] || 'unsupported')
   const distribution = app.isPackaged && require('node:fs').existsSync(path.join(process.resourcesPath, 'distribution'))
   const installed = distribution && (windows || process.platform === 'linux' && !!image)
   let release, ready = false, running = false, wifiOnly = false

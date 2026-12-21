@@ -153,4 +153,5 @@ def write_sources(target):
         for name, source in SOURCES.items():
             z.write(fetch(*source), name)
         z.write(Path(__file__).with_name("README.md"), "README.md")
+        z.write(Path(__file__).with_name("macos.py"), "macos.py")
         z.writestr("downloads.json", json.dumps(DOWNLOADS, indent=2))

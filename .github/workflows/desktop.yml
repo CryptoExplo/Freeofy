@@ -107,8 +107,46 @@ jobs:
             dist/Freeofy*
           compression-level: 0
           retention-days: 2
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and test the native architecture
+        working-directory: desktop
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          python3 macos.py
+          hdiutil verify ../dist/Freeofy-macOS-*.dmg
+          hdiutil attach -readonly -nobrowse ../dist/Freeofy-macOS-*.dmg
+          trap 'hdiutil detach /Volumes/Freeofy' EXIT
+          export FREEOFY_TEST_APP=/Volumes/Freeofy/Freeofy.app/Contents/Resources/app/main.cjs
+          runtime=$(python3 -c 'from macos import RUNTIME, ARCH; print(RUNTIME[ARCH])')
+          ditto -x -k "../.tools/desktop-deps/$runtime" "$RUNNER_TEMP/runtime"
+          "$RUNNER_TEMP/runtime/Electron.app/Contents/MacOS/Electron" "$PWD/test/smoke.cjs"
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        with:
+          name: mac-${{ matrix.runner }}
+          path: dist/Freeofy-macOS-*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
   publish:
-    needs: [windows, desktop]
+    needs: [windows, desktop, mac]
     if: startsWith(github.ref, 'refs/tags/desktop-v')
     runs-on: ubuntu-24.04
     permissions:
@@ -128,7 +166,7 @@ jobs:
         run: |
           test "$GITHUB_REF_NAME" = "desktop-v$(node -p "require('./desktop/package.json').version")"
           cd dist
-          sha256sum Freeofy-Setup.exe Freeofy-Tool-Sources.zip >> Freeofy-Desktop-SHA256SUMS.txt
+          sha256sum Freeofy-Setup.exe Freeofy-Tool-Sources.zip Freeofy-macOS-*.dmg >> Freeofy-Desktop-SHA256SUMS.txt
           sha256sum -c Freeofy-Desktop-SHA256SUMS.txt
           # The download buttons move to this release once its signed feed is on main.
           {
@@ -137,6 +175,8 @@ jobs:
             echo "On Windows 10 or 11, open **Freeofy-Setup.exe** from your browser’s downloads. No extraction needed."
             echo
             echo "On Linux, allow execution in the properties of **Freeofy.AppImage**. These x64 builds have no OS code signature."
+            echo
+            echo "On Mac, choose **Freeofy-macOS-arm64.dmg** for Apple silicon or **Freeofy-macOS-x64.dmg** for Intel. Drag Freeofy into Applications. These are ad-hoc signed and have no Apple notarization."
             echo
             echo "Choose a library folder to enable **Search YouTube**, **Downloads** and **Phone sync**. The queue button is beside the playing track. Check **About Freeofy** for the installed version."
             echo
@@ -155,4 +195,4 @@ jobs:
           } > "$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --latest=false --title "Freeofy Desktop ${GITHUB_REF_NAME#desktop-v}" --notes-file "$RUNNER_TEMP/notes.md" \
-            Freeofy-Setup.exe Freeofy.AppImage Freeofy-Windows-x64.zip Freeofy-Linux-x64.tar.gz Freeofy-Tool-Sources.zip Freeofy-Desktop-SHA256SUMS.txt
+            Freeofy-Setup.exe Freeofy.AppImage Freeofy-macOS-*.dmg Freeofy-Windows-x64.zip Freeofy-Linux-x64.tar.gz Freeofy-Tool-Sources.zip Freeofy-Desktop-SHA256SUMS.txt

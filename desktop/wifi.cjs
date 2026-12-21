@@ -21,8 +21,22 @@ function linuxRoutes(v4, v6) {
   ])
 }
 
+function macWifi(ports, routes) {
+  const wireless = ports.split(/\n\s*\n/).filter(s => /^Hardware Port: (Wi-Fi|AirPort)$/m.test(s))
+    .map(s => /^Device: (en\d+)$/m.exec(s)?.[1]).filter(Boolean)
+  const names = routes.flatMap(s => /^\s*interface: (\S+)$/m.exec(s)?.[1] || [])
+  return names.length > 0 && names.every(name => wireless.includes(name))
+}
+
 async function wifi() {
   try {
+    if (process.platform === 'darwin') {
+      const ports = await exec('/usr/sbin/networksetup', ['-listallhardwareports'], { timeout: 5000 })
+      const routes = await Promise.all(['-inet', '-inet6'].map(family =>
+        exec('/sbin/route', ['-n', 'get', family, 'default'], { timeout: 5000 })
+          .then(r => r.stdout, err => { if (err.code === 1) return ''; throw err })))
+      return macWifi(ports.stdout, routes)
+    }
     if (process.platform === 'win32') {
       const script = String.raw`
         $ErrorActionPreference = 'Stop'
@@ -57,4 +71,4 @@ async function wifi() {
   } catch { return false }
 }
 
-module.exports = { wifi, linuxRoutes }
+module.exports = { wifi, linuxRoutes, macWifi }
