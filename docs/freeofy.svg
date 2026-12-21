@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="276" viewBox="0 0 1000 276" role="img" aria-labelledby="title desc">
+  <title id="title">Freeofy — Your music, on your terms.</title>
+  <desc id="desc">The blue Freeofy logo, playback controls and a vinyl record from the desktop welcome screen.</desc>
+  <defs>
+    <clipPath id="panel"><rect width="1000" height="276" rx="25"/></clipPath>
+    <linearGradient id="blue" x2="1" y2=".4">
+      <stop stop-color="#0c1529"/>
+      <stop offset=".52" stop-color="#123b7e"/>
+      <stop offset="1" stop-color="#187bff"/>
+    </linearGradient>
+    <radialGradient id="light" cx=".74" cy="0" r=".62">
+      <stop stop-color="#91d1ff"/>
+      <stop offset=".48" stop-color="#348cff" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#187bff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="shadow">
+      <stop offset=".68" stop-color="#050922" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#050922" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="groove" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="4" spreadMethod="repeat">
+      <stop stop-color="#92b9ff" stop-opacity=".26"/>
+      <stop offset=".36" stop-color="#00061b" stop-opacity=".44"/>
+      <stop offset="1" stop-color="#09162c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sheen" x2="1" y2="0">
+      <stop stop-color="#0a1124"/>
+      <stop offset=".23" stop-color="#0a1124"/>
+      <stop offset=".4" stop-color="#233a65"/>
+      <stop offset=".54" stop-color="#5779ae"/>
+      <stop offset=".63" stop-color="#304773"/>
+      <stop offset=".8" stop-color="#0a1124"/>
+      <stop offset="1" stop-color="#0a1124"/>
+    </linearGradient>
+    <linearGradient id="label" x2=".8" y2="1">
+      <stop stop-color="#91d9ff"/>
+      <stop offset=".44" stop-color="#288eff"/>
+      <stop offset="1" stop-color="#0649ce"/>
+    </linearGradient>
+    <linearGradient id="wave">
+      <stop stop-color="#68adff"/>
+      <stop offset=".53" stop-color="#68adff"/>
+      <stop offset=".53" stop-color="#bad8ff" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#bad8ff" stop-opacity=".35"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#panel)">
+    <path fill="url(#blue)" d="M0 0h1000v276H0z"/>
+    <path fill="url(#light)" d="M0 0h1000v276H0z"/>
+    <circle cx="807" cy="174" r="300" fill="url(#shadow)"/>
+    <g transform="translate(828 151) rotate(39)">
+      <circle r="239" fill="#080d1a" stroke="#6b97d2" stroke-width="2"/>
+      <circle r="234" fill="#0a1124" stroke="#202f50" stroke-width="2"/>
+      <circle r="230" fill="url(#sheen)"/>
+      <circle r="230" fill="url(#groove)"/>
+      <g fill="none" stroke="#050919" stroke-width="5" opacity=".65">
+        <circle r="202"/><circle r="162"/><circle r="134"/><circle r="103"/>
+      </g>
+      <circle r="88" fill="#080d1a" stroke="#3a4c70"/>
+      <circle r="78" fill="url(#label)"/>
+      <circle r="70" fill="none" stroke="#c5e7ff" stroke-width="2" stroke-dasharray="2 4" opacity=".7"/>
+      <circle r="56" fill="none" stroke="#c5e7ff" opacity=".7"/>
+      <circle r="29" fill="#126aec" stroke="#104fac"/>
+      <circle r="8" fill="#080e1d" stroke="#80ccff" stroke-width="2"/>
+    </g>
+    <g transform="translate(48 42) scale(1.5)">
+      <rect width="48" height="48" rx="13" fill="#187bff"/>
+      <path fill="white" d="M12,14Q12,11 15,11H36L32,17H19V21H30L26,27H19V35L12,39Z"/>
+    </g>
+    <g font-family="Segoe UI,Arial,sans-serif" fill="#f5f8ff">
+      <text x="138" y="103" font-size="74" letter-spacing="-3.5" font-weight="700">Freeofy</text>
+      <text x="48" y="164" font-size="32" letter-spacing="-.8">Your music, on your terms.</text>
+    </g>
+    <g transform="translate(48 219)" fill="#f5f8ff">
+      <path d="M0 -9h3v18H0zM19 -9 5 0l14 9zM108 -9h3v18h-3zM92 -9l14 9-14 9z"/>
+      <circle cx="55" r="23"/>
+      <path fill="#111b2d" d="M49 -11 66 0 49 11Z"/>
+      <path stroke="url(#wave)" stroke-width="4.5" stroke-linecap="round" d="M142 -2v4m8 -9v14m8 -19v24m8 -17v10m8 -14v18m8 -26v34m8 -40v46m8 -37v28m8 -22v16m8 -19v22m8 -16v10m8 -7v4m8 -9v14m8 -19v24m8 -28v32m8 -24v16m8 -14v12m8 -21v30m8 -36v42m8 -48v54m8 -45v36m8 -29v22m8 -15v8m8 -13v18m8 -22v26m8 -19v12m8 -16v20m8 -27v34m8 -28v22m8 -16v10m8 -8v6m8 -11v16m8 -22v28m8 -33v38m8 -42v46m8 -38v30m8 -24v18m8 -14v10m8 -14v18m8 -15v12m8 -8v4"/>
+    </g>
+  </g>
+</svg>

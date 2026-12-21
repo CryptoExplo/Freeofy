@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="306" viewBox="0 0 900 306" role="img" aria-labelledby="title desc">
+  <title id="title">How Freeofy works on Windows</title>
+  <desc id="desc">Select a folder in Windows. Optional YouTube saves use yt-dlp.exe with Deno or Node.js and can use ffmpeg.exe to merge streams. Freeofy reads tags with music-metadata and plays files in Electron via Chromium.</desc>
+  <defs>
+    <linearGradient id="background" x2=".85" y2=".5">
+      <stop stop-color="#152541"/><stop offset="1" stop-color="#0c1019"/>
+    </linearGradient>
+    <linearGradient id="artwork" x2=".55" y2="1">
+      <stop stop-color="#4933b8"/><stop offset="1" stop-color="#ff9eaf"/>
+    </linearGradient>
+    <clipPath id="cover"><rect x="-54" y="-44" width="88" height="88" rx="11"/></clipPath>
+  </defs>
+  <rect width="900" height="306" rx="24" fill="url(#background)"/>
+  <g font-family="Segoe UI,Arial,sans-serif" fill="#f5f8ff">
+    <g transform="translate(27 20)" fill="#68adff"><path d="M1 1h14v14H1zM18 1h14v14H18zM1 18h14v14H1zM18 18h14v14H18z"/></g>
+    <text x="72" y="47" font-size="32" font-weight="700" letter-spacing="-1">Windows</text>
+    <text x="872" y="44" font-size="20" text-anchor="end" fill="#b8c9e3">Freeofy-Setup.exe</text>
+    <path d="M28 68H872" stroke="#ffffff" stroke-opacity=".12"/>
+
+    <!-- Both sources lead to the same local library. -->
+    <g fill="none" stroke="#68adff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M374 127h22q16 0 16 16v39h35m-10 -10 10 10-10 10"/>
+      <path stroke-dasharray="5 7" d="M374 232h22q16 0 16 -16v-34"/>
+      <path d="M643 182h45m-10 -10 10 10-10 10"/>
+    </g>
+    <circle cx="412" cy="182" r="5" fill="#68adff"/>
+    <rect x="26" y="86" width="348" height="82" rx="15" fill="#1b2c46" stroke="#344b6b"/>
+    <rect x="26" y="182" width="348" height="100" rx="15" fill="#141f32" stroke="#344b6b"/>
+    <g fill="none" stroke="#79b7ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+      <path transform="translate(44 109) scale(1.45)" d="M2 5h8l2 3h10v12H2z"/>
+      <path transform="translate(44 214) scale(1.45)" d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>
+    </g>
+    <text x="94" y="123" font-size="23" font-weight="700">Choose a folder</text>
+    <text x="94" y="149" font-size="19" fill="#bdcce1">Windows folder picker</text>
+    <text x="94" y="212" font-size="23" font-weight="700">YouTube</text>
+    <text x="204" y="210" font-size="16" font-weight="600" fill="#87bfff" letter-spacing="1">OPTIONAL</text>
+    <g font-size="18" fill="#bdcce1">
+      <text x="94" y="240">yt-dlp.exe + Deno or Node.js</text>
+      <text x="94" y="264">Optional merge · ffmpeg.exe</text>
+    </g>
+
+    <!-- A record sleeve represents the indexed library. -->
+    <g transform="translate(544 150)">
+      <circle cx="18" r="42" fill="#070b13" stroke="#3c4b64"/>
+      <g fill="none" stroke="#27354c" stroke-width="2">
+        <circle cx="18" r="35"/><circle cx="18" r="29"/><circle cx="18" r="23"/>
+      </g>
+      <circle cx="18" r="18" fill="#187bff"/>
+      <g clip-path="url(#cover)">
+        <rect x="-54" y="-44" width="88" height="88" fill="url(#artwork)"/>
+        <circle cx="8" cy="-15" r="13" fill="#fff" fill-opacity=".92"/>
+        <path d="M-54 5Q-40 -13 -12 5T34 1V44H-54Z" fill="#183263" fill-opacity=".65"/>
+        <path d="M-54 24Q-35 7-12 18T34 11V44H-54Z" fill="#0a1936"/>
+        <path d="M-54 34Q-20 43 4 28T34 21V44H-54Z" fill="#122953"/>
+      </g>
+    </g>
+    <g transform="translate(787 150)">
+      <circle r="49" fill="#187bff" fill-opacity=".12"/>
+      <circle r="39" fill="#f5f8ff"/>
+      <path d="M-10 -17 17 0-10 17Z" fill="#111b2d"/>
+      <path d="M-76 -4v8m8 -16v24m8 -20v16M60 -8v16m8 -20v24m8 -16v8" stroke="#68adff" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g text-anchor="middle" font-size="24" font-weight="700">
+      <text x="544" y="234">Your library</text>
+      <text x="787" y="234">Play offline</text>
+    </g>
+    <g text-anchor="middle" font-size="19" fill="#bdcce1">
+      <text x="544" y="262">music-metadata</text>
+      <text x="787" y="262">Electron · Chromium</text>
+    </g>
+  </g>
+</svg>
