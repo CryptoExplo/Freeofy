@@ -266,20 +266,30 @@ internal class PhoneSync(private val ctx: Context, private val root: String,
                     // Several logical songs can use the same physical asset.
                     val byTrack = tracks.mapNotNull { t -> hashes[t.asset]?.let { t.id to it } }.toMap()
                     val available = tracks.filter { it.id in byTrack }
+                    val shared = byTrack.values.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
                     val memberships = dao.entries().first().groupBy { it.playlist }
                     val lists = JSONArray()
                     val albums = JSONArray()
-                    fun append(target: JSONArray, id: String, name: String, members: List<String>) {
+                    fun append(target: JSONArray, id: String, name: String, members: List<String>, album: Album? = null) {
                         val matched = members.mapNotNull { byTrack[it] }
-                        if (matched.isNotEmpty()) target.put(JSONObject().put("id", id)
-                            .put("name", name.take(2048)).put("tracks", JSONArray(matched)))
+                        if (matched.isEmpty()) return
+                        val group = JSONObject().put("id", id).put("name", name.take(2048)).put("tracks", JSONArray(matched))
+                        if (album != null && matched.any { it in shared }) {
+                            val labels = JSONObject()
+                            album.tracks.forEachIndexed { i, song ->
+                                if (matched[i] in shared) labels.put(i.toString(), JSONObject()
+                                    .put("title", song.name.take(256)).put("artist", song.by.take(256)))
+                            }
+                            group.put("labels", labels)
+                        }
+                        target.put(group)
                     }
                     for (list in dao.lists().first()) {
                         append(lists, list.id, list.title, memberships[list.id].orEmpty().map { it.track })
                     }
                     for (album in libraryAlbums(available, dao.customAlbums().first(), dao.albumEntries().first())) {
                         val name = listOf(album.title, album.artist).filter { it.isNotBlank() }.joinToString(" · ")
-                        append(albums, album.id, name, album.tracks.map { it.id })
+                        append(albums, album.id, name, album.tracks.map { it.id }, album)
                     }
                     output.send(JSONObject().put("playlists", lists).put("albums", albums))
                     continue

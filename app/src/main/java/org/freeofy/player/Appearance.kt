@@ -41,7 +41,7 @@ enum class Setting(val label: String, val values: List<String> = listOf("Off","O
     Start("Initial library tab", listOf("Audio","Video")),
     Labels("Tab labels", default = 1),
     Mini("Mini-player", listOf("Compact","Expanded")),
-    MiniArt("Mini-player artwork", default = 1), Previous("Previous button"),
+    MiniArt("Mini-player artwork", default = 1), Previous("Previous button", default = 1),
     Next("Next button", default = 1), Progress("Progress bar", default = 1),
     PlayerArt("Cover size", listOf("Small","Medium","Large"), 2),
     RoundPlayer("Audio cover", listOf("Square","Circle")),

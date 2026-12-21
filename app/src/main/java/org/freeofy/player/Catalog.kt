@@ -67,6 +67,8 @@ data class AlbumPosition(val album: String, val position: Int)
     @Query("SELECT * FROM Asset") fun assets(): Flow<List<Asset>>
     @Query("SELECT * FROM Playlist ORDER BY title") fun lists(): Flow<List<Playlist>>
     @Query("SELECT * FROM CustomAlbum") fun customAlbums(): Flow<List<CustomAlbum>>
+    @Query("SELECT * FROM CustomAlbum") fun storedAlbums(): List<CustomAlbum>
+    @Query("SELECT * FROM AlbumEntry ORDER BY rowid") fun originalEntries(): List<AlbumEntry>
     @Insert(onConflict = OnConflictStrategy.IGNORE) fun insertAlbums(albums: List<CustomAlbum>)
     @Query("SELECT album, MAX(position) AS position FROM AlbumEntry GROUP BY album") fun albumPositions(): List<AlbumPosition>
     @Query("SELECT * FROM AlbumEntry ORDER BY position, rowid") fun albumEntries(): Flow<List<AlbumEntry>>

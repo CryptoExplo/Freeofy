@@ -161,7 +161,7 @@ import androidx.media3.ui.PlayerView
                     Control("Shuffle", if (shuffle) "Shuffle on" else "Shuffle off", if (shuffle) Accent else text) {
                         player.shuffleModeEnabled = !shuffle
                     }
-                    Control("Previous",side = 34.dp) { player.seekToPrevious() }
+                    Control("Previous",side = 34.dp) { player.seekToPreviousMediaItem() }
                     PlayButton(playing, true, toggle)
                     Control("Next",side = 34.dp) { player.seekToNextMediaItem() }
                     Control(if (repeat == Player.REPEAT_MODE_ONE) "Repeat one" else "Repeat",

@@ -1,0 +1,1 @@
+Previous is visible in the mini-player and skips directly to the previous song. CSV albums use disc and track numbers, then source playlist positions. Freeofy repairs existing imports when it can recover the order. Sync now keeps distinct album titles for songs sharing a recording.

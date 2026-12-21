@@ -5,6 +5,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AlbumTest {
+    @Test fun albumUsesItsOwnPositionsEvenWhenSongsFirstAppearInOtherPlaylists() {
+        val csv = "Title,Artist,Album,Playlist,Position\n" +
+            "Third,Band,Record,Mix,1\nSecond,Band,Record,Full,2\nFirst,Band,Record,Full,1\nThird,Band,Record,Full,3"
+        val songs = csvReview("songs.csv", csv.byteInputStream()).preview.rows
+            .groupBy { it.title }.values.flatten().map { it.title to it }
+        assertEquals(listOf("First", "Second", "Third"), csvAlbumOrder(songs))
+        val numbered = songs.map { (id, row) -> id to row.copy(trackNumber = if (id == "Third") 1 else null) }
+        assertEquals(listOf("Third", "First", "Second"), csvAlbumOrder(numbered))
+    }
+
+    @Test fun repairUsesStoredImportPositionsAndSkipsManualMovesAndAmbiguousLists() {
+        val album = CustomAlbum(albumId("csv-album", "Record", "Band"), "Record", "Band")
+        val original = listOf("c", "a", "b").mapIndexed { i, id -> AlbumEntry(album.id, id, i) }
+        val rows = original.map { ImportRow(uuid(), "batch", it.track, "list", "abc".indexOf(it.track)) }
+        fun repair(entries: List<AlbumEntry>, imports: List<ImportRow> = rows) =
+            repairedAlbumEntries(listOf(album), entries, emptyList(), imports)
+        val fixed = repair(original)
+        assertEquals(listOf("a", "b", "c"), fixed.map { it.track })
+        assertTrue(repair(original.map { it.copy(position = 2 - it.position) }).isEmpty())
+        assertTrue(repair(original, rows.dropLast(1)).isEmpty())
+        assertTrue(repair(original, rows + rows.map { it.copy(playlist = "other", position = 2 - it.position) }).isEmpty())
+        assertTrue(repair(fixed).isEmpty())
+    }
+
     private val first = Track(video = false, title = "Z", artist = "TOOL", album = "Lateralus", asset = "tone")
     private val second = first.copy(id = uuid(), title = "A", artist = "Tool; Guest", album = " lateralus ")
     private val other = second.copy(id = uuid(), artist = "Other")

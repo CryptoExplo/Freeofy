@@ -1,4 +1,13 @@
-# Freeofy 0.1.18 for Android
+# Freeofy 0.1.19 for Android
+
+Build 21 shows Previous in the mini-player, uses playlist positions in CSV albums and checks saved import history for recoverable order. Album sync distinguishes titles when multiple songs share one recording.
+
+- Clean debug, instrumentation and release builds passed. The unit suite passed 62 tests and skipped four optional live tests. Lint found zero errors and five existing warnings. No physical phone was used.
+- Synthetic tests cover an earlier mix overlapping a full album, numbered tracks, incomplete and conflicting lists, and preserving manual moves. Verified the release dependency graph, 377 vendored source files, packaged assets, licenses and alignment.
+- The public 0.1.18 and signed 0.1.19 APKs share package ID `org.freeofy.player`, permissions and certificate SHA-256 `c892bba1cb067a81725f51890b44dcba4c0365c6b803669820a2296dc705433b`.
+- Signed APK SHA-256 is `937dbb79530f0a06a8648f55a9442d7bac40357f3ec962a267eea0c27a3b6361`.
+
+## Freeofy 0.1.18 for Android
 
 Build 20 adds optional song cover transfers for Desktop 0.6.1. The package remains `org.freeofy.player` with the same permissions.
 

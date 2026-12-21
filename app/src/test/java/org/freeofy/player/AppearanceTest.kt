@@ -20,6 +20,7 @@ class AppearanceTest {
         assertEquals(0, a[Setting.Start])
         assertEquals(0, a[Setting.Layout])
         assertTrue(a.on(Setting.Next))
+        assertTrue(a.on(Setting.Previous))
         assertFalse(a.on(Setting.Queue))
         assertTrue(a.on(Setting.Progress))
         assertEquals(2, a[Setting.PlayerArt])

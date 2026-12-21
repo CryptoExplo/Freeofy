@@ -98,6 +98,7 @@ Select the title at the bottom to open **Now Playing**. **Queue** shows what pla
 - **Android** lets you open a playlist, tap **+** to add several tracks or **Edit** to change their order. **Edit → M3U8** saves a playlist for other players. Save it in your library folder.
 - **Android song details** live under the three dots. Change the title or artist, **Choose artwork** or **Add to album**. Use **Save edits** for title and artist changes.
 - **Android albums** can also come from YouTube or a playlist import. Edit custom and imported CSV albums to rename, reorder or remove songs. In a YouTube album, you can rearrange songs you added yourself. [Album guide](docs/android.md#albums)
+- **Imported album order** follows disc and track numbers, then source playlist positions or file order. Update Android and desktop, then choose **Phone sync → Sync now** on the computer to refresh song titles and album order.
 
 </details>
 
@@ -258,7 +259,7 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.18, code 20. The public APK is signed separately. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.19, code 21. The public APK is signed separately. No signing key is part of the source tree for distribution.
 
 </details>
 

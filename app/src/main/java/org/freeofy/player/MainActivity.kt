@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
 fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences) {
     val db = remember { Store.get(ctx) }
     val dao = remember { db.catalog() }
+    LaunchedEffect(db) { withContext(Dispatchers.IO) { db.repairCsvAlbums(ctx.applicationContext) } }
     val library = remember { Library(ctx) }
     val scope = rememberCoroutineScope()
     val look = LocalLook.current
@@ -324,7 +325,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
         val queue = pool.mapIndexedNotNull { i, t -> files[t.asset]?.takeIf { it.present }?.let { i to t.media(it) } }
         if (player == null) { message("Player is starting"); return }
         queueSource = if (pool === visible) librarySource else null
-        if (shuffle != null) player.shuffleModeEnabled = shuffle
+        if (shuffle != null || albumDetail) player.shuffleModeEnabled = shuffle == true
         player.setMediaItems(queue.map { it.second }, queue.indexOfFirst { it.first == index }, 0)
         player.prepare()
         player.play()
@@ -372,7 +373,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                 Box(Modifier.padding(horizontal = 8.dp)) {
                     MiniPlayer(active, playing, elapsed.toFloat() /
                         (player?.duration?.takeIf { it > 0 } ?: files[active.asset]?.duration ?: 1L).coerceAtLeast(1L),
-                        { now = true }, ::toggle, { player?.seekToPrevious() }, { player?.seekToNextMediaItem() })
+                        { now = true }, ::toggle, { player?.seekToPreviousMediaItem() }, { player?.seekToNextMediaItem() })
                 }
             }
             if (!playerOpen) Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
