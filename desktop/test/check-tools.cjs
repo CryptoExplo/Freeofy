@@ -19,7 +19,8 @@ async function check(resources) {
   try {
     const run = (program, params) => exec(program, params, { cwd, env, windowsHide: true, timeout: 60000 })
     await run(exe('ffmpeg'), ['-f', 'lavfi', '-i', 'color=size=64x64:duration=1',
-      '-c:v', 'mpeg4', 'image.mp4', '-f', 'lavfi', '-i', 'anullsrc=duration=1', '-c:a', 'aac', 'sound.m4a'])
+      '-f', 'lavfi', '-i', 'anullsrc=duration=1',
+      '-map', '0:v', '-c:v', 'mpeg4', 'image.mp4', '-map', '1:a', '-c:a', 'aac', 'sound.m4a'])
     const source = name => pathToFileURL(path.join(cwd, name)).href
     await fs.writeFile(path.join(cwd, 'local.json'), JSON.stringify({
       id: 'abcdefghijk', title: 'Offline', extractor: 'generic', extractor_key: 'Generic',
