@@ -46,7 +46,7 @@ def tools(work, target):
         "--disable-x86asm", "--disable-network", "--disable-everything", "--disable-ffplay",
         "--enable-protocol=file,pipe", "--enable-indev=lavfi",
         "--enable-filter=color,anullsrc,format,aformat,aresample,scale,null,anull,trim,atrim",
-        "--enable-decoder=wrapped_avframe,rawvideo,aac,opus,h264,vp9,av1,mp3,flac",
+        "--enable-decoder=wrapped_avframe,rawvideo,pcm_u8,mpeg4,aac,opus,h264,vp9,av1,mp3,flac",
         "--enable-encoder=mpeg4,aac", "--enable-parser=aac,h264,vp9,av1,opus,mpegaudio",
         "--enable-muxer=mov,mp4,ipod,matroska,webm,adts,null",
         "--enable-demuxer=mov,matroska,aac,mp3,ogg,flac,mpegts",
