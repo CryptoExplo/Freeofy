@@ -21,7 +21,7 @@ const sections = {
   },
   'Navigation & mini-player': {
     labels: ['Tab labels', true], mini: ['Mini-player', ['Compact', 'Expanded']],
-    miniArt: ['Mini-player artwork', true], previous: ['Previous button', false],
+    miniArt: ['Mini-player artwork', true], previous: ['Previous button', true],
     next: ['Next button', true], progress: ['Progress bar', true]
   },
   'Now Playing & Search': {
@@ -52,7 +52,12 @@ function appearance(values = {}) {
   return prefs
 }
 let look = appearance()
-try { look = appearance(JSON.parse(localStorage.getItem('appearance'))) } catch { /* Use defaults. */ }
+try {
+  const saved = JSON.parse(localStorage.getItem('appearance'))
+  look = appearance(saved)
+  // Earlier versions saved the hidden default whenever any preference changed.
+  if (!saved?.previousConfigured) look.previous = true
+} catch { /* Use defaults. */ }
 
 function luminance(rgb) {
   const linear = rgb.map(c => c <= 10 ? c / 3294.6 : ((c / 255 + .055) / 1.055) ** 2.4)
@@ -91,7 +96,7 @@ function applyLook() {
 systemDark.onchange = applyLook
 function changeLook(values, focus) {
   look = appearance(values)
-  try { localStorage.setItem('appearance', JSON.stringify(look)) }
+  try { localStorage.setItem('appearance', JSON.stringify({ ...look, previousConfigured: true })) }
   catch { notice('Storage full. Appearance will last only for this session.') }
   applyLook()
   drawSettings()

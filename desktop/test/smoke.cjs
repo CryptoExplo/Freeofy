@@ -52,6 +52,12 @@ app.on('browser-window-created', (_, window) => {
     if (event.level === 'error') console.error(event.message)
   })
   const run = script => page.executeJavaScript(script, true)
+  function reload() {
+    return new Promise(resolve => {
+      page.once('did-finish-load', resolve)
+      page.reload()
+    })
+  }
   async function capture(name) {
     if (!process.env.FREEOFY_TEST_SCREEN) return
     await delay(350)
@@ -67,6 +73,10 @@ app.on('browser-window-created', (_, window) => {
   page.once('did-finish-load', async () => {
     try {
       await waitFor('!busy && !welcome.hidden')
+      assert.ok(await run('!$("prev").hidden && !$("next").hidden'))
+      await run('localStorage.setItem("appearance", JSON.stringify({previous:false,theme:3}))')
+      await reload()
+      await waitFor('!busy && look.theme === 3 && !$("prev").hidden')
       assert.equal(await run('tracks.length'), 0)
       assert.equal(await run('$("youtube").disabled && $("phone").disabled'), true)
       await run('$("about").click()')
@@ -101,10 +111,11 @@ app.on('browser-window-created', (_, window) => {
       await capture('grid')
       await run('$("settings").click(); $("appearance").click(); document.querySelectorAll("#preferences > .chips button")[2].click()')
       await run('$("home1").click(); $("pref-labels").click(); $("pref-mini1").click(); $("pref-previous").click(); $("pref-progress").click()')
-      assert.ok(await run('look.tabs[0] === "youtube" && !$("prev").hidden && $("progressBar").hidden'))
+      assert.ok(await run('look.tabs[0] === "youtube" && $("prev").hidden && $("progressBar").hidden'))
       await run('document.querySelectorAll("#preferences > .chips button")[3].click(); $("pref-round1").click(); $("pref-queue").click(); $("pref-detailed0").click()')
-      await run('location.reload()')
+      await reload()
       await waitFor('!busy && tracks.length === 2')
+      assert.ok(await run('$("prev").hidden'))
       assert.ok(await run('look.round && look.queue && !look.detailed && !look.labels && look.mini && look.accent === "58DFC1"'))
       await run('$("settings").click(); $("appearance").click(); $("reset").click(); $("back").click()')
       assert.ok(await run('wifiOnly && !look.layout && look.duration && look.accent === "429CFF"'))
@@ -139,12 +150,14 @@ app.on('browser-window-created', (_, window) => {
       await waitFor('media.currentTime >= 5 && !media.seeking')
       await run('next.click()')
       await waitFor('current.title === "Second" && media.currentTime > 0')
+      await run('$("prev").click()')
+      await waitFor('current.title === "A & B" && media.currentTime > 0')
       await run('$("queueButton").click()')
       assert.equal(await run('view === "Queue" && visible.length === 2 && !$("views").textContent.includes("Queue")'), true)
       await run('navigate("Library")')
       await run('media.pause(); document.querySelector("[title=Favorite]").click()')
       await run('document.querySelector("[title=\'Track options\']").click(); dialog.querySelectorAll("button")[1].click(); dialog.querySelector("input").value = "Test"; dialog.querySelector("button").click()')
-      await run('location.reload()')
+      await reload()
       await waitFor('!busy && tracks.length === 2')
       assert.equal(await run('state.playlists[0].tracks[0]'), 'A & B.wav')
       assert.equal(await run('favorites.size'), 1)
@@ -161,11 +174,18 @@ app.on('browser-window-created', (_, window) => {
       await run('search.value="Second"; search.oninput()')
       assert.equal(await run('visible.length'), 1)
       const phone = { playlists: [{ name: 'Mix', source: 'id', revision: '1', tracks: ['Second.wav', 'Second.wav'] }],
-        albums: [{ name: 'Album', source: 'a', revision: '1', tracks: ['Second.wav'] }] }
+        albums: [{ name: 'Album', source: 'a', revision: '1', tracks: ['Second.wav', 'A & B.wav', 'Second.wav'],
+          labels: { 0: { title: 'Intro' }, 2: { title: 'Reprise' } } }] }
       const merge = () => run('importGroups(' + JSON.stringify(phone) + ')')
       assert.equal(await merge(), true)
       assert.equal(await merge(), false)
       assert.equal(await run('state.playlists.length === 2 && state.albums.length === 1'), true)
+      await run('$("shuffle").click(); navigate("Album", state.albums[0]); $("playAll").click()')
+      assert.deepEqual(await run('queue.map(t => t.title)'), ['Intro', 'A & B', 'Reprise'])
+      assert.ok(await run('!$("shuffle").classList.contains("on")'))
+      await run('$("shuffle").click(); $("next").click(); $("prev").click()')
+      assert.equal(await run('current.title'), 'Intro')
+      await run('media.pause(); $("shuffle").click()')
       await run('state.playlists[1].edited = true')
       phone.playlists[0].revision = '2'
       phone.playlists[0].name = 'Revised'

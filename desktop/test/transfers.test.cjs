@@ -167,6 +167,7 @@ test('bidirectional sync verifies bytes, skips matching content and refuses a co
     wire.send({ ok: true })
   })
   assert.equal(repeat.sent + repeat.received, 0)
+  assert.deepEqual(repeat.labels, result.labels)
 })
 
 test('song covers backfill existing media, persist, skip unchanged images and update independently', async t => {
@@ -264,7 +265,8 @@ test('phone collections resolve renamed, already synced and new files in order',
     assert.equal(command.op, 'collections')
     wire.send({
       playlists: [{ id: 'p', name: 'Mix', tracks: [hash(existing), hash(fresh), hash(existing)] }],
-      albums: [{ id: 'a', name: 'Release', tracks: [hash(fresh), hash(existing)] }]
+      albums: [{ id: 'a', name: 'Release', tracks: [hash(fresh), hash(existing), hash(fresh)],
+        labels: { 0: { title: 'Part one', artist: 'Band' }, 2: { title: 'Part two', artist: 'Band' } } }]
     })
     assert.equal((await wire.receive()).op, 'done')
     wire.send({ ok: true })
@@ -272,7 +274,8 @@ test('phone collections resolve renamed, already synced and new files in order',
   const first = await exchange(t, root, check)
   const id = first.labels[0][0]
   assert.deepEqual(first.groups.playlists[0].tracks, ['renamed.mp3', id, 'renamed.mp3'])
-  assert.deepEqual(first.groups.albums[0].tracks, [id, 'renamed.mp3'])
+  assert.deepEqual(first.groups.albums[0].tracks, [id, 'renamed.mp3', id])
+  assert.equal(first.groups.albums[0].labels[2].title, 'Part two')
   const repeat = await exchange(t, root, check)
   assert.equal(repeat.received, 0)
   assert.deepEqual(repeat.groups, first.groups)

@@ -74,6 +74,7 @@ function popup(title, body, choices) {
 
 let key, tracks = [], index = new Map(), view = 'Home', group, visible = []
 let state = {}, favorites = new Set(), current, queue = [], position = -1
+const shuffleHistory = []
 let busy = false
 const views = { Audio: 'music', Videos: 'video', Favorites: 'heart', Albums: 'disc' }
 function recordAdded() {
@@ -123,6 +124,7 @@ async function openFolder(choose) {
     $('screen').hidden = true
     current = undefined
     queue = []
+    shuffleHistory.length = 0
     position = -1
     if (key !== data.key) {
       $('keywords').value = ''
@@ -141,6 +143,7 @@ async function openFolder(choose) {
     recordAdded()
     locationName = data.location
     await loadBatch()
+    repairImportedAlbums()
     $('folderName').textContent = data.folder
     $('folder').title = 'Change library folder'
     navigate(view === 'Settings' ? 'Settings' : 'Home')
@@ -206,7 +209,7 @@ function trackMenu(track, slot) {
     render()
     notice('Added to ' + list.name)
   }])
-  popup(track.title, el('p', track.id), choices)
+  popup(track.title, el('p', track.displayPath || track.id), choices)
 }
 function albums() {
   const tagged = new Map()
@@ -219,7 +222,7 @@ function albums() {
   }
   const explicit = new Set(state.albums.map(a => JSON.stringify([a.name, [...a.tracks].sort()])))
   return [...state.albums, ...Array.from(tagged, ([name, items]) => ({
-    name, tracks: items.sort((a, b) => a.disc - b.disc || a.number - b.number).map(t => t.id)
+    name, tracks: items.sort(albumSequence).map(t => t.id)
   })).filter(a => !explicit.has(JSON.stringify([a.name, [...a.tracks].sort()])))]
 }
 
@@ -232,7 +235,10 @@ function importGroups(groups) {
     for (const incoming of groups[type]) {
       const existing = known.get(incoming.source)
       if (existing?.revision === incoming.revision) continue
-      if (existing && !existing.edited) Object.assign(existing, incoming)
+      if (existing && !existing.edited) {
+        delete existing.labels
+        Object.assign(existing, incoming)
+      }
       else {
         if (existing) delete existing.source
         state[type].push(incoming)
@@ -306,7 +312,11 @@ function render() {
     if (!groups.length) results.append(el('p', query ? 'No matching albums.' : 'Album tags and imported albums will appear here.'))
     return
   }
-  const source = group ? group.tracks.map(id => index.get(id)) : view === 'Queue' ? queue :
+  const source = group ? group.tracks.map((id, slot) => {
+    const track = index.get(id)
+    const label = group.labels?.[slot]
+    return track && label ? { ...track, title: label.title || track.title, artist: label.artist || track.artist, group, slot } : track
+  }) : view === 'Queue' ? queue :
     view === 'Downloads' ? (state.downloads || []).map(id => index.get(id)) : sortedTracks()
   source.forEach((t, slot) => {
     if (!t || (view === 'Favorites' && !favorites.has(t.id)) ||
@@ -332,12 +342,12 @@ function render() {
       const { track: t, slot } = visible[i]
       const row = el('div')
       row.className = 'row'
-      row.classList.toggle('active', current === t)
+      row.classList.toggle('active', current === t || !!t.group && current?.group === t.group && current.slot === t.slot)
       const play = button(null, null, () => begin(i))
       play.title = 'Play ' + t.title
       const label = el('div')
       label.append(el('b', (look.stars && favorites.has(t.id) ? '★ ' : '') + t.title))
-      if (look.artist) label.append(el('span', t.artist || t.id))
+      if (look.artist) label.append(el('span', t.artist || t.displayPath || t.id))
       play.append(artwork(t), label)
       const heart = button('heart', favorites.has(t.id) ? 'Remove favorite' : 'Favorite', () => {
         if (favorites.has(t.id)) favorites.delete(t.id)
@@ -412,6 +422,8 @@ function begin(i) {
   if (!visible[i]) return
   if (view === 'Queue') return playAt(visible[i].slot)
   queue = visible.map(entry => entry.track)
+  shuffleHistory.length = 0
+  if (view === 'Album' && $('shuffle').classList.contains('on')) $('shuffle').click()
   playAt(i)
 }
 function playAt(i) {
@@ -430,8 +442,13 @@ function playError(err) {
 function advance(step) {
   if (!queue.length) return begin(0)
   let next = position + step
-  if (step === 1 && $('shuffle').classList.contains('on') && queue.length > 1 && position >= 0) {
-    next = (position + 1 + Math.floor(Math.random() * (queue.length - 1))) % queue.length
+  if ($('shuffle').classList.contains('on') && queue.length > 1 && position >= 0) {
+    if (step < 0 && shuffleHistory.length) next = shuffleHistory.pop()
+    if (step > 0) {
+      shuffleHistory.push(position)
+      if (shuffleHistory.length > 1000) shuffleHistory.shift()
+      next = (position + 1 + Math.floor(Math.random() * (queue.length - 1))) % queue.length
+    }
   }
   playAt((next + queue.length) % queue.length)
 }
@@ -485,6 +502,7 @@ $('playAll').onclick = () => begin(0)
 $('next').onclick = () => advance(1)
 $('prev').onclick = () => advance(-1)
 for (const id of ['repeat', 'shuffle']) $(id).onclick = () => {
+  if (id === 'shuffle') shuffleHistory.length = 0
   $(id).setAttribute('aria-pressed', $(id).classList.toggle('on'))
 }
 $('art').onclick = $('details').onclick = () => nowPlaying()
@@ -569,6 +587,7 @@ async function transfer(data, automatic = false, fromWeb = false) {
       tracks.push(track)
     }
     const imported = result.groups && importGroups(result.groups)
+    let relabeled = false
     if (result.next) {
       for (const [id, on] of result.changes) {
         if (before.has(id) !== favorites.has(id)) continue
@@ -576,15 +595,23 @@ async function transfer(data, automatic = false, fromWeb = false) {
         else favorites.delete(id)
       }
       state.syncedFavorites = result.next
-      state.labels = [...new Map([...state.labels, ...result.labels])]
+      const labels = new Map(state.labels)
+      for (const [id, phone] of result.labels) {
+        const prior = labels.get(id)
+        if (prior && !prior.synced && (prior.title || prior.artist)) continue
+        if (prior?.title === phone.title && prior?.artist === phone.artist) continue
+        labels.set(id, { ...prior, ...phone, synced: true })
+        relabeled = true
+      }
+      state.labels = [...labels]
       applyLabels()
       save()
     }
-    if (result.coverCount) {
-      coverVersion++
+    if (result.coverCount || relabeled) {
+      if (result.coverCount) coverVersion++
       updatePlayer()
     }
-    if (result.added?.length || result.changes?.length || imported || result.saved || result.coverCount) {
+    if (result.added?.length || result.changes?.length || imported || result.saved || result.coverCount || relabeled) {
       recordAdded()
       render()
     }

@@ -27,6 +27,22 @@ test('scan starts empty, ignores nonmedia and preserves relative paths', async t
   assert.equal((await mediaResponse(root, undefined)).status, 404)
 })
 
+test('hide Android sync suffixes in display names while preserving playback paths', async t => {
+  const root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'freeofy-')))
+  t.after(() => fs.rm(root, { recursive: true }))
+  await fs.mkdir(path.join(root, 'Audio'))
+  const names = ['Audio/Song - 012345abcdef.m4a', 'Audio/Song - 123456789012-abcdef01.webm',
+    'Audio/Song - abcdefghijk.wav', 'Live - 012345abcdef.mp3']
+  for (const id of names) await fs.writeFile(path.join(root, id), 'synthetic')
+  const tracks = new Map((await scan(root)).tracks.map(t => [t.id, t]))
+  assert.equal(tracks.get(names[0]).title, 'Song')
+  assert.equal(tracks.get(names[0]).displayPath, 'Audio/Song.m4a')
+  assert.equal(tracks.get(names[1]).title, 'Song')
+  assert.equal(tracks.get(names[2]).title, 'Song - abcdefghijk')
+  assert.equal(tracks.get(names[3]).title, 'Live - 012345abcdef')
+  assert.equal(await (await mediaResponse(root, tracks.get(names[0]))).text(), 'synthetic')
+})
+
 test('Android backup maps only indexed files and keeps order and repeats', () => {
   const data = {
     version: 1, tracks: [{ id: 'a', path: 'audio/a.mp3', editTitle: 'A' },

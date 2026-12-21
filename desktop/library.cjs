@@ -25,7 +25,16 @@ async function listMedia(root) {
       const type = types.get(ext.toLowerCase())
       if (!entry.isFile() || !type) continue
       const id = path.relative(root, file).split(path.sep).join('/')
-      tracks.push({ id, type, video: type.startsWith('video/'), title: path.basename(file, ext) })
+      const name = path.basename(file, ext)
+      // publish() adds a digest prefix, and on FAT an extra random suffix.
+      const sync = /^(?:Audio|Video)\/[^/]+ - ([a-f0-9]{12})(?:-[a-f0-9]{8})?\.[^.]+$/i.exec(id)
+      const title = sync ? name.slice(0, name.lastIndexOf(' - ')) : name
+      const track = { id, type, video: type.startsWith('video/'), title }
+      if (sync) {
+        track.syncPrefix = sync[1]
+        track.displayPath = id.slice(0, id.indexOf('/') + 1) + title + ext
+      }
+      tracks.push(track)
     }
   }
   await walk(root)

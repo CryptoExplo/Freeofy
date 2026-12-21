@@ -16,7 +16,7 @@ function preview(file) {
     if (issue) { reasons.set(issue, 1 + (reasons.get(issue) || 0)); return }
     const position = data[c.position]
     rows.push({ title, artist, external: data[file.uri], album: data[c.album] || '',
-      albumArtist: data[file.albumArtist] || '', disc: Number(data[file.disc]) || 0, number: Number(data[file.number]) || 0,
+      albumArtist: data[file.albumArtist] || '', disc: albumNumber(data[file.disc]), number: albumNumber(data[file.number]),
       position: /^\d+$/.test(position) ? Number(position) : i,
       playlist: c.playlist < 0 && file.filename ? file.name.replace(/\.[^.]+$/, '') : data[c.playlist] || '',
       albums: file.albums, link: file.link })
@@ -71,12 +71,12 @@ async function reviewImport() {
     const rows = []
     const summary = el('p')
     body.append(summary, el('p', 'New songs without playlists go to Favorites. For each missing song, Freeofy sends the title and artist to YouTube and saves the first result as audio. This uses network data and disk space. Only import authorized music.'))
-    for (const file of files) {
+    for (const [source, file] of files.entries()) {
       const box = panel(file.name)
       const result = preview(file)
       const songs = result.rows || []
       if (!result.issue) {
-        for (const row of songs) rows.push(row)
+        for (const row of songs) rows.push({ ...row, source })
         box.append(el('p', counts(songs) + ' · ' + result.skipped + ' skipped'))
       } else box.append(el('p', 'Excluded · ' + result.issue))
       if (result.skipped && !result.reasons) box.append(el('p', 'Skipped unsupported records or missing titles and artists.'))
@@ -176,6 +176,67 @@ async function startBatch(jobs) {
   await runBatch()
 }
 
+function albumNumber(value) {
+  const n = Number(String(value).split('/')[0])
+  return Number.isSafeInteger(n) && n > 0 ? n : 0
+}
+function albumSequence(a, b) {
+  return (a.disc || 1) - (b.disc || 1) || (a.number || Infinity) - (b.number || Infinity) || 0
+}
+
+// A song can occur in a mix before its full album. Prefer the complete
+// playlist with the smallest span, leaving tied, conflicting orders alone.
+function csvAlbumOrder(items) {
+  const tracks = new Map(), lists = new Map()
+  for (const item of items) {
+    if (!tracks.has(item.track)) tracks.set(item.track, item)
+    const key = JSON.stringify([item.source, item.playlist])
+    if (!lists.has(key)) lists.set(key, [])
+    lists.get(key).push(item)
+  }
+  let best = Infinity, order
+  for (const list of lists.values()) {
+    const unique = new Map()
+    for (const row of list.sort((a, b) => a.position - b.position)) {
+      if (!unique.has(row.track)) unique.set(row.track, row.position)
+    }
+    if (unique.size !== tracks.size) continue
+    const ids = [...unique.keys()]
+    const span = unique.get(ids.at(-1)) - unique.get(ids[0])
+    if (span < best) { order = ids; best = span }
+    else if (span === best && order?.some((id, i) => id !== ids[i])) order = undefined
+  }
+  return (order || [...tracks.keys()]).sort((a, b) => albumSequence(tracks.get(a), tracks.get(b)))
+}
+
+function repairImportedAlbums() {
+  if (state.albumOrderFixed) return
+  const byTrack = new Map()
+  function remember(track, row) {
+    if (!byTrack.has(track)) byTrack.set(track, [])
+    byTrack.get(track).push({ ...row, track })
+  }
+  for (const list of state.playlists) {
+    if (!list.batch || list.edited || list.batch === batch?.id) continue
+    list.tracks.forEach((track, position) => remember(track, {
+      batch: list.batch, playlist: list.name, position, number: index.get(track)?.number, disc: index.get(track)?.disc
+    }))
+  }
+  for (const job of batch?.jobs || []) {
+    if (job.saved) for (const row of job.rows) {
+      if (row.albums && (!job.existing || row.link)) remember(job.saved, { ...row, batch: batch.id })
+    }
+  }
+  for (const album of state.albums) {
+    if (!album.batch || album.edited) continue
+    const items = album.tracks.flatMap(id => byTrack.get(id) || []).filter(row =>
+      row.batch === album.batch && (!row.album || album.origin === JSON.stringify([row.album, row.albumArtist || row.artist])))
+    if (new Set(items.map(row => row.track)).size === album.tracks.length) album.tracks = csvAlbumOrder(items)
+  }
+  state.albumOrderFixed = true
+  save()
+}
+
 // Rebuild only lists owned by this import. Keep repeated playlist rows in
 // position order, even if an earlier download completes on a later retry.
 function applyBatch() {
@@ -198,7 +259,8 @@ function applyBatch() {
       else if (!job.applied) favorites.add(track)
       if (row.albums && row.album && (!job.existing || row.link)) {
         const artist = row.albumArtist || row.artist
-        append(albums, JSON.stringify([row.album, artist]), row.album, artist, { track, disc: row.disc, number: row.number })
+        append(albums, JSON.stringify([row.album, artist]), row.album, artist, { track, disc: row.disc, number: row.number,
+          source: row.source, playlist: row.playlist, position: row.position })
       }
     }
     job.applied = true
@@ -206,9 +268,8 @@ function applyBatch() {
   for (const [groups, lists] of [[playlists, state.playlists], [albums, state.albums]]) {
     for (const group of groups.values()) {
       const album = groups === albums
-      const ordered = group.items.sort((a, b) => album ?
-        a.disc - b.disc || a.number - b.number : a.position - b.position).map(item => item.track)
-      const items = album ? [...new Set(ordered)] : ordered
+      const items = album ? csvAlbumOrder(group.items) :
+        group.items.sort((a, b) => a.position - b.position).map(item => item.track)
       const original = lists.find(g => g.batch === batch.id && g.origin === group.id)
       if (original) {
         if (!original.edited) original.tracks = items

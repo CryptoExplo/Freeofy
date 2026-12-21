@@ -88,7 +88,8 @@ async function inventory(root, cache, favorites, signal) {
         hash = sha.digest('hex')
         cache.set(id, { stamp, hash })
       }
-      if (!result.has(hash) || favorites.has(id)) result.set(hash, { id, stamp, item: {
+      const synced = !!track.syncPrefix && hash.startsWith(track.syncPrefix)
+      if (!result.has(hash) || favorites.has(id)) result.set(hash, { id, stamp, synced, item: {
         hash, size, ext, title: track.title.slice(0, 256), artist: '', favorite: favorites.has(id)
       } })
     } finally { await file.close() }
@@ -147,7 +148,7 @@ function mergeFavorites(local, remote, baseline) {
 function resolveCollections(data, local, pin) {
   function resolve(groups) {
     if (!Array.isArray(groups)) throw Error('Invalid collections')
-    return groups.map(({ id, name, tracks }) => {
+    return groups.map(({ id, name, tracks, labels }) => {
       if (typeof id !== 'string' || typeof name !== 'string' || name.length > 2048 ||
           !Array.isArray(tracks)) throw Error('Invalid collection')
       const source = createHash('sha256').update(pin + '/' + id).digest('hex')
@@ -155,8 +156,19 @@ function resolveCollections(data, local, pin) {
         if (!local.has(hash)) throw Error('Unknown track')
         return local.get(hash).id
       })
-      const revision = createHash('sha256').update(JSON.stringify([name, paths])).digest('hex')
-      return { source, name, tracks: paths, revision }
+      const group = { source, name, tracks: paths }
+      if (groups === data.albums && labels) {
+        group.labels = {}
+        for (const [slot, label] of Object.entries(labels)) {
+          if (!/^(0|[1-9]\d*)$/.test(slot) || Number(slot) >= paths.length ||
+              typeof label.title !== 'string' || label.title.length > 256 ||
+              typeof label.artist !== 'string' || label.artist.length > 256) throw Error('Invalid album label')
+          group.labels[slot] = { title: label.title, artist: label.artist }
+        }
+      }
+      const revision = group.labels ? [name, paths, group.labels] : [name, paths]
+      group.revision = createHash('sha256').update(JSON.stringify(revision)).digest('hex')
+      return group
     })
   }
   return { playlists: resolve(data.playlists), albums: resolve(data.albums) }
@@ -184,6 +196,11 @@ async function sync({ socket, root, token, code, pin, signal, cache, artwork, fa
     signal.throwIfAborted()
   } finally { clearInterval(ping) }
   const labels = []
+  // A transfer can finish writing files but disconnect before labels are saved.
+  for (const item of remote.values()) {
+    const entry = local.get(item.hash)
+    if (entry?.synced) labels.push([entry.id, { title: item.title, artist: item.artist }])
+  }
   let count = 0
   for (const item of downloads) {
     progress('From phone · ' + (++count) + ' of ' + downloads.length)

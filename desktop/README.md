@@ -86,7 +86,9 @@ Desktop imports Android playlists and albums containing available media in the s
 
 Android 0.1.18 and Desktop 0.6.1 or newer also sync downloaded thumbnails and custom song artwork from the phone. Choose **Sync now** to fill in missing covers or pick up changes made with **Choose artwork**. Freeofy stores the images in the desktop profile and leaves the original media files unchanged. Songs without saved artwork still use embedded covers or the media icon.
 
-Synced copies get new safe filenames. Folder paths and later title edits are not mirrored. Keep independent backups.
+Synced copies keep unique filenames on disk. Freeofy hides the sync suffix in the player. Choose **Sync now** to recover missing titles and artists for existing copies. Android 0.1.19 also sends separate album titles for songs sharing the same recording. They still play the same audio. Keep independent backups.
+
+**Previous** and **Next** are visible in the mini-player by default. Starting an album turns off shuffle. CSV albums use disc and track numbers first, then the positions in a complete source playlist or the file order. Freeofy checks saved imports for recoverable positions on upgrade. For albums from Android, update both apps and sync again.
 
 ## Privacy and updates
 

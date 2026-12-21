@@ -1,1 +1,3 @@
-Freeofy now runs on Apple silicon and Intel Macs. On Windows, Linux or Mac, choose iPhone & iPad to share your library with Freeofy Web. Queue a YouTube link or song name on your phone, connect to your computer and pick a recording for each name. Keep both apps open until your copies are saved for offline playback.
+Previous is now beside Play in the mini-player. CSV albums use disc and track numbers and the original playlist positions. Android imports hide filename hashes. Update Android to 0.1.19 and choose Phone sync → Sync now to refresh existing titles and album order without copying your music again.
+
+Mac builds are experimental on Apple silicon and Intel.
