@@ -85,8 +85,14 @@ def package(work):
                 CFBundleIconFile="Freeofy.icns", NSLocalNetworkUsageDescription="Sync your music with your phone on this network.")
     info.write_bytes(plistlib.dumps(data))
     shutil.copyfile(HERE / "Freeofy.icns", resources / "Freeofy.icns")
-    # Preserve the upstream signatures on Electron's helpers and the standalone tools.
-    run("codesign", "--force", "--sign", "-", app)
+    # Electron's zip may only carry linker signatures. Seal each nested bundle
+    # inside out so its Resources are covered before signing the outer app.
+    frameworks = contents / "Frameworks"
+    nested = [p for p in frameworks.rglob("*") if not p.is_symlink() and
+              (p.suffix in {".dylib", ".app", ".framework", ".xpc"} or
+               p.name in {"chrome_crashpad_handler", "ShipIt"})]
+    for item in sorted(nested, key=lambda p: len(p.parts), reverse=True) + [app]:
+        run("codesign", "--force", "--sign", "-", item)
     run("codesign", "--verify", "--deep", "--strict", app)
     run("node", HERE / "test/check-tools.cjs", resources)
     (image / "Applications").symlink_to("/Applications")
