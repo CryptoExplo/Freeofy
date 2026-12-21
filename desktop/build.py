@@ -12,6 +12,7 @@ import zipfile
 from pathlib import Path
 from urllib.request import urlopen
 from bundled_tools import PREFIX, executables, tool_files, verify_tools, write_sources
+from web_assets import shared_files
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -25,7 +26,7 @@ APP = ["index.html", "style.css", "mark.svg", "player.js", "main.cjs",
        "preload.cjs", "library.cjs", "package.json", "media-files.cjs",
        "pairing.cjs", "youtube.cjs", "sync.cjs", "transfers.cjs", "backup.cjs",
        "wifi.cjs", "imports.cjs", "settings.js", "settings.css", "migration.js",
-       "updates.cjs", "updates.js", "covers.cjs"]
+       "updates.cjs", "updates.js", "covers.cjs", "iphone.js"]
 
 
 def digest(file):
@@ -55,6 +56,8 @@ def app_files():
     yield "Readme.txt", HERE / "README.md"
     prefix = "resources/app/"
     yield prefix + "LICENSE.txt", ROOT / "LICENSE"
+    for name, file in shared_files():
+        yield prefix + name, file
     for name in APP:
         yield prefix + name, HERE / name
     packages = json.loads((HERE / "package-lock.json").read_text())["packages"]

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#18212b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' wss://0.peerjs.com; media-src blob:; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Freeofy</title>
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script defer src="peerjs.min.js"></script>
+<script defer src="jsQR.js"></script>
+<script defer src="phone-link.js"></script>
+<script defer src="app.js"></script>
+<script defer src="sync.js"></script>
+</head>
+<body>
+<header><button id="logo" aria-label="Freeofy home"><img src="icon-192.png" alt=""></button><div id="chips"></div></header>
+<main id="page"></main>
+<footer>
+  <div id="mini" hidden></div>
+  <nav aria-label="Main"></nav>
+</footer>
+<dialog id="sheet"></dialog>
+<section id="playing" hidden>
+  <button id="down" aria-label="Minimize player"></button>
+  <div id="art"></div>
+  <video playsinline id="media" preload="metadata"></video>
+  <h2 id="song"></h2><p id="artist"></p>
+  <input type="range" id="seek" aria-label="Track position" value="0" min="0" max="1000">
+  <div id="times"></div>
+  <div id="controls"></div>
+</section>
+<input type="file" hidden multiple accept="audio/*,video/*" id="files">
+<output hidden role="status"></output>
+</body></html>

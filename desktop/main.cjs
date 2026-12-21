@@ -17,11 +17,16 @@ protocol.registerSchemesAsPrivileged([{
   scheme: 'freeofy', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true }
 }])
 let win, root, tracks = [], generation, artwork
-const assets = new Set(['/index.html', '/style.css', '/settings.css', '/settings.js', '/migration.js', '/player.js', '/updates.js', '/mark.svg'])
+const assets = new Set(['/index.html', '/style.css', '/settings.css', '/settings.js', '/migration.js', '/player.js', '/updates.js', '/mark.svg',
+  '/peerjs.min.js', '/phone-link.js', '/iphone.js'])
 async function serve(request) {
   const url = new URL(request.url)
   if (url.host !== 'app') return new Response(null, { status: 403 })
   if (assets.has(url.pathname)) {
+    if (url.pathname === '/peerjs.min.js' && !app.isPackaged) {
+      const dev = path.join(__dirname, 'node_modules/peerjs/dist/peerjs.min.js')
+      if (require('node:fs').existsSync(dev)) return net.fetch(pathToFileURL(dev).href)
+    }
     return net.fetch(pathToFileURL(path.join(__dirname, url.pathname)).href)
   }
   const cover = /^\/cover\/([a-f0-9-]+)\/(\d+)$/.exec(url.pathname)
@@ -152,6 +157,14 @@ app.whenReady().then(async () => {
   const updater = require('./updates.cjs').createUpdater(app, win, () => loading || jobs.busy())
   const actions = {
     ...jobs.actions,
+    iphoneQr: code => {
+      if (typeof code !== 'string' || !/^\d{12}$/.test(code)) throw Error('Invalid pairing code')
+      const qr = require('qrcode-generator')(0, 'M')
+      qr.addData('Freeofy-iOS-' + code)
+      qr.make()
+      const rows = Array.from({ length: qr.getModuleCount() }, (_, i) => i)
+      return rows.map(y => rows.map(x => qr.isDark(y, x)))
+    },
     update: updater.run,
     choose: () => load(true), scan: () => load(false), restore, exportBackup, migrate,
     version: () => version,

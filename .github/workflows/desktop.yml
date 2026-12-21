@@ -58,6 +58,10 @@ jobs:
           Expand-Archive ../.tools/electron-*-win32-x64.zip "$env:RUNNER_TEMP/runtime"
           $p = Start-Process "$env:RUNNER_TEMP/runtime/electron.exe" -ArgumentList 'test/smoke.cjs' -WindowStyle Hidden -Wait -PassThru
           if ($p.ExitCode) { throw "Windows smoke test failed" }
+          python ../web/build.py
+          if ($LASTEXITCODE) { exit 1 }
+          $p = Start-Process "$env:RUNNER_TEMP/runtime/electron.exe" -ArgumentList 'test/iphone.cjs' -WindowStyle Hidden -Wait -PassThru
+          if ($p.ExitCode) { throw "Windows to web transfer failed" }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-setup
@@ -171,6 +175,8 @@ jobs:
           # The download buttons move to this release once its signed feed is on main.
           {
             cat ../desktop/release-notes.txt
+            echo
+            echo "[Open Freeofy on iPhone or iPad](https://cryptoexplo.github.io/Freeofy/) in Safari. Use Share → Add to Home Screen."
             echo
             echo "On Windows 10 or 11, open **Freeofy-Setup.exe** from your browser’s downloads. No extraction needed."
             echo

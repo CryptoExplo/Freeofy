@@ -90,7 +90,7 @@ def package(work):
     frameworks = contents / "Frameworks"
     nested = [p for p in frameworks.rglob("*") if not p.is_symlink() and
               (p.suffix in {".dylib", ".app", ".framework", ".xpc"} or
-               p.name in {"chrome_crashpad_handler", "ShipIt"})]
+               p.name in {"app_shim_loader", "chrome_crashpad_handler", "ShipIt"})]
     for item in sorted(nested, key=lambda p: len(p.parts), reverse=True) + [app]:
         run("codesign", "--force", "--sign", "-", item)
     run("codesign", "--verify", "--deep", "--strict", app)

@@ -1,1 +1,1 @@
-Phone sync now brings saved thumbnails and custom song covers from Android to your computer. Update Android to 0.1.18 or newer and choose Phone sync → Sync now to fill in covers for songs already on your computer. Your music files stay unchanged.
+Freeofy now runs on Apple silicon and Intel Macs. On Windows, Linux or Mac, choose iPhone & iPad to share your library with Freeofy Web. Queue a YouTube link or song name on your phone, connect to your computer and pick a recording for each name. Keep both apps open until your copies are saved for offline playback.

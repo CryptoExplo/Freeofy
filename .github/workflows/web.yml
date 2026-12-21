@@ -1,0 +1,56 @@
+name: Freeofy Web
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'desktop/web_assets.py'
+      - 'desktop/phone-link.js'
+      - 'desktop/package-lock.json'
+      - '.github/workflows/web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check and stage the offline app
+        run: |
+          npm ci --prefix desktop --ignore-scripts
+          python3 web/build.py
+          for file in dist/web/*.js; do node --check "$file"; done
+          python3 desktop/build.py --runtime linux
+          unzip -q .tools/electron-*-linux-x64.zip -d "$RUNNER_TEMP/runtime"
+          sudo chown root:root "$RUNNER_TEMP/runtime/chrome-sandbox"
+          sudo chmod 4755 "$RUNNER_TEMP/runtime/chrome-sandbox"
+          xvfb-run -a "$RUNNER_TEMP/runtime/electron" "$PWD/desktop/test/iphone.cjs"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/web
+  deploy:
+    needs: build
+    if: github.repository == 'CryptoExplo/Freeofy' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

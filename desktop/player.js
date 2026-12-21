@@ -262,7 +262,7 @@ function render() {
   $('downloads').classList.toggle('on', view === 'Downloads')
   $('queueButton').classList.toggle('on', view === 'Queue')
   for (const id of ['new', 'restore', 'downloads', 'queueButton']) $(id).disabled = !key
-  for (const id of ['phone', 'rescan']) $(id).disabled = !key || busy && !$('transfer').hidden
+  for (const id of ['phone', 'iphone', 'rescan']) $(id).disabled = !key || busy && !$('transfer').hidden
   $('views').replaceChildren()
   $('lists').replaceChildren()
   for (const [name, glyph] of Object.entries(views)) {
@@ -542,7 +542,7 @@ freeofy.onProgress(message => {
   }
 })
 $('cancel').onclick = () => running ? pauseBatch() : freeofy.cancel()
-async function transfer(data, automatic = false) {
+async function transfer(data, automatic = false, fromWeb = false) {
   if (busy || !key) return
   busy = true
   $('transfer').hidden = false
@@ -555,10 +555,11 @@ async function transfer(data, automatic = false) {
     const result = await freeofy.transfer({ ...data, wifiOnly })
     if (data.mode === 'phone') phoneStatus = result.error || result.message
     if (result.error) {
+      if (fromWeb) return result
       if (!automatic) notice(result.error)
       return
     }
-    if (result.results) return showHits(data.query, result.results)
+    if (result.results) return fromWeb ? result : showHits(data.query, result.results)
     if (result.saved) {
       state.downloads = [result.saved, ...(state.downloads || []).filter(id => id !== result.saved)]
       save()
@@ -588,6 +589,7 @@ async function transfer(data, automatic = false) {
       render()
     }
     if (!automatic || imported || result.received || result.sent) notice(result.message)
+    return result
   } catch { notice('Transfer interrupted. Check storage and try again.') }
   finally {
     busy = false
@@ -648,7 +650,7 @@ $('queueButton').onclick = () => {
   $('screen').hidden = true
   navigate('Queue')
 }
-freeofy.onQr(grid => {
+function qrCanvas(grid) {
   const canvas = el('canvas')
   const scale = 5
   canvas.width = canvas.height = (grid.length + 8) * scale
@@ -659,6 +661,10 @@ freeofy.onQr(grid => {
   grid.forEach((row, y) => row.forEach((dark, x) => {
     if (dark) ctx.fillRect((x + 4) * scale, (y + 4) * scale, scale, scale)
   }))
+  return canvas
+}
+freeofy.onQr(grid => {
+  const canvas = qrCanvas(grid)
   const body = el('div')
   body.append(canvas, el('p', 'In Freeofy on Android, open Settings → Scan desktop QR code. Use the same Wi-Fi. This code expires in five minutes.'))
   waitingForScan = true

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self' wss://0.peerjs.com; base-uri 'none'; form-action 'none'">
   <title>Freeofy</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="settings.css">
@@ -10,6 +10,9 @@
   <script defer src="migration.js"></script>
   <script defer src="player.js"></script>
   <script defer src="updates.js"></script>
+  <script defer src="peerjs.min.js"></script>
+  <script defer src="phone-link.js"></script>
+  <script defer src="iphone.js"></script>
 </head>
 <body>
   <aside>
@@ -24,7 +27,8 @@
       <button id="downloads" title="Downloads" data-icon="download"><span>Downloads</span></button>
       <button id="settings" title="Settings" data-icon="settings"><span>Settings</span></button>
     </nav>
-    <nav><button id="phone" data-icon="phone">Phone sync</button></nav>
+    <nav><button id="phone" data-icon="phone">Phone sync</button>
+      <button id="iphone" data-icon="phone">iPhone &amp; iPad</button></nav>
     <div class="section">Playlists<button id="new" title="New playlist" data-icon="add"></button></div>
     <nav id="lists"></nav>
     <nav>

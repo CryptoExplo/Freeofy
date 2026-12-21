@@ -1,6 +1,16 @@
 # Freeofy Desktop
 
-Freeofy plays local music and videos on 64-bit Windows and Linux.
+Freeofy plays local music and videos on Windows, Linux and macOS.
+
+## macOS
+
+Check **About This Mac**. For an Apple chip use Freeofy-macOS-arm64.dmg. For an Intel processor use Freeofy-macOS-x64.dmg. Open the disk image, drag Freeofy into Applications and launch it from there. Allow access to your chosen music folder and local network for sync. Your profile normally lives in `~/Library/Application Support/Freeofy`.
+
+The Mac builds have local ad-hoc signatures and no Apple notarization. Gatekeeper may block first launch. Check the release source and published SHA-256 before deciding whether to use [Apple's instructions for opening trusted apps](https://support.apple.com/en-us/102445). Keep system protections enabled. Settings checks the same signed version feed as Windows and Linux. **Get installer** opens the matching disk image download. Quit Freeofy before replacing it in Applications.
+
+## iPhone and iPad
+
+Choose a folder and open **iPhone & iPad**. Use **Create connection code** and follow the [phone guide](../web/README.md) to copy files and process Download Later requests. **Phone sync** remains the separate Android connection.
 
 ## Install once
 
@@ -95,6 +105,10 @@ Migration uses csv-parse, yauzl and pend (MIT) and sax (Blue Oak Model License 1
 The distribution uses Electron 45.8.2 (MIT). See LICENSE and LICENSES.chromium.html in the archive for Electron, Chromium, FFmpeg and other runtime notices. Runtime sources are at https://github.com/electron/electron/tree/v45.8.2 and https://releases.electronjs.org/release/v45.8.2 for component revisions. The QR generator is qrcode-generator 2.0.4 by Kazuhiko Arase (MIT). The music-metadata reader and its dependencies retain their MIT or BSD-3-Clause licenses under resources/app/node_modules. The lockfile records exact versions, upstream archives and integrity checks.
 
 ## Build from source
+
+On a Mac use Python 3.12, Xcode command line tools and Node.js 24. Run `npm ci --ignore-scripts`, `npm test` and `python3 macos.py` in desktop/. Build once per architecture. The script verifies the Electron, yt-dlp and Deno downloads, compiles FFmpeg and FFprobe from the same source revision as the other platforms, signs the app locally, runs the offline media tool test and writes the DMG in dist/. The desktop workflow verifies and mounts each disk image and runs the player test against its packaged code. The matching tool sources archive includes the Mac build script and FFmpeg source.
+
+### Windows and Linux
 
 From desktop/ with Python 3.11+ and Node.js 24, run
 

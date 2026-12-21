@@ -4,6 +4,8 @@ Starting with 0.1.13, Freeofy's original code, vector mark and UI drawings are l
 
 ## Desktop distributions
 
+The Mac disk images include the same Electron and YouTube tools, with FFmpeg built from the pinned source by `desktop/macos.py`. See the notices inside Freeofy.app/Contents/Resources. The desktop and web apps bundle PeerJS 1.5.5 (MIT) and dependency notices from the locked npm packages. Freeofy Web includes jsQR 1.4.0 (Apache-2.0) for local camera scanning. The web build copies the license texts into the app alongside the scripts. See [web source and notices](web/README.md).
+
 Windows and Linux installers and portable archives include Electron, Chromium and its media libraries. Starting with desktop 0.6.0, they also include separate yt-dlp, Deno, FFmpeg and FFprobe programs. See the [desktop notices and source links](desktop/README.md#source-and-notices), Freeofy-Tool-Sources.zip on the matching release, the runtime license files and the notices under `resources/tools` and `resources/app/node_modules`. The extractor and Android dependency notes below apply to the Android app.
 
 ## Android extractor
