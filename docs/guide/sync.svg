@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="310" viewBox="0 0 800 248" role="img" aria-labelledby="title desc">
+  <title id="title">What moves between Android and a computer</title>
+  <desc id="desc">Files and favorites travel in both directions. Playlists and albums travel from the phone to the computer only.</desc>
+  <defs>
+    <linearGradient id="screen" x2=".7" y2="1">
+      <stop stop-color="#419bff"/><stop offset="1" stop-color="#1148b9"/>
+    </linearGradient>
+    <g id="disc">
+      <circle r="29" fill="#0e1c33"/>
+      <circle r="23" fill="none" stroke="#334e7a" stroke-width="2"/>
+      <circle r="11" fill="#8dcaff"/>
+      <circle r="3" fill="#0e1c33"/>
+    </g>
+  </defs>
+  <rect width="800" height="248" rx="20" fill="#0e1c33"/>
+  <g transform="translate(111 103)">
+    <rect x="-46" y="-76" width="92" height="152" rx="17" stroke="#b9d8ff" stroke-width="4" fill="#0b1426"/>
+    <rect x="-39" y="-69" width="78" height="138" rx="10" fill="url(#screen)"/>
+    <rect x="-13" y="-65" width="26" height="5" rx="2.5" fill="#0b1426"/>
+    <use href="#disc" y="-11"/>
+    <path d="M-17 35h34" stroke="white" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(684 115)">
+    <rect x="-80" y="-60" width="160" height="105" rx="9" fill="#0b1426" stroke="#b9d8ff" stroke-width="4"/>
+    <rect x="-73" y="-53" width="146" height="91" rx="3" fill="url(#screen)"/>
+    <use href="#disc" y="-9"/>
+    <path d="M-95 51H95q0 11-12 11H-83q-12 0-12-11" fill="#b9d8ff"/>
+  </g>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="5">
+    <path d="M200 84H566l-14-14m14 14-14 14M200 84l14-14m-14 14 14 14" stroke="#68b6ff"/>
+    <path d="M200 178H566l-14-14m14 14-14 14" stroke="#60ddc6"/>
+  </g>
+  <g font-family="Segoe UI,Arial,sans-serif" text-anchor="middle" fill="#f5f9ff" font-size="29" font-weight="700">
+    <text x="111" y="222">Android</text>
+    <text x="684" y="222">Computer</text>
+    <text x="383" y="57">Files &amp; favorites</text>
+    <text x="383" y="151">Playlists &amp; albums</text>
+  </g>
+</svg>

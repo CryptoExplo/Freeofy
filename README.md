@@ -1,6 +1,8 @@
 <h1 align="center"><img src="docs/freeofy.svg" width="100%" alt="Freeofy — Your music, on your terms."></h1>
 
-**Freeofy is an open-source music and video player for Android, Windows and Linux.** Play files from a folder you choose, build playlists and sync your collection over your home network. No account required.
+**Freeofy plays your music and videos offline.** It’s free and open source, with no account, ads or tracking.
+
+[Get started](#how-freeofy-works) · [All features](#feature-guide) · [Phone sync](#pair-your-phone-with-windows-and-linux)
 
 ## Download Freeofy
 
@@ -27,45 +29,193 @@ Open **Settings → Updates** to check for a release or disable daily GitHub che
 
 ## How Freeofy works
 
-A fresh install starts empty. Select **Choose library folder** on desktop or **Library → Choose library folder** on Android. Freeofy scans the folder and its subfolders in place. Pick a track or video to play it offline.
+**Freeofy starts empty.** Your *library* lists the songs and videos in a folder you choose. The files stay where they are.
 
-![Android flowchart. The Android folder picker or optional YouTube saves via built-in NewPipeExtractor and OkHttp feed the Room library. Media3 ExoPlayer plays the files.](docs/flow-android.svg)
+![Choose a folder, pick a song from the list and play it offline.](docs/guide/start.svg)
 
-**Android** keeps the library index in Room and plays files with Media3 ExoPlayer. NewPipeExtractor and OkHttp come with the app. To [download an album](docs/android.md#albums), open **Search → Albums** and enter its name or paste a public playlist link.
+1. Open Freeofy. Press **Choose library folder** on the blue welcome panel.
+2. Pick **Music** or the folder where you keep your songs. Allow access if asked.
+3. Open **Library → Audio** and select a song. To watch a video, choose **Video** or **Videos**.
 
-![Windows flowchart. Choose a folder or save from YouTube with yt-dlp.exe and Deno or Node.js. Optional ffmpeg.exe merges streams. Freeofy reads tags with music-metadata and plays files through Electron and Chromium.](docs/flow-windows.svg)
+**No songs yet?** Pick an empty folder, then [copy from another device](#pair-your-phone-with-windows-and-linux), [save from YouTube](#save-from-youtube) or [bring over a playlist](#bring-over-playlists).
 
-**Windows** uses `yt-dlp.exe` with **Deno or Node.js** for YouTube. If you enable **Wi-Fi only for downloads**, Freeofy uses PowerShell to check which network adapter carries your traffic.
+<details>
+<summary>I have music, but I can’t see it</summary>
 
-![Linux flowchart. Choose a folder or save from YouTube with yt-dlp and Deno or Node.js. Optional ffmpeg merges streams. Freeofy reads tags with music-metadata and plays files through Electron and Chromium.](docs/flow-linux.svg)
+- **Just added files?** Choose **Settings → Rescan folder**. Freeofy checks folders inside it too. On a computer, the circular arrow does the same thing and stops playback.
+- **Wrong folder?** Open **Settings → Choose library folder**. On Android, choose a folder you can save files in. If a song says **Missing · tap to repair**, tap it to select the folder again.
+- **Songs in different places?** On Android, **Home → Import music** copies individual files into your folder.
+- **File missing?** Both apps look for MP3, M4A, AAC, FLAC, OGG, Opus, WAV, MP4, M4V and WebM. Android also looks for MKV and 3GP. Computers also look for OGA, OGV and WEBA. Playback depends on how the file was recorded.
 
-**Linux** uses `yt-dlp` with **Deno or Node.js** for YouTube. The Wi-Fi check reads network routes from `/proc/net` and wireless adapter information from `/sys/class/net`.
+</details>
 
-Both desktop apps use `music-metadata` to read tags and Electron’s Chromium player for playback. Local playback and phone sync need no extra tools.
+## Feature guide
 
-For YouTube on desktop, [install the tools](desktop/README.md#youtube-downloads) on your `PATH` and restart Freeofy. **FFmpeg** is optional and lets Freeofy combine separate video and audio streams. Only save media you have permission to download.
+[Search](#find-a-song) · [Player](#play-music-and-videos) · [Playlists](#favorites-playlists-and-albums) · [YouTube](#save-from-youtube) · [Imports](#bring-over-playlists) · [Phone sync](#pair-your-phone-with-windows-and-linux) · [Appearance](#make-it-yours) · [Backups](#back-up-your-library)
 
-## Pair your phone with Windows and Linux
+### Find a song
 
-1. Choose a library folder on both devices and join the same private network.
-2. On the computer, open **Phone sync → Show QR code**. On Android, open **Settings → Scan desktop QR code** and scan the screen.
-3. Review the transfer sizes and choose **Start sync** on the computer. Keep Freeofy visible on the phone and running on the computer.
+![Android’s bottom menu has Home, Search, Library, Downloads and Settings.](docs/guide/navigation.svg)
 
-**Files and favorites sync both ways.** Android playlists and albums also copy to desktop. Edits to desktop lists stay on that computer. Sync never deletes files, so a file removed from only one device may return.
+- **Android** — Tap **Search** at the bottom. Type a title, artist or album to see your songs. A genre tile fills in the search box for you.
+- **Computer** — Type in the box at the top to search the current list. Click **Home** on the left to search everything.
 
-[Manual pairing and multiple computers](docs/android.md#pair-your-phone-with-windows-and-linux) · [Automatic sync and troubleshooting](desktop/README.md#automatic-phone-sync)
+### Play music and videos
 
-## Make it yours
+![Drag the dot to jump. From left to right, shuffle, previous, play or pause, next and repeat.](docs/guide/player.svg)
 
-- **Bring over playlists.** In **Settings → Migrate a music library**, preview CSV, TSV, Spotify JSON or ZIP, or Apple Music XML files locally. Starting an import can send track titles and artists to YouTube to find missing songs. See the [Android formats](docs/android.md#migration-formats) and [desktop migration guide](desktop/README.md#migrate-a-music-library).
-- **Customize the player.** Open **Settings → Appearance & layout** to change the accent, switch between lists and cover grids, or rearrange tabs.
-- **Back up your library.** Export albums, playlists and favorites as JSON in Settings. Copy the media files separately.
+Select the title at the bottom to open **Now Playing**. **Queue** shows what plays next.
 
-[Android guide](docs/android.md) · [Desktop guide](desktop/README.md) · [Recover an Android import](docs/android.md#recover-an-existing-import) · [Privacy](PRIVACY.md)
+<details>
+<summary>Queue, repeat and video controls</summary>
+
+- **Shuffle** mixes the order. **Repeat** plays the queue again. On Android, tap Repeat twice to loop one song and a third time to turn it off.
+- Pick a song in **Queue** to jump to it. Open the three dots beside a song and choose **Add to queue** to put it last.
+- **Android** also offers **Play next**. In **Queue**, use the dots to move or remove a song. Freeofy remembers your queue and where you stopped.
+- **Android audio** can keep playing in the background. Choose **Full screen** for video. Video pauses when you leave the app.
+- **Windows and Linux** have **Play all**, volume and mute controls. Press **Space** to play or pause. Press **Esc** to hide a video and click its picture at the bottom left to bring it back.
+
+</details>
+
+### Favorites, playlists and albums
+
+![On Android, use the circled plus for a favorite and vertical dots for options. On a computer, use the heart and horizontal dots.](docs/guide/song-menu.svg)
+
+- **Favorite a song** with the circled **+** in Android’s **Now Playing** or the heart beside a song on a computer.
+- **Save a mix** with the **three dots** beside a song. Pick a playlist or create one.
+- **Group songs** with **Library → Albums → New album** on Android. Computers read album names from your files.
+
+<details>
+<summary>Edit songs, artwork, playlists and albums</summary>
+
+- **Both apps** let you name, rename and delete playlists, add songs and remove them. Removing a song from a list leaves the file alone.
+- **Android** lets you open a playlist, tap **+** to add several tracks or **Edit** to change their order. **Edit → M3U8** saves a playlist for other players. Save it in your library folder.
+- **Android song details** live under the three dots. Change the title or artist, **Choose artwork** or **Add to album**. Use **Save edits** for title and artist changes.
+- **Android albums** can also come from YouTube or a playlist import. Edit custom and imported CSV albums to rename, reorder or remove songs. In a YouTube album, you can rearrange songs you added yourself. [Album guide](docs/android.md#albums)
+
+</details>
+
+### Save from YouTube
+
+![Search for a video, choose Save audio to listen or Save video to watch, then find it in Library.](docs/guide/save.svg)
+
+**Android** has this built in. On **Windows and Linux**, [install the YouTube tools](desktop/README.md#youtube-downloads) first. Playing your own files and syncing need no extra tools.
+
+1. Open **Search** on Android or **Search YouTube** on a computer.
+2. Enter a name or paste a video link. Press **Search**. If Android shows a list, tap a result.
+3. Choose **Save audio** or **Save video**. Follow progress in **Downloads**.
+
+Only save music and videos you have permission to download.
+
+<details>
+<summary>Whole albums, Wi-Fi only and retries</summary>
+
+- **Android** can receive a shared YouTube link. For a whole album, use **Search → Albums**, enter a name or paste a public playlist link, review the songs and tap **Download album**. Each video becomes one audio track, up to 500. A single long video stays one track.
+- **Android Downloads** lets you pause, cancel or retry a save. **Retry all failed** leaves completed songs alone.
+- **Windows and Linux** save one video at a time. You can cancel a save and keep listening. Install `yt-dlp` and either Deno or Node.js, then restart Freeofy. Optional FFmpeg combines separate video and sound.
+- **Settings → Wi-Fi only for downloads** limits saves and imports. Searches and phone sync can still use other connections.
+
+</details>
+
+### Bring over playlists
+
+Freeofy can rebuild playlists from **Spotify**, **Apple Music** or a **spreadsheet**.
+
+![Preview the list on your device. When the import starts, Freeofy can reuse earlier imports and look up missing songs on YouTube.](docs/guide/import.svg)
+
+1. Save a copy of your song list (an **export**) from the other app.
+2. In Freeofy, open **Settings → Migrate a music library**. Choose the file and check the preview.
+3. **Start import** sends missing titles and artists to YouTube and saves the first result as audio. Check that it’s the recording you wanted.
+
+The export stays on your device. Only import music you have permission to save. [Set up YouTube on a computer](desktop/README.md#youtube-downloads)
+
+<details>
+<summary>Accepted files and album options</summary>
+
+- Choose a **Spotify** JSON or ZIP export, an **Apple Music or iTunes** XML export (partial support), or a **CSV or TSV** song list. You can preview several files together and see what was skipped.
+- For CSV or TSV, **Map columns** tells Freeofy which column holds the title, artist, playlist, position or album. You can use the filename as the playlist name. Songs without a playlist go to Favorites.
+- **Create albums from this file** groups new songs by album and artist. **Also link matching saved songs** includes earlier matches without changing the files.
+- See [Android formats and limits](docs/android.md#migration-formats) or the [Windows and Linux import guide](desktop/README.md#migrate-a-music-library).
+
+</details>
+
+<details>
+<summary>Resume an import or fix a wrong song</summary>
+
+- Open **Downloads** to pause, resume or retry an import. Continue there after reopening Freeofy. No need to select the export again.
+- **On a computer**, use **Resume and retry failed** to continue or **Dismiss** to drop unfinished entries. Completed songs stay. Pause the import before syncing or saving a separate video.
+- **On Android**, use **Find manually** for a failed song or **Replace match** in an imported song’s menu. **Try another match** lets Freeofy try a second result when the first one won’t play.
+- **Large import mode** on Android saves one song at a time with breaks and retries. Standard mode lets you choose one to three songs at once on unmetered Wi-Fi.
+- **If YouTube asks for verification on Android**, choose **Resume slowly** to try again later. Already have the files? Copy them into your library, rescan, then choose **Downloads → Review local songs → Link selected** after checking the matches. [Recovery guide](docs/android.md#recover-an-existing-import)
+
+</details>
+
+### Pair your phone with Windows and Linux
+
+![Files and favorites travel both ways. Playlists and albums go from Android to the computer only.](docs/guide/sync.svg)
+
+Choose a folder on each device and connect both to your home Wi-Fi.
+
+1. On the **computer**, open **Phone sync → Show QR code**.
+2. On **Android**, open **Settings → Scan desktop QR code**. Point the camera at the square code.
+3. On the **computer**, review the transfer and choose **Start sync**. Keep Freeofy open on both screens.
+
+**Sync never deletes files.** A song you delete on just one device can come back.
+
+<details>
+<summary>Automatic sync and manual pairing</summary>
+
+- The computer checks automatically while both apps are open. Choose **Phone sync → Sync now** to check immediately.
+- Missing files copy both ways. Changes to favorites travel both ways too. The computer receives Android playlists and albums in order. Edits to lists on the computer stay there.
+- A phone can pair with **two computers**. Scan each computer’s code. Without a camera, choose **Settings → Pair desktop** and follow the [manual pairing instructions](desktop/README.md#automatic-phone-sync).
+- To stop, **Unlink desktop** on Android and **Forget phone** on the computer. Existing copies stay put. [Connection help](docs/android.md#pair-your-phone-with-windows-and-linux)
+
+</details>
+
+### Make it yours
+
+![The same three songs in a dark list and a light cover grid.](docs/guide/appearance.svg)
+
+Open **Settings → Appearance & layout**. Try **Text size → 130%** for larger text. Under **Library**, choose **Cover grid** to browse by picture.
+
+<details>
+<summary>Colors, sorting, tabs and player settings</summary>
+
+- **Colors & type** — Preview light, dark, OLED or system mode. Pick an accent color, title weight and corner shape.
+- **Library** — Choose spacing, columns, artwork size and shape. Show artists, duration or favorite markers. Sort by title, artist, date added or album in either direction. Start with audio or video.
+- **Navigation & mini-player** — Reorder tabs, show labels and choose the size, artwork, buttons and progress bar of the player at the bottom.
+- **Now Playing & Search** — Change cover size and shape, open the queue automatically or switch between compact and detailed search results.
+- **Reset appearance** restores the original look and keeps your library.
+
+</details>
+
+### Back up your library
+
+![Keep both the folder with your songs and videos and the JSON file with albums, playlists and favorites.](docs/guide/backup.svg)
+
+1. **Copy your music folder** to another drive. This saves the actual songs and videos.
+2. Choose **Settings → Back up albums, playlists and favorites**. Keep the small **JSON** file with that copy.
+
+To restore, choose the copied folder in Freeofy, then **Settings → Restore JSON backup** and select the JSON file.
+
+[Android guide](docs/android.md) · [Windows and Linux guide](desktop/README.md) · [Privacy](PRIVACY.md) · [Back to downloads](#download-freeofy)
 
 ## Build from source
 
 [Windows and Linux build instructions](desktop/README.md#build-from-source) · [Android verification report](verification/REPORT.md) · [Development plan](DEVELOPMENT_PLAN.md)
+
+<details>
+<summary>How each app finds and plays files</summary>
+
+![Android uses built-in NewPipeExtractor and OkHttp for YouTube, Room for the library and Media3 ExoPlayer for playback.](docs/flow-android.svg)
+
+![Windows uses yt-dlp with Deno or Node.js for YouTube, music-metadata for tags and Chromium for playback.](docs/flow-windows.svg)
+
+![Linux uses yt-dlp with Deno or Node.js for YouTube, music-metadata for tags and Chromium for playback.](docs/flow-linux.svg)
+
+For Wi-Fi checks, Windows uses PowerShell to identify the active network adapter. Linux reads routes from `/proc/net` and adapter information from `/sys/class/net`.
+
+</details>
 
 ### Android command line build
 

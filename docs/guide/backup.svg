@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="265" viewBox="0 0 800 212" role="img" aria-labelledby="title desc">
+  <title id="title">Keep two things for a backup</title>
+  <desc id="desc">Copy your folder for the actual songs and videos. Also save the Freeofy JSON file for albums, playlists and favorites.</desc>
+  <rect width="800" height="212" rx="20" fill="#0e1c33"/>
+  <g transform="translate(200 66)">
+    <path fill="#1963c9" d="M-52-31q0-9 9-9h26l12 10h48q9 0 9 9v52H-52Z"/>
+    <rect x="-45" y="-21" width="90" height="44" rx="4" fill="#deefff"/>
+    <path fill="#398efc" d="M-48-13H48q9 0 8 9l-4 32q-1 8-10 8H-42q-9 0-10-8l-4-32q-1-9 8-9"/>
+    <path fill="white" d="M-7-2 14 11-7 24Z"/>
+  </g>
+  <path d="M376 108h48m-24-24v48" stroke="#7dbcff" stroke-width="7" stroke-linecap="round"/>
+  <g transform="translate(600 65)">
+    <path d="M-33-33q0-8 8-8H9l24 24v50q0 8-8 8H-25q-8 0-8-8Z" fill="#deefff"/>
+    <path d="M9-41v24h24" fill="#88bcff"/>
+    <path d="M-18-5h36M-18 8h36M-18 21H6" stroke="#185fc6" stroke-width="4.5" stroke-linecap="round"/>
+  </g>
+  <g font-family="Segoe UI,Arial,sans-serif" text-anchor="middle">
+    <g font-size="30" fill="#f5f9ff" font-weight="700">
+      <text x="200" y="140">Library folder</text>
+      <text x="600" y="140">JSON backup</text>
+    </g>
+    <g font-size="25" fill="#bcd0ea">
+      <text x="200" y="183">Songs and videos</text>
+      <text x="600" y="183">Albums, playlists, favorites</text>
+    </g>
+  </g>
+</svg>

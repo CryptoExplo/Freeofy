@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="275" viewBox="0 0 800 220" role="img" aria-labelledby="title desc">
+  <title id="title">What happens when you import a song list</title>
+  <desc id="desc">Preview the list on your device. After you start, Freeofy can reuse a previous match. For missing music it searches YouTube by title and artist.</desc>
+  <rect width="800" height="220" rx="20" fill="#0e1c33"/>
+  <path d="M20 0H270V220H20Q0 220 0 200V20Q0 0 20 0" fill="#142c52"/>
+  <g transform="translate(135 82)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-40-49h53l24 24v66q0 8-8 8h-61q-8 0-8-8Z" fill="#e2efff"/>
+    <path d="M13-49v24h24" fill="#88bcff"/>
+    <path d="M-25-17h28m-28 16H1m-26 16h16m-16 16h22" stroke="#1c5ebc" stroke-width="5"/>
+    <circle cx="23" cy="16" r="24" stroke="#142c52" stroke-width="5" fill="#2878ed"/>
+    <path d="M41 34l17 17" stroke="#88bcff" stroke-width="9"/>
+    <path d="M13 16l7 7 13-15" stroke="white" stroke-width="4" fill="none"/>
+  </g>
+  <circle cx="270" cy="110" r="24" fill="#236ddd"/>
+  <path d="M259 110h22l-9-9m9 9-9 9" fill="none" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M320 110H768" stroke="#304765" stroke-width="2"/>
+  <g font-family="Segoe UI,Arial,sans-serif">
+    <text x="135" y="182" font-size="30" font-weight="700" text-anchor="middle" fill="#f5f9ff">Preview list</text>
+    <g fill="#bcd0ea" font-size="26">
+      <text x="324" y="41">Already imported?</text>
+      <text x="324" y="146">Missing song?</text>
+    </g>
+    <g fill="#f5f9ff" font-size="30" font-weight="700">
+      <text x="324" y="84">Reuse the saved file</text>
+      <text x="324" y="189">Search YouTube</text>
+    </g>
+  </g>
+  <circle cx="726" cy="58" r="26" fill="#183f4c"/>
+  <path d="M713 58l9 9 17-19" stroke="#65e4c5" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="694" y="141" width="64" height="44" rx="12" fill="#e32c3d"/>
+  <path d="M719 152l18 11-18 11Z" fill="#fff"/>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="270" viewBox="0 0 800 216" role="img" aria-labelledby="title desc">
+  <title id="title">Two ways to save a YouTube result</title>
+  <desc id="desc">Search or paste a video link. Pick Save audio to listen or Save video to watch. Both go into your library.</desc>
+  <rect width="800" height="216" rx="20" fill="#0e1c33"/>
+  <g fill="none" stroke="#74b6ff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5">
+    <path d="M177 108h34q14 0 14-14V76q0-14 14-14h26l-10-10m10 10-10 10"/>
+    <path d="M211 108q14 0 14 14v18q0 14 14 14h26l-10-10m10 10-10 10"/>
+    <path d="M534 62h23q14 0 14 14v64q0 14-14 14h-23M571 108h47l-10-10m10 10-10 10"/>
+  </g>
+  <g stroke="#f5f9ff" stroke-width="6" fill="none" stroke-linecap="round">
+    <circle cx="95" cy="82" r="26"/><path d="M114 101l20 20"/>
+    <path d="M671 62v57M689 62v57M706 65l22 53"/>
+  </g>
+  <g font-family="Segoe UI,Arial,sans-serif" fill="#f5f9ff" font-size="30" font-weight="700">
+    <text x="104" y="166" text-anchor="middle">Search</text>
+    <text x="698" y="166" text-anchor="middle">Library</text>
+    <rect x="283" y="28" width="234" height="68" rx="34" fill="#185fc6"/>
+    <rect x="283" y="120" width="234" height="68" rx="34" fill="#185fc6"/>
+    <g stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M313 70V51l20-4v19m-20 4a5 5 0 1 1-5-5h5m20 1a5 5 0 1 1-5-5h5"/>
+      <rect x="304" y="142" width="34" height="24" rx="4"/>
+    </g>
+    <path d="M317 148l10 6-10 6Z"/>
+    <text x="351" y="72" font-size="28">Save audio</text>
+    <text x="351" y="164" font-size="28">Save video</text>
+  </g>
+</svg>

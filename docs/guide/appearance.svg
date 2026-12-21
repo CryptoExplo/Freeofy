@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="340" viewBox="0 0 800 272" role="img" aria-labelledby="title desc">
+  <title id="title">Two ways to see the same music</title>
+  <desc id="desc">An example library in a dark list and a light cover grid. You can pick your layout and theme separately.</desc>
+  <defs>
+    <g id="hills">
+      <path d="M0 0h100v100H0Z" fill="#60baff"/>
+      <circle cx="65" cy="31" r="16" fill="#fff6cb"/>
+      <path d="M0 65 35 32 71 67 100 50V100H0Z" fill="#2764c3"/>
+      <path d="M0 87 31 69 54 79 100 39V100H0Z" fill="#153779"/>
+    </g>
+    <g id="sea">
+      <path d="M0 0h100v100H0Z" fill="#b1f2df"/>
+      <path d="M0 39q19-18 48 0t52 0V100H0Z" fill="#40c7b9"/>
+      <path d="M0 62q21 11 50-3t50 0V100H0Z" fill="#117888"/>
+      <path d="M0 72Q20 58 50 76T100 74V100H0Z" fill="#154268"/>
+    </g>
+    <g id="sun">
+      <path d="M0 0h100v100H0Z" fill="#5b3cb1"/>
+      <circle cx="50" cy="54" r="36" fill="#ffad81"/>
+      <path d="M0 57h100v43H0Z" fill="#31265f"/>
+      <path d="M17 62h66M24 69h52M31 76h38M38 83h24" stroke="#fc869a" stroke-width="3"/>
+    </g>
+  </defs>
+  <rect width="800" height="272" rx="20" fill="#0e1c33"/>
+  <path d="M400 0H780Q800 0 800 20V252Q800 272 780 272H400Z" fill="#e6f0ff"/>
+  <g font-family="Segoe UI,Arial,sans-serif" fill="#f5f9ff">
+    <g font-size="30" font-weight="700" text-anchor="middle">
+      <text x="200" y="45">List</text>
+      <text x="600" y="45" fill="#0e1c33">Cover grid</text>
+    </g>
+    <g transform="translate(42 66)">
+      <use href="#hills" transform="scale(.5)"/>
+      <use href="#sea" transform="translate(0 64) scale(.5)"/>
+      <use href="#sun" transform="translate(0 128) scale(.5)"/>
+      <g font-size="26" font-weight="600">
+        <text x="68" y="34">Daybreak</text>
+        <text x="68" y="98">Tides</text>
+        <text x="68" y="162">Dusk</text>
+      </g>
+      <path d="M284 25h.5m13 0h.5m13 0h.5M284 89h.5m13 0h.5m13 0h.5M284 153h.5m13 0h.5m13 0h.5"
+        stroke="#97b4d9" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(427 83)" fill="#0e1c33" font-size="22" font-weight="600" text-anchor="middle">
+      <use href="#hills"/><use href="#sea" x="123"/><use href="#sun" x="246"/>
+      <text x="50" y="134">Daybreak</text>
+      <text x="173" y="134">Tides</text>
+      <text x="296" y="134">Dusk</text>
+    </g>
+  </g>
+</svg>

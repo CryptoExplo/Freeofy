@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="265" viewBox="0 0 800 212" role="img" aria-labelledby="title desc">
+  <title id="title">Play a file from your device</title>
+  <desc id="desc">Pick a folder containing music. Choose a song from the list Freeofy finds. You can listen without an internet connection.</desc>
+  <defs>
+    <linearGradient id="panel" x2="1" y2=".5">
+      <stop stop-color="#142c52"/><stop offset="1" stop-color="#0b1426"/>
+    </linearGradient>
+    <linearGradient id="folder" x2=".2" y2="1">
+      <stop stop-color="#77c4ff"/><stop offset="1" stop-color="#187bff"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="212" rx="20" fill="url(#panel)"/>
+  <g fill="none" stroke="#76baff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M233 84h54l-12-12m12 12-12 12M504 84h54l-12-12m12 12-12 12"/>
+  </g>
+  <g transform="translate(132 84)">
+    <path fill="#1963c9" d="M-65-32q0-12 12-12h35l13 12H53q12 0 12 12v53H-65Z"/>
+    <rect x="-55" y="-22" width="110" height="50" rx="5" fill="#deefff"/>
+    <path fill="url(#folder)" d="M-60-12H60q11 0 10 10l-5 38q-1 10-12 10H-53q-11 0-12-10l-5-38q-1-10 10-10"/>
+    <path fill="#fff" d="M-9 25V4l28-6v25a9 7 0 1 1-5-6V7l-18 4v18a9 7 0 1 1-5-4"/>
+  </g>
+  <g transform="translate(400 84)">
+    <rect x="-84" y="-54" width="168" height="108" rx="14" fill="#0b1528" stroke="#3d5880" stroke-width="2"/>
+    <rect x="-76" y="-16" width="152" height="32" rx="6" fill="#165ccb"/>
+    <g stroke-width="6" stroke-linecap="round">
+      <path d="M-32-33h81M-32 33h67" stroke="#7090b9"/>
+      <path d="M-32 0h88" stroke="#f5f9ff"/>
+    </g>
+    <rect x="-68" y="-44" width="22" height="22" rx="4" fill="#84a6e4"/>
+    <rect x="-68" y="22" width="22" height="22" rx="4" fill="#6dd4cc"/>
+    <path fill="white" d="M-64-10-48 0-64 10Z"/>
+    <path d="M25 0l15 49 8-14 16 19 8-7-16-19 16-4Z" fill="#fff" stroke="#0b1528" stroke-linejoin="round" stroke-width="3"/>
+  </g>
+  <g transform="translate(668 84)">
+    <path d="M-93-6v12m10-22v32m10-45v58m10-40v22M63-11v22m10-40v58m10-45v32m10-22v12" stroke="#62adff" stroke-width="5" stroke-linecap="round"/>
+    <circle r="54" fill="#143767"/>
+    <circle r="44" fill="#f5f9ff"/>
+    <path d="M-11-20 21 0-11 20Z" fill="#1167dd"/>
+  </g>
+  <g font-family="Segoe UI,Arial,sans-serif" font-size="30" font-weight="700" fill="#f5f9ff" text-anchor="middle">
+    <text x="132" y="182">Pick a folder</text>
+    <text x="400" y="182">Choose a song</text>
+    <text x="668" y="182">Play offline</text>
+  </g>
+</svg>

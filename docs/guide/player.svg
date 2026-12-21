@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="295" viewBox="0 0 800 236" role="img" aria-labelledby="title desc">
+  <title id="title">Player controls</title>
+  <desc id="desc">Drag the dot to jump to another part of a song. The buttons from left to right are shuffle, previous, play or pause, next and repeat.</desc>
+  <rect width="800" height="236" rx="20" fill="#0e1c33"/>
+  <g font-family="Segoe UI,Arial,sans-serif" text-anchor="middle">
+    <text x="342" y="40" fill="#8ccaff" font-size="27" font-weight="600">Drag to jump</text>
+    <g fill="#bcd0ea" font-size="24">
+      <text x="64" y="74">1:12</text>
+      <text x="736" y="74">3:00</text>
+    </g>
+    <path d="M110 66H690" stroke="#415572" stroke-width="8" stroke-linecap="round"/>
+    <path d="M110 66H342" stroke="#429cff" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="342" cy="66" r="18" fill="#429cff" opacity=".28"/>
+    <circle cx="342" cy="66" r="10" fill="#fff"/>
+    <g transform="translate(0 140)" fill="#f5f9ff">
+      <g stroke="#f5f9ff" stroke-linejoin="round" stroke-linecap="round" stroke-width="4" fill="none">
+        <path d="M60-14h8c13 0 18 28 32 28h6l-7-7m7 7-7 7M60 14h8q6 0 10-8m11-12q5-8 11-8h6l-7-7m7 7-7 7"/>
+        <path d="M698-2v-6q0-7 7-7h30l-7-7m7 7-7 7M738 2v6q0 7-7 7h-30l7-7m-7 7 7 7"/>
+      </g>
+      <path d="M224-17h5v34h-5zM255-18 230 0l25 18Z"/>
+      <circle cx="400" r="39"/>
+      <path d="M388-17 414 0l-26 17Z" fill="#0e1c33"/>
+      <path d="M571-17h5v34h-5zM545-18 570 0l-25 18Z"/>
+    </g>
+    <g fill="#f5f9ff" font-size="27" font-weight="600">
+      <text x="82" y="212">Shuffle</text>
+      <text x="240" y="212">Previous</text>
+      <text x="400" y="212">Play / pause</text>
+      <text x="560" y="212">Next</text>
+      <text x="718" y="212">Repeat</text>
+    </g>
+  </g>
+</svg>
