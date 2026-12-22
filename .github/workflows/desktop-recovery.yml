@@ -1,0 +1,74 @@
+name: Publish tested Windows and Linux downloads
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Desktop tag run with passed Windows and Linux checks and unavailable Mac runners
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  checks: read
+  contents: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'CryptoExplo/Freeofy'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run }}
+    steps:
+      - name: Require the original tagged workflow and passing platform checks
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          api="repos/$GH_REPO/actions/runs/$RUN_ID"
+          gh api "$api" > run.json
+          jq -e '.event == "push" and .path == ".github/workflows/desktop.yml" and .status == "completed"' run.json
+          tag=$(jq -r .head_branch run.json)
+          [[ "$tag" =~ ^desktop-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha=$(jq -r .head_sha run.json)
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$sha"
+          gh api "$api/jobs" > jobs.json
+          for name in windows desktop; do
+            jq -e --arg name "$name" 'any(.jobs[]; .name == $name and .conclusion == "success")' jobs.json
+          done
+          jq -e '[.jobs[] | select(.name | startswith("mac ("))] | length == 2 and all(.conclusion == "cancelled")' jobs.json
+          for id in $(jq -r '.jobs[] | select(.name | startswith("mac (")) | .id' jobs.json); do
+            gh api "repos/$GH_REPO/check-runs/$id/annotations" | jq -e 'any(.[]; .message | contains("job was not acquired"))'
+          done
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "SOURCE=$sha" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run }}
+          merge-multiple: true
+          path: dist
+      - name: Verify and publish without changing Android latest
+        working-directory: dist
+        run: |
+          sums=Freeofy-Desktop-SHA256SUMS.txt
+          sha256sum Freeofy-Setup.exe Freeofy-Tool-Sources.zip >> "$sums"
+          test "$(wc -l < "$sums")" = 5
+          sha256sum -c "$sums"
+          gh api "repos/$GH_REPO/contents/desktop/release-notes.txt?ref=$SOURCE" --jq .content | base64 -d | sed '/^Mac builds/d' > notes.md
+          {
+            echo 'Windows and Linux downloads are ready. GitHub could not allocate Mac runners. Mac packages are pending.'
+            echo
+            echo 'Open **Freeofy-Setup.exe** on Windows or allow execution of **Freeofy.AppImage** on Linux. Both are x64 builds without an OS code signature. Portable archives require manual extraction.'
+            echo
+            echo 'The tool sources archive includes yt-dlp and FFmpeg sources and build scripts.'
+            echo
+            echo "[Corresponding source](https://github.com/$GH_REPO/tree/$SOURCE) · [Desktop guide](https://github.com/$GH_REPO/blob/$SOURCE/desktop/README.md)"
+            echo
+            echo 'SHA-256'
+            echo '~~~'
+            cat "$sums"
+            echo '~~~'
+          } >> notes.md
+          gh release create "$TAG" --verify-tag --latest=false --title "Freeofy Desktop ${TAG#desktop-v}" --notes-file notes.md \
+            Freeofy-Setup.exe Freeofy.AppImage Freeofy-Windows-x64.zip Freeofy-Linux-x64.tar.gz Freeofy-Tool-Sources.zip "$sums"

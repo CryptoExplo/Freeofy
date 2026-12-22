@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing unpublished desktop-vX.Y.Z tag
+        description: Existing desktop-vX.Y.Z tag awaiting publication or Mac downloads
         required: true
         type: string
       alternate_intel:
@@ -208,6 +208,19 @@ jobs:
           SOURCE_SHA=$(git rev-parse HEAD)
           test "$RELEASE_TAG" = "desktop-v$(node -p "require('./desktop/package.json').version")"
           cd dist
+          # Keep already published Windows and Linux downloads intact after a Mac outage.
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > previous.md; then
+            grep -Fq "tree/$SOURCE_SHA)" previous.md
+            grep -Fq 'GitHub could not allocate Mac runners. Mac packages are pending.' previous.md
+            sha256sum Freeofy-macOS-arm64.dmg Freeofy-macOS-x64.dmg > Freeofy-macOS-SHA256SUMS.txt
+            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" Freeofy-macOS-*.dmg Freeofy-macOS-SHA256SUMS.txt
+            sed -i 's/GitHub could not allocate Mac runners. Mac packages are pending./Experimental Mac disk images are available for Apple silicon (arm64) and Intel (x64). They have ad-hoc signatures and no Apple notarization./' previous.md
+            if [ "${{ inputs.cross_arm64 }}" = "true" ]; then
+              echo 'Apple silicon was cross-compiled and tested on Intel only.' >> previous.md
+            fi
+            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --latest=false --notes-file previous.md
+            exit 0
+          fi
           sha256sum Freeofy-Setup.exe Freeofy-Tool-Sources.zip Freeofy-macOS-arm64.dmg Freeofy-macOS-x64.dmg >> Freeofy-Desktop-SHA256SUMS.txt
           sha256sum -c Freeofy-Desktop-SHA256SUMS.txt
           # The download buttons move to this release once its signed feed is on main.
