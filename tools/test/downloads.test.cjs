@@ -3,24 +3,28 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const fs = require('node:fs')
 const path = require('node:path')
-const { readmeFor, releaseChanges } = require('../downloads.cjs')
+const { readmeFor, releaseChanges, downloadInfo } = require('../downloads.cjs')
 const { readFeed } = require('../../desktop/updates.cjs')
 
 const read = name => fs.readFileSync(path.resolve(__dirname, '../..', name), 'utf8')
 const feed = read('desktop/updates.json')
 const summary = 'Release summary.\n\nSource and checksums.'
 function releases() {
+  const macTag = 'desktop-v' + downloadInfo(feed, 'darwin-arm64').version
   const desktop = {
     tag_name: 'desktop-v' + readFeed(feed, 'win32').version,
     assets: ['linux', 'win32', 'darwin-arm64', 'darwin-x64'].map(platform => {
-      const { url, sha256, size } = readFeed(feed, platform)
+      const { url, sha256, size } = downloadInfo(feed, platform)
       return { name: url.split('/').pop(), state: 'uploaded', size, browser_download_url: url, digest: 'sha256:' + sha256 }
     }),
     body: summary
   }
   const android = { tag_name: 'v1.0.0', body: summary,
     assets: [{ name: 'Freeofy.apk', state: 'uploaded', size: 1, digest: 'sha256:' + 'a'.repeat(64) }] }
-  return [desktop, android]
+  const mac = { tag_name: macTag, body: summary, assets: desktop.assets.filter(a => a.name.endsWith('.dmg')) }
+  if (macTag === desktop.tag_name) return [desktop, android]
+  desktop.assets = desktop.assets.filter(a => !a.name.endsWith('.dmg'))
+  return [desktop, android, mac]
 }
 
 test('signing a new desktop feed refreshes the README buttons and portable links together', () => {
@@ -32,10 +36,10 @@ test('signing a new desktop feed refreshes the README buttons and portable links
 })
 
 test('only verified releases get buttons, preserving notes, Android summary and older release assets', () => {
-  const [desktop, android] = releases()
+  const [desktop, android, ...previous] = releases()
   const draft = { ...android, draft: true, tag_name: 'v1.0.2' }
   const preview = { ...desktop, prerelease: true, tag_name: 'desktop-v1.0.3-beta' }
-  const all = [draft, preview, android, desktop]
+  const all = [draft, preview, android, desktop, ...previous]
   const apply = tag => {
     for (const { release, body } of releaseChanges(all, tag, feed)) release.body = body
   }
@@ -62,8 +66,8 @@ test('only verified releases get buttons, preserving notes, Android summary and 
 })
 
 test('incomplete, mismatched or unpublished downloads never replace a working button', () => {
-  const [desktop, android] = releases()
-  const check = () => releaseChanges([desktop, android], android.tag_name, feed)
+  const [desktop, android, ...previous] = releases()
+  const check = () => releaseChanges([desktop, android, ...previous], android.tag_name, feed)
   android.draft = true
   assert.throws(check)
   android.draft = false
@@ -72,4 +76,14 @@ test('incomplete, mismatched or unpublished downloads never replace a working bu
   desktop.assets = []
   assert.throws(check)
   assert.throws(() => releaseChanges([desktop], desktop.tag_name, feed))
+})
+
+test('Mac download links require a signed feed and the matching disk images', () => {
+  const [desktop, android, ...previous] = releases()
+  const owner = previous[0] || desktop
+  owner.assets.find(a => a.name.endsWith('.dmg')).size++
+  assert.throws(() => releaseChanges([desktop, android, ...previous], android.tag_name, feed))
+  const edited = JSON.parse(feed)
+  edited.macDownloads = { ...edited, signature: 'invalid' }
+  assert.throws(() => readmeFor(read('README.md'), JSON.stringify(edited)))
 })

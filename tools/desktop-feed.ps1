@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Run as the Windows release owner after downloading and checking all four public files.
-param([switch]$Initialize, [string]$Directory)
+param([switch]$Initialize, [string]$Directory, [switch]$DeferMac)
 $ErrorActionPreference = 'Stop'
 $folder = Join-Path $env:LOCALAPPDATA 'Freeofy\Signing'
 $file = Join-Path $folder 'desktop-ed25519.dpapi'
@@ -14,5 +14,10 @@ if ($Initialize) {
 }
 $secret = Get-Content -LiteralPath $file | ConvertTo-SecureString
 $credential = [pscredential]::new('desktop', $secret)
-$credential.GetNetworkCredential().Password | node "$PSScriptRoot/desktop-feed.cjs" $Directory
+$flags = @()
+if ($DeferMac) {
+    if (!$Directory) { throw 'Specify the verified Windows and Linux download folder.' }
+    $flags += '--defer-mac'
+}
+$credential.GetNetworkCredential().Password | node "$PSScriptRoot/desktop-feed.cjs" $Directory @flags
 if ($LASTEXITCODE -ne 0) { throw 'Desktop feed failed' }

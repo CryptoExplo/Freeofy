@@ -113,6 +113,10 @@ On a Mac use Python 3.12, Xcode command line tools and Node.js 24. Run `npm ci -
 
 If GitHub cannot allocate an Apple silicon runner, the desktop workflow can retry an unpublished tag with `cross_arm64`. It first builds and tests the Intel image, then runs `python3 macos.py --arm64` on that same Mac. This checks the ARM binaries and signatures, mounts the disk image and runs its packaged player code in Intel Electron. Native Apple silicon playback and tool execution remain untested in this fallback. If GitHub also cannot assign a macOS 15 Intel runner, select **alternate_intel** to retry with macOS 26 on Intel using the same tag.
 
+If GitHub cancels both Mac jobs because no runner was assigned, **Publish tested Windows and Linux downloads** can release the successful installer and archive jobs from the original tag run. Supply the run ID. Verify the public downloads and run the feed script with **-DeferMac**. The Mac website buttons will keep pointing to the last verified disk images. Older Mac clients cannot check for updates until a complete feed is available.
+
+When runners are available, dispatch **Freeofy Desktop** on main with the same tag. The workflow adds just the missing Mac downloads and their checksum file to the release. Verify them in the same folder and run the signing script again without **-DeferMac**. Commit the refreshed README and signed feed together.
+
 ### Windows and Linux
 
 From desktop/ with Python 3.11+ and Node.js 24, run

@@ -18,12 +18,21 @@ function button(name, url, prefix) {
   return '[![' + label + '](' + prefix + 'download-' + name.toLowerCase() + '.svg)](' + url + ')'
 }
 
+function downloadInfo(feed, platform) {
+  const prior = platform.startsWith('darwin-') && JSON.parse(feed).macDownloads
+  return readFeed(prior ? JSON.stringify(prior) : feed, platform)
+}
+
 function readmeFor(text, feed) {
   const { version } = readFeed(feed, 'win32')
-  const next = text.replace(/(https:\/\/github\.com\/CryptoExplo\/Freeofy\/releases\/(?:download|tag)\/desktop-v)\d+\.\d+\.\d+/g,
-    (_, prefix) => prefix + version)
+  const mac = downloadInfo(feed, 'darwin-arm64').version
+  const notice = mac === version ? '' : 'The buttons above still download **' + mac +
+    '** while GitHub Mac builds are pending. This version retains pairings. Use **Phone sync → Forget phone** to remove a saved phone. One-time sync and in-app update checks require the new Mac release. '
+  const next = text.replace(/(\*\*macOS · Experimental\*\* · ).*?(?=\[Mac installation and updates\])/, '$1' + notice)
+    .replace(/(https:\/\/github\.com\/CryptoExplo\/Freeofy\/releases\/(?:download|tag)\/desktop-v)\d+\.\d+\.\d+/g,
+      (match, prefix, offset, input) => prefix + (input.startsWith('/Freeofy-macOS-', offset + match.length) ? mac : version))
   for (const name of ['Android', 'iOS', ...Object.keys(platforms)]) {
-    const url = name === 'Android' ? apk : name === 'iOS' ? ios : readFeed(feed, platforms[name]).url
+    const url = name === 'Android' ? apk : name === 'iOS' ? ios : downloadInfo(feed, platforms[name]).url
     assert.equal(next.split(button(name, url, 'docs/')).length, 2, 'Expected one current ' + name + ' button')
   }
   return next
@@ -47,8 +56,12 @@ function releaseChanges(releases, latest, feed) {
   const desktop = releases.find(r => r.tag_name === 'desktop-v' + readFeed(feed, 'win32').version)
   const links = []
   for (const [name, platform] of Object.entries(platforms)) {
-    const info = readFeed(feed, platform)
-    checkAsset(desktop, info.url.split('/').pop(), info)
+    const info = downloadInfo(feed, platform)
+    const source = releases.find(r => r.tag_name === 'desktop-v' + info.version)
+    checkAsset(source, info.url.split('/').pop(), info)
+    if (source !== desktop && name === 'Mac-ARM64') {
+      links.push('**Mac ' + info.version + ' · Previous release** · One-time sync requires the upcoming Mac update. Use **Forget phone** to remove saved pairings.')
+    }
     links.push(button(name, info.url, images))
   }
 
@@ -112,7 +125,7 @@ async function sync(publish) {
   console.log('Checked ' + releases.length + ' releases. Changes: ' + changes.length)
 }
 
-module.exports = { readmeFor, releaseChanges }
+module.exports = { readmeFor, releaseChanges, downloadInfo }
 if (require.main === module) sync(process.argv[2] === '--publish').catch(error => {
   console.error(error.message)
   process.exitCode = 1
