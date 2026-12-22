@@ -112,31 +112,44 @@ async function test() {
       busy = true
       for (const [from,to] of [[pc,phone],[phone,pc]]) {
         for (const data of await from('window.socket?.messages.splice(0) || []')) {
-          if (data.dst) await to('socket.onmessage({data:' + JSON.stringify(JSON.stringify(data)) + '})')
+          if (data.dst) await to('if (window.socket?.id === ' + JSON.stringify(data.dst) +
+            ') socket.onmessage?.({data:' + JSON.stringify(JSON.stringify(data)) + '})')
         }
       }
       busy = false
     },40)
   }
-  await pc('$("iphone").click();dialog.querySelector(".primary").click()')
-  await wait(pc,'!!dialog.querySelector("canvas")')
-  const code = await pc('dialog.querySelectorAll("h2")[1].textContent')
-  await phone('join(' + JSON.stringify(code) + ')')
-  await wait(phone,'!!codeCheck',340)
-  await wait(pc,'!!dialog.querySelector("button.primary")')
-  assert.equal(await pc('dialog.querySelectorAll("h2")[1].textContent'),await phone('codeCheck'))
-  assert.equal(await phone('paired'),false)
-  await pc('dialog.querySelector(".primary").click()')
+  async function connect() {
+    await wait(pc, '!busy && !$("iphone").disabled')
+    await pc('$("iphone").click();dialog.querySelector(".primary").click()')
+    await wait(pc,'!!dialog.querySelector("canvas")')
+    const code = await pc('dialog.querySelectorAll("h2")[1].textContent')
+    await phone('join(' + JSON.stringify(code) + ')')
+    await wait(phone,'!!codeCheck || !stopLink',340)
+    if (!await phone('codeCheck')) throw Error(await phone('document.body.innerText') + await pc('dialog.textContent'))
+    await wait(pc,'!!dialog.querySelector("button.primary")')
+    assert.equal(await pc('dialog.querySelectorAll("h2")[1].textContent'),await phone('codeCheck'))
+    assert.equal(await phone('paired'),false)
+    await pc('dialog.querySelector(".primary").click()')
+  }
+  async function disconnected() {
+    await wait(phone,'!paired && !stopLink && !sendMessage && !catalog.length')
+    await wait(pc,'dialog.textContent.includes("Disconnected")')
+    await pc('new Promise(resolve => { dialog.addEventListener("close", () => resolve(true), { once:true }); dialog.close() })')
+  }
+  await connect()
   await wait(phone,'pending[0].items?.length && pending[1].saved')
   await phone('page.querySelector(".box button").click()')
   await wait(phone,'library.length === 2')
+  await disconnected()
+  await connect()
+  await wait(phone,'paired')
   await phone('go("Settings"); listComputer()')
   await wait(phone,'!listing && catalog.length === 3')
   await phone('enqueueCopies([catalog.find(t=>t.name==="Local.wav")])')
   await wait(phone,'library.length === 3')
   assert.equal(await phone('fileFor(library[0]).then(f=>f.size)'),wav.length)
-  await pc('dialog.close()')
-  await wait(phone,'!paired')
+  await disconnected()
   clearInterval(routing)
   await delay(120)
   server.close()

@@ -88,11 +88,16 @@ function downloadsPage() {
     if (job !== active) box.append(btn(job.saved ? 'Clear' : 'Remove', () => {
       pending = pending.filter(x => x !== job)
       persist()
+      if (paired && !listing && !active && !pending.some(j => !j.saved && !j.error)) stopLink?.()
       render()
     }))
     else box.append(btn('Stop and disconnect', () => stopLink?.()))
     page.append(box)
   }
+}
+function idle() {
+  clearTimeout(timeout)
+  timeout = setTimeout(() => stopLink?.('Session expired. Use a new code.'), 180000)
 }
 function resetTimeout() {
   clearTimeout(timeout)
@@ -121,6 +126,8 @@ function finish(job, error) {
   persist()
   refreshSync()
   pump()
+  if (!active && !listing && !pending.some(j => j.items)) stopLink?.('Finished. Disconnected.')
+  else if (!active && !listing) idle()
 }
 function listComputer(start = 0) {
   listing = true
@@ -147,6 +154,7 @@ function receive(msg) {
   if (msg.kind === 'approved' && codeCheck && !paired) {
     paired = true
     codeCheck = ''
+    idle()
     if (pending.some(j => !j.saved && !j.error)) go('Downloads')
     else refreshSync()
     pump()
@@ -162,7 +170,7 @@ function receive(msg) {
       write({ kind:'list', start:catalog.length })
     } else {
       listing = false
-      clearTimeout(timeout)
+      idle()
       refreshSync()
       if (!catalog.length) toast('No tracks in this desktop folder.')
       pump()
@@ -233,6 +241,7 @@ function join(value) {
       paired: (check, send) => {
         sendMessage = send
         codeCheck = check
+        idle()
         go('Settings')
       }, receive,
       closed: reason => {
@@ -243,6 +252,7 @@ function join(value) {
         catalog = []
         // Desktop index positions only make sense during the approved session.
         pending = pending.filter(j => !j.copy || j.saved)
+        for (const job of pending) delete job.number
         persist()
         refreshSync()
         toast(reason)
@@ -284,7 +294,7 @@ function settingsPage() {
   page.append(el('h1','Computer sync'))
   if (stopLink) {
     if (codeCheck) page.append(el('p','Compare these groups on your computer. Approve only if both screens match.'), el('h2',codeCheck))
-    else page.append(el('p',paired ? 'Connected. Keep both apps open during transfers.' : 'Connecting…'))
+    else page.append(el('p',paired ? 'Connected until this batch finishes. Keep both apps open.' : 'Connecting…'))
     page.append(btn('Disconnect', () => stopLink(), 'pill'))
   } else {
     const input = field('12-digit connection code')
@@ -292,7 +302,7 @@ function settingsPage() {
     input.maxLength = 16
     page.append(el('p','On Windows, Mac or Linux, choose a library folder and open iPhone & iPad → Create connection code. Use the same Wi-Fi.'),
       btn('Scan desktop code',scan,'primary wide'), input, btn('Connect',() => join(input.value),'pill wide'),
-      el('p','PeerJS helps the devices connect over the internet. Your files travel directly. Approving starts queued requests.'))
+      el('p','PeerJS helps the devices connect over the internet. Your files travel directly. Approving starts queued requests. You disconnect when the batch finishes.'))
   }
   if (paired) {
     const b = btn(listing ? 'Reading library…' : 'Browse computer', () => listComputer(), 'primary wide')
@@ -331,3 +341,5 @@ function settingsPage() {
   }
 }
 pending = pending.filter(j => !j.copy || j.saved)
+for (const job of pending) delete job.number
+if (localStorage.getItem('freeofy.queue')) persist()

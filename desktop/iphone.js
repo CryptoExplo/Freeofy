@@ -46,8 +46,14 @@ $('iphone').onclick = () => {
   const controller = new AbortController()
   const progress = text => { status.textContent = text }
   let stop, send, approved = false, working = false, downloading = false
+  let idleTimer
+  function idle() {
+    clearTimeout(idleTimer)
+    idleTimer = setTimeout(() => stop?.('Session expired. Use a new code.'), 180000)
+  }
   async function request(msg) {
     if (!approved || working || !msg) return
+    clearTimeout(idleTimer)
     working = true
     try {
       if (msg.kind === 'list') {
@@ -75,7 +81,7 @@ $('iphone').onclick = () => {
           reportDownload = text => {
             if (!downloading || controller.signal.aborted || !/^Downloading · [\d.]+%$/.test(text)) return
             progress(text)
-            send({ kind:'progress', text }).catch(() => stop())
+            send({ kind:'progress', text }).catch(() => stop?.())
           }
           const out = await transfer({ mode, query: search ? msg.query : 'https://youtu.be/' + msg.id }, true, true)
           downloading = false
@@ -96,11 +102,17 @@ $('iphone').onclick = () => {
     } catch (err) {
       if (controller.signal.aborted) return
       progress('Transfer interrupted. Retry on your phone.')
-      await send({ kind: 'error', message: err.message.slice(0, 250) }).catch(() => stop())
-    } finally { working = downloading = false; reportDownload = null }
+      await send({ kind: 'error', message: err.message.slice(0, 250) }).catch(() => stop?.())
+    } finally {
+      working = downloading = false
+      reportDownload = null
+      if (approved) idle()
+    }
   }
   function close(reason) {
+    clearTimeout(idleTimer)
     controller.abort()
+    send = stop = null
     if (downloading) freeofy.cancel()
     reportDownload = null
     approved = false
@@ -116,16 +128,18 @@ $('iphone').onclick = () => {
           if (!send && !controller.signal.aborted) body.append(qrCanvas(qr), el('h2', phoneLink.label(code)))
         },
         paired: (check, writer) => {
+          idle()
           send = writer
           const allow = el('button', 'Codes match · Allow sync')
           allow.className = 'primary'
           body.replaceChildren(el('p', 'Compare this code on your phone.'), el('h2', check),
-            el('p', 'Allow this phone to see and copy your library and request YouTube searches and saves until you close this window?'), allow)
+            el('p', 'Allow this phone to see and copy your library and request YouTube searches and saves for this batch?'), allow)
           allow.onclick = () => {
+            idle()
             approved = true
             progress('Connected. Keep both apps open.')
-            body.replaceChildren(status, el('p', 'Close to disconnect and stop sharing.'))
-            send({ kind: 'approved' }).catch(() => stop())
+            body.replaceChildren(status, el('p', 'Disconnects after the batch or three idle minutes. Close to stop now.'))
+            send({ kind: 'approved' }).catch(() => stop?.())
           }
         },
         receive: request, closed: close
@@ -136,5 +150,5 @@ $('iphone').onclick = () => {
   pair.className = 'primary'
   pair.onclick = () => { pair.remove(); start() }
   body.append(pair)
-  dialog.addEventListener('close', () => stop?.(), { once: true })
+  dialog.addEventListener('beforetoggle', () => stop?.(), { once: true })
 }

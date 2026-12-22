@@ -6,7 +6,6 @@ import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.core.net.toUri
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.*
@@ -21,7 +20,6 @@ import javax.net.ssl.*
 
 internal val syncRoot = stringPreferencesKey("desktopRoot")
 internal val syncPeers = stringSetPreferencesKey("desktopPeers")
-internal const val MAX_DESKTOPS = 2
 private const val PORT = 39521
 private const val KEY = "FreeofySyncTLS"
 private val formats = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "mp4", "webm", "m4v")
@@ -51,7 +49,7 @@ internal fun readSyncCover(directory: File, name: String?): ByteArray? {
     catch (_: IllegalArgumentException) { null }
 }
 
-// Keep invitations in memory. Known desktops can reconnect without consuming a new code.
+// Keep invitations in memory. Each code authorizes exactly one connection.
 internal class PairCode(val code: String, private val issued: Long, val qr: DesktopQr? = null) {
     private var remaining = 5
     @Synchronized fun active(now: Long) = remaining > 0 && now - issued in 0 until 300000L
@@ -105,7 +103,7 @@ private fun localAddress(ctx: Context): Inet4Address? {
 
 // One listener per visible activity. Closing both sockets interrupts blocking I/O on stop or unlink.
 internal class PhoneSync(private val ctx: Context, private val root: String,
-                         private val invitation: () -> PairCode?, private val status: (String) -> Unit) {
+                         private val invitation: PairCode, private val status: (String) -> Unit) {
     private val db = Store.get(ctx)
     private val dao = db.catalog()
     private val library = Library(ctx)
@@ -119,8 +117,9 @@ internal class PhoneSync(private val ctx: Context, private val root: String,
 
     suspend fun run() {
         val (tls, fingerprint) = identity()
-        fun currentCode() = invitation()?.takeIf { it.active(SystemClock.elapsedRealtime()) }
+        fun expired() = !invitation.active(SystemClock.elapsedRealtime())
         while (currentCoroutineContext().isActive) {
+            if (expired()) return status("Code expired. Start pairing again.")
             val address = localAddress(ctx)
             if (address == null) {
                 status("Connect to a private Wi-Fi network to sync.")
@@ -128,7 +127,6 @@ internal class PhoneSync(private val ctx: Context, private val root: String,
                 continue
             }
             val host = address.hostAddress
-            var message = "Automatic sync on · $host"
             (tls.serverSocketFactory.createServerSocket() as SSLServerSocket).use { listener ->
                 server = listener
                 listener.reuseAddress = true
@@ -136,23 +134,15 @@ internal class PhoneSync(private val ctx: Context, private val root: String,
                 listener.bind(InetSocketAddress(address, PORT), 2)
                 listener.soTimeout = 2000
                 while (currentCoroutineContext().isActive && address == localAddress(ctx)) {
-                    // Keep the listener open while a code is issued or consumed. A second
-                    // computer may already be queued when the first exchange finishes.
-                    val prefs = ctx.settings.data.first()
-                    val peers = if (prefs[syncRoot] == root) prefs[syncPeers].orEmpty() else emptySet()
-                    val invite = currentCode()
-                    if (peers.isEmpty() && invite == null) {
-                        status("Pairing expired. Stop pairing and start again.")
-                        return
-                    }
-                    val qr = invite?.qr
+                    if (expired()) return status("Code expired. Start pairing again.")
+                    val qr = invitation.qr
                     if (qr != null) {
                         status("Waiting for desktop… Check Phone sync on the computer.")
                         qr.announce(address, fingerprint)
                     } else {
                         val short = fingerprint.take(16).chunked(4).joinToString(" ")
-                        status(if (invite == null) message else
-                            "Enter $host and code ${invite.code} on your computer within 5 minutes.\nConfirm this fingerprint on the computer\n$short")
+                        status(
+                            "Enter $host and code ${invitation.code} on your computer within 5 minutes.\nConfirm this fingerprint on the computer\n$short")
                     }
                     val socket = try { listener.accept() as SSLSocket } catch (_: SocketTimeoutException) { continue }
                     client = socket
@@ -164,30 +154,20 @@ internal class PhoneSync(private val ctx: Context, private val root: String,
                             it.startHandshake()
                             val input = DataInputStream(it.inputStream.buffered())
                             val output = DataOutputStream(it.outputStream.buffered())
-                            if (invite != null) it.soTimeout = 60000
+                            it.soTimeout = 60000
                             val hello = input.message()
-                            require(hello.getInt("version") == 1)
-                            val token = hello.getString("token")
-                            require(token.matches(Regex("[0-9a-f]{64}")))
-                            val hash = token.byteInputStream().digest()
-                            if (peers.none { known -> MessageDigest.isEqual(hash.toByteArray(), known.toByteArray()) }) {
-                                require(invite != null && invite === currentCode() && peers.size < MAX_DESKTOPS)
-                                require(invite.claim(hello.getString("code"), SystemClock.elapsedRealtime()))
-                                currentCoroutineContext().ensureActive()
-                                ctx.settings.edit { stored ->
-                                    check(stored[folderKey] == root && invitation() === invite)
-                                    stored[syncRoot] = root
-                                    stored[syncPeers] = peers + hash
-                                }
-                                message = "Paired · $host"
-                            }
+                            if (hello.getInt("version") != 2) return status("Update Freeofy Desktop to 0.7.2 or newer.")
+                            require(invitation.claim(hello.getString("code"), SystemClock.elapsedRealtime()))
+                            listener.close()
+                            currentCoroutineContext().ensureActive()
+                            check(ctx.settings.data.first()[folderKey] == root)
                             it.soTimeout = 120000
                             status("Checking libraries…")
-                            exchange(input, output, hash)
-                            message = "Up to date · $host"
+                            exchange(input, output)
+                            return status("Sync complete. Disconnected.")
                         } catch (e: CancellationException) { throw e }
                         catch (_: Exception) {
-                            if (currentCode() == null) message = "Waiting for desktop · $host · Check storage and Wi-Fi if sync stalls."
+                            if (expired()) return status("Disconnected. Pair again to retry.")
                         }
                     }
                 }
@@ -195,7 +175,7 @@ internal class PhoneSync(private val ctx: Context, private val root: String,
         }
     }
 
-    private suspend fun exchange(input: DataInputStream, output: DataOutputStream, peer: String) {
+    private suspend fun exchange(input: DataInputStream, output: DataOutputStream) {
         val tracks = dao.allTracks()
         val songs = tracks.associateBy { it.asset }
         val eligible = dao.allAssets().filter { it.present && it.root == root && it.id in songs &&
@@ -217,7 +197,7 @@ internal class PhoneSync(private val ctx: Context, private val root: String,
             val request = input.message()
             currentCoroutineContext().ensureActive()
             val prefs = ctx.settings.data.first()
-            check(prefs[folderKey] == root && prefs[syncRoot] == root && peer in prefs[syncPeers].orEmpty())
+            check(prefs[folderKey] == root)
             val hash = request.optString("hash")
             when (request.getString("op")) {
                 "ping" -> continue

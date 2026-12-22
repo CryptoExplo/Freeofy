@@ -10,18 +10,20 @@ const repo = 'CryptoExplo/Freeofy'
 const base = 'https://github.com/' + repo + '/releases/'
 const apk = base + 'latest/download/Freeofy.apk'
 const images = 'https://raw.githubusercontent.com/' + repo + '/main/docs/'
-const platforms = { Windows: 'win32', Linux: 'linux' }
+const ios = 'https://cryptoexplo.github.io/Freeofy/'
+const platforms = { Windows: 'win32', Linux: 'linux', 'Mac-ARM64': 'darwin-arm64', 'Mac-Intel': 'darwin-x64' }
 
 function button(name, url, prefix) {
-  return '[![Download for ' + name + '](' + prefix + 'download-' + name.toLowerCase() + '.svg)](' + url + ')'
+  const label = name === 'iOS' ? 'Install on iOS' : 'Download for ' + name.replace('-', ' ')
+  return '[![' + label + '](' + prefix + 'download-' + name.toLowerCase() + '.svg)](' + url + ')'
 }
 
 function readmeFor(text, feed) {
   const { version } = readFeed(feed, 'win32')
   const next = text.replace(/(https:\/\/github\.com\/CryptoExplo\/Freeofy\/releases\/(?:download|tag)\/desktop-v)\d+\.\d+\.\d+/g,
     (_, prefix) => prefix + version)
-  for (const name of ['Windows', 'Android', 'Linux']) {
-    const url = name === 'Android' ? apk : readFeed(feed, platforms[name]).url
+  for (const name of ['Android', 'iOS', ...Object.keys(platforms)]) {
+    const url = name === 'Android' ? apk : name === 'iOS' ? ios : readFeed(feed, platforms[name]).url
     assert.equal(next.split(button(name, url, 'docs/')).length, 2, 'Expected one current ' + name + ' button')
   }
   return next
@@ -50,6 +52,7 @@ function releaseChanges(releases, latest, feed) {
     links.push(button(name, info.url, images))
   }
 
+  links.push(button('iOS', ios, images))
   const changes = []
   for (const release of releases) {
     if (release.draft || !/^(?:desktop-)?v\d+\.\d+\.\d+$/.test(release.tag_name)) continue

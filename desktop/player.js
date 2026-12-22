@@ -74,7 +74,17 @@ function popup(title, body, choices) {
 
 let key, tracks = [], index = new Map(), view = 'Home', group, visible = []
 let state = {}, favorites = new Set(), current, queue = [], position = -1
-const shuffleHistory = []
+const shuffleHistory = [], requested = new Set()
+// Legacy favorite baselines only apply to a remembered phone.
+for (const id of Object.keys(localStorage).filter(id => /^[a-f0-9]{64}$/.test(id))) {
+  try {
+    const old = JSON.parse(localStorage.getItem(id))
+    if (old?.syncedFavorites) {
+      delete old.syncedFavorites
+      localStorage.setItem(id, JSON.stringify(old))
+    }
+  } catch { /* Leave unreadable libraries untouched. */ }
+}
 let busy = false
 const views = { Audio: 'music', Videos: 'video', Favorites: 'heart', Albums: 'disc' }
 function recordAdded() {
@@ -123,6 +133,7 @@ async function openFolder(choose) {
     media.load()
     $('screen').hidden = true
     current = undefined
+    requested.clear()
     queue = []
     shuffleHistory.length = 0
     position = -1
@@ -148,7 +159,6 @@ async function openFolder(choose) {
     $('folder').title = 'Change library folder'
     navigate(view === 'Settings' ? 'Settings' : 'Home')
     updatePlayer()
-    setTimeout(automaticSync, 500)
     if (data.skipped) notice('Skipped ' + data.skipped + ' unreadable folders.')
   } catch { notice('Could not read the folder. Reconnect the drive or choose another folder.') }
   finally { busy = false }
@@ -190,13 +200,23 @@ function editList(list, track) {
   input.onkeydown = event => { if (event.key === 'Enter') dialog.querySelector('button').click() }
   input.focus()
 }
+function toggleFavorite(track) {
+  if (favorites.has(track.id)) favorites.delete(track.id)
+  else favorites.add(track.id)
+  save()
+  render()
+}
 function trackMenu(track, slot) {
-  const choices = [['Add to queue', () => {
+  const choices = slot === undefined ? [
+    [favorites.has(track.id) ? 'Remove from Favorites' : 'Add to Favorites', () => toggleFavorite(track)],
+    ['Add to new playlist', () => editList(null, track)]
+  ] : [['Add to queue', () => {
+    requested.add(queue.length)
     queue.push(track)
     render()
     notice('Added to queue')
   }], ['Add to new playlist', () => editList(null, track)]]
-  if (view === 'Playlist') choices.unshift(['Remove from playlist', () => {
+  if (slot !== undefined && view === 'Playlist') choices.unshift(['Remove from playlist', () => {
     group.edited = true
     group.tracks.splice(slot, 1)
     save()
@@ -278,7 +298,9 @@ function render() {
     $('views').append(b)
   }
   for (const list of state.playlists || []) {
-    const b = button('list', list.name, () => navigate('Playlist', list), list.name)
+    const b = button(null, null, () => navigate('Playlist', list), list.name)
+    b.title = list.name
+    b.prepend(collectionArt(list, 'list'))
     b.classList.toggle('on', group === list)
     $('lists').append(b)
   }
@@ -305,7 +327,9 @@ function render() {
     const groups = albums().filter(a => a.name.toLowerCase().includes(query))
     $('count').textContent = groups.length + ' albums'
     for (const album of groups) {
-      const b = button('disc', album.name, () => navigate('Album', album), album.name)
+      const b = button(null, null, () => navigate('Album', album), album.name)
+      b.title = album.name
+      b.prepend(collectionArt(album, 'disc'))
       b.append(el('small', album.tracks.length.toString()))
       results.append(b)
     }
@@ -349,12 +373,7 @@ function render() {
       label.append(el('b', (look.stars && favorites.has(t.id) ? '★ ' : '') + t.title))
       if (look.artist) label.append(el('span', t.artist || t.displayPath || t.id))
       play.append(artwork(t), label)
-      const heart = button('heart', favorites.has(t.id) ? 'Remove favorite' : 'Favorite', () => {
-        if (favorites.has(t.id)) favorites.delete(t.id)
-        else favorites.add(t.id)
-        save()
-        render()
-      })
+      const heart = button('heart', favorites.has(t.id) ? 'Remove favorite' : 'Favorite', () => toggleFavorite(t))
       heart.classList.toggle('on', favorites.has(t.id))
       row.append(play, el('span', t.album), el('time', t.duration ? clock(t.duration) : '—'),
         heart, button('more', 'Track options', () => trackMenu(t, slot)))
@@ -373,18 +392,36 @@ function clock(value) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 }
 let coverVersion = 0
-function artwork(track, style = 'artwork') {
+function collectionArt(list, glyph) {
+  function* songs() {
+    for (const id of new Set(list.tracks)) yield index.get(id)
+  }
+  return coverArt(songs(), glyph)
+}
+function artwork(track, style) {
+  return coverArt([track], track?.video ? 'video' : 'music', style)
+}
+function coverArt(songs, glyph, style = 'artwork') {
   const art = el('div')
   art.className = style
-  icon(art, track?.video ? 'video' : 'music')
-  if (track?.url) {
-    const img = el('img')
-    img.loading = 'lazy'
-    img.alt = ''
-    img.onerror = () => img.remove()
-    img.src = track.url.replace('/media/', '/cover/') + '?v=' + coverVersion
-    art.append(img)
+  icon(art, glyph)
+  const candidates = songs[Symbol.iterator]()
+  const img = el('img')
+  img.loading = 'lazy'
+  img.alt = ''
+  // Album covers follow playback order. Only request another if this one fails.
+  function nextCover() {
+    for (let item = candidates.next(); !item.done; item = candidates.next()) {
+      const track = item.value
+      if (!track?.url) continue
+      img.src = track.url.replace('/media/', '/cover/') + '?v=' + coverVersion
+      return
+    }
+    img.remove()
   }
+  img.onerror = () => { if (img.isConnected) nextCover() }
+  art.append(img)
+  nextCover()
   return art
 }
 function nowPlaying(expanded = look.queue) {
@@ -421,6 +458,7 @@ function nowPlaying(expanded = look.queue) {
 function begin(i) {
   if (!visible[i]) return
   if (view === 'Queue') return playAt(visible[i].slot)
+  requested.clear()
   queue = visible.map(entry => entry.track)
   shuffleHistory.length = 0
   if (view === 'Album' && $('shuffle').classList.contains('on')) $('shuffle').click()
@@ -428,6 +466,7 @@ function begin(i) {
 }
 function playAt(i) {
   if (!queue[i]) return
+  requested.delete(i)
   position = i
   current = queue[i]
   media.src = current.url
@@ -447,7 +486,8 @@ function advance(step) {
     if (step > 0) {
       shuffleHistory.push(position)
       if (shuffleHistory.length > 1000) shuffleHistory.shift()
-      next = (position + 1 + Math.floor(Math.random() * (queue.length - 1))) % queue.length
+      next = requested.values().next().value ??
+        (position + 1 + Math.floor(Math.random() * (queue.length - 1))) % queue.length
     }
   }
   playAt((next + queue.length) % queue.length)
@@ -466,7 +506,7 @@ function updatePlayer() {
   icon($('play'), media.paused ? 'play' : 'pause', media.paused ? 'Play' : 'Pause')
   $('now').textContent = current?.title || 'Nothing playing'
   $('artist').textContent = current?.artist || ''
-  $('art').disabled = $('details').disabled = !current
+  $('saveTrack').disabled = $('art').disabled = $('details').disabled = !current
   $('art').title = current?.video ? 'Show video' : 'Now Playing'
   $('art').setAttribute('aria-label', $('art').title)
   $('art').replaceChildren(artwork(current))
@@ -497,6 +537,7 @@ $('mute').onclick = () => {
   media.muted = !media.muted
   icon($('mute'), media.muted ? 'mute' : 'volume', media.muted ? 'Unmute' : 'Mute')
 }
+$('saveTrack').onclick = () => trackMenu(current)
 $('play').onclick = toggle
 $('playAll').onclick = () => begin(0)
 $('next').onclick = () => advance(1)
@@ -565,11 +606,11 @@ async function transfer(data, automatic = false, fromWeb = false) {
   busy = true
   $('transfer').hidden = false
   $('progress').textContent = data.mode === 'phone' ? 'Checking phone…' : 'Contacting YouTube…'
-  for (const id of ['phone', 'rescan', 'folder']) $(id).disabled = true
+  for (const id of ['phone', 'iphone', 'rescan', 'folder']) $(id).disabled = true
   updateOnline()
   const before = new Set(favorites)
   try {
-    if (data.mode === 'phone') Object.assign(data, { favorites: [...before], baseline: state.syncedFavorites || [] })
+    if (data.mode === 'phone') data.favorites = [...before]
     const result = await freeofy.transfer({ ...data, wifiOnly })
     if (data.mode === 'phone') phoneStatus = result.error || result.message
     if (result.error) {
@@ -594,7 +635,6 @@ async function transfer(data, automatic = false, fromWeb = false) {
         if (on) favorites.add(id)
         else favorites.delete(id)
       }
-      state.syncedFavorites = result.next
       const labels = new Map(state.labels)
       for (const [id, phone] of result.labels) {
         const prior = labels.get(id)
@@ -623,7 +663,7 @@ async function transfer(data, automatic = false, fromWeb = false) {
     $('transfer').hidden = true
     updateOnline()
     if (data.qr && dialog.open && dialog.querySelector('canvas')) dialog.close()
-    for (const id of ['phone', 'rescan', 'folder']) $(id).disabled = false
+    for (const id of ['phone', 'iphone', 'rescan', 'folder']) $(id).disabled = false
     if (view === 'Settings' && data.mode === 'phone') drawSettings()
   }
 }
@@ -702,47 +742,21 @@ freeofy.onQr(grid => {
     waitingForScan = false
   }, { once: true })
 })
-$('phone').onclick = async () => {
-  const saved = await freeofy.phoneState()
+$('phone').onclick = () => {
   const body = el('div')
-  const choices = []
-  if (saved.other || saved.error) body.append(el('p', saved.error || 'Paired with another library. Select it to resume.'))
-  else {
-    const host = field('Phone IPv4 address', saved.host, 15)
-    const code = field('Eight-digit pairing code', '', 8)
-    code.inputMode = 'numeric'
-    body.append(el('p', saved.host ? phoneStatus || (saved.auto ? 'Automatic sync is on.' : 'Review your first sync.') :
-      'Or pair manually on the same Wi-Fi. In Android Settings, choose Pair desktop and enter the details below.'), host)
-    if (!saved.host) {
-      const qr = button('phone', 'Show QR code', () => {
-        dialog.close()
-        transfer({ mode: 'phone', qr: true })
-      }, 'Show QR code')
-      qr.className = 'primary'
-      body.prepend(qr)
-      body.append(code)
-    }
-    if (!saved.persistent) body.append(el('p', 'No secure keyring available. Pairing will last only for this session.'))
-    body.append(el('p', 'While both apps are open, missing files copy both ways and favorites stay in sync. Desktop imports playlists, albums and song covers from Android. For covers, use Android 0.1.18 or newer.'))
-    choices.push([saved.host ? 'Sync now' : 'Pair phone', () => transfer({ mode: 'phone', host: host.value.trim(), code: code.value.trim() })])
-  }
-  if (saved.host || saved.other || saved.error) choices.push(['Forget phone', async () => {
-    if (await freeofy.forget()) {
-      delete state.syncedFavorites
-      phoneStatus = ''
-      save()
-      if (view === 'Settings') drawSettings()
-      notice('Forgot phone. Choose Unlink desktop on Android before pairing again.')
-    }
-  }])
-  popup('Phone sync', body, choices)
+  const host = field('Phone IPv4 address', '', 15)
+  const code = field('Eight-digit pairing code', '', 8)
+  code.inputMode = 'numeric'
+  const qr = button('phone', 'Show QR code', () => {
+    dialog.close()
+    transfer({ mode: 'phone', qr: true })
+  }, 'Show QR code')
+  qr.className = 'primary'
+  body.append(el('p', 'Use Android 0.1.20 or newer on the same Wi-Fi. Both devices disconnect and forget this pairing after one sync.'),
+    qr, el('p', 'Or choose Pair desktop in Android Settings and enter the details below.'), host, code)
+  popup('Phone sync', body, [['Pair phone', () => transfer({ mode: 'phone', host: host.value.trim(), code: code.value.trim() })]])
+  dialog.addEventListener('close', () => { host.value = code.value = '' }, { once: true })
 }
-async function automaticSync() {
-  if (busy || !key || dialog.open) return
-  const saved = await freeofy.phoneState()
-  if (saved.auto && !busy && !dialog.open) await transfer({ mode: 'phone' }, true)
-}
-setInterval(automaticSync, 45000)
 applyLook()
 render()
 updatePlayer()

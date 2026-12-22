@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('freeofy', {
-  ...Object.fromEntries(['choose', 'scan', 'restore', 'migrate', 'version', 'source', 'license', 'phoneState', 'cancel', 'forget']
+  ...Object.fromEntries(['choose', 'scan', 'restore', 'migrate', 'version', 'source', 'license', 'cancel']
     .map(key => [key, () => ipcRenderer.invoke(key)])),
   transfer: data => ipcRenderer.invoke('transfer', data),
   iphoneQr: code => ipcRenderer.invoke('iphoneQr', code),

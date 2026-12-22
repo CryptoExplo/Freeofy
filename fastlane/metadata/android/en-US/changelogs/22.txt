@@ -1,0 +1,1 @@
+Shuffle now honors Play next and Add to queue. Phone sync disconnects after one transfer and forgets old pairings. Update Freeofy Desktop to 0.7.2 or newer and pair again for each sync.

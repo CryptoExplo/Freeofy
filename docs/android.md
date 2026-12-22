@@ -35,7 +35,7 @@ Search filters local titles, artists and albums as you type. Genre tiles fill th
 In **Settings → Migrate a music library**, choose a CSV or TSV. Each file has its own **Create albums from this file** checkbox. It starts off and works independently of the playlist option. If necessary, open **Map columns** and choose the column containing album names.
 
 - Check **Create albums from this file** to group new music by album name and album artist, using the track artist when album artist is missing. Songs with no album name stay in Audio. Disc and track numbers come first, then playlist positions or file order. If several playlists contain the album, Freeofy prefers the complete list with the fewest gaps. Songs appear as they finish saving.
-- Android 0.1.19 checks saved imports once for recoverable song positions. Manual moves are preserved. If the original order is unavailable, open the album and tap **Edit** to move songs. Choose **Phone sync → Sync now** on the computer to bring over the new order.
+- Android 0.1.19 checks saved imports once for recoverable song positions. Manual moves are preserved. If the original order is unavailable, open the album and tap **Edit** to move songs. Choose **Phone sync → Show QR code** on the computer to bring over the new order.
 - To organize an earlier Spotify import, select that CSV again and check **Also link matching saved songs** as well. That second box starts off. It adds album links only for songs matched in the selected file. Saved files, titles, artwork and tags stay unchanged. Unmatched rows still follow the normal download process.
 
 Tap **New album**, give it a name and tap **+** to choose songs. You can also tap a song’s **⋮ → Add to album**. Adding songs leaves their original tags and playlists intact. Edit a custom album to change its details, reorder songs, remove songs or delete the album. CSV albums are editable like custom albums. For YouTube albums, Edit applies to manually added songs. JSON backups include albums and their membership. Copy the audio files separately.
@@ -101,11 +101,11 @@ For an import in progress, open **Downloads → Resume import** on unmetered Wi-
 
 ## Pair your phone with Windows and Linux
 
-1. Update both apps, choose a library folder on each device and join the same private network. Already paired? Keep Freeofy visible on your phone and choose **Phone sync → Sync now** on your computer. This imports playlists, albums and saved song covers even if the songs arrived in an earlier version. Cover sync requires Android 0.1.18 and Desktop 0.6.1 or newer.
+1. Use Android 0.1.20 and Freeofy Desktop 0.7.2 or newer, choose a library folder on each device and join the same private network.
 2. For a new pairing, open **Phone sync → Show QR code** on the computer. In Freeofy on Android, open **Settings → Scan desktop QR code**. Allow camera and local network access when asked, then scan your computer’s code. Review the transfer sizes and choose **Start sync** on the computer.
-3. You can pair a second computer the same way. For manual pairing, choose **Settings → Pair desktop** or **Pair another desktop** and enter the address and code in **Phone sync**. Check all four fingerprint groups before confirming.
+3. For manual pairing, choose **Settings → Pair desktop** and enter the address and code in **Phone sync**. Check all four fingerprint groups before confirming.
 
-Keep both apps open. Each desktop checks about every 45 seconds while idle. Files and favorites sync both ways. Sync never deletes files, so removing one on a single device can cause it to return. Desktop imports Android playlists and albums in order, including repeated playlist entries. Desktop list edits stay on that computer. To stop, unlink the computers on Android and choose **Forget phone** on each desktop.
+Keep both apps visible. Missing files copy both ways and favorites are combined. Sync never deletes files. Desktop imports Android covers, playlists and albums in order. To stop early tap **Stop sync**. The apps forget the connection after each sync, so use a new code next time.
 
 ## Coming from a test build?
 

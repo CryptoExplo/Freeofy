@@ -15,9 +15,9 @@ You can queue requests offline. No YouTube key is needed. Freeofy Desktop contac
 
 ## Connect to Windows, Mac or Linux
 
-1. Connect both devices to the same private network with internet access. On Windows, open Freeofy Desktop 0.7.0 or newer and choose your library folder. Choose **iPhone & iPad → Create connection code**. Keep the dialog open.
+1. Connect both devices to the same private network with internet access. On Windows, open Freeofy Desktop 0.7.2 or newer and choose your library folder. Choose **iPhone & iPad → Create connection code**. Keep the dialog open.
 2. On your phone open **Settings**. Scan the square with **Scan desktop code** or enter the 12 digits and tap **Connect**. Allow local network access if prompted.
-3. Compare the three groups on both screens. If they match, approve on the computer. This lets the phone browse and copy the selected library and request downloads. Keep both apps visible and your phone awake. Close the desktop dialog to end sharing. Create a fresh code for the next session.
+3. Compare the three groups on both screens. If they match, approve on the computer. This lets the phone browse and copy the selected library and request downloads. Keep both apps visible and your phone awake. Sharing ends automatically when the batch finishes or after three minutes of inactivity. Close the desktop dialog to stop early. Create a fresh code for the next session.
 4. Open **Downloads** to review name matches or watch progress. In **Settings → Browse computer**, copy individual existing tracks or filter the library and copy matches. Files include available artwork and favorite status. The desktop keeps its originals. Changes to the phone's copies and playlists stay on the phone.
 
 **Saved on this device** means the phone has committed the file to local storage. You can now listen with the computer off. Keep backups. iOS may reclaim website storage, and clearing it removes your library and pending queue. Use **Track options → Export to Files** for a separate copy.

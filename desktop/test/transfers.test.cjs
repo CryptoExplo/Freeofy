@@ -127,9 +127,9 @@ async function exchange(t, root, handler, artwork) {
   server.close()
   t.after(() => { socket.destroy(); phone.destroy() })
   const wire = channel(phone)
-  const client = sync({ socket, root, artwork, signal: AbortSignal.timeout(5000), token: 'test',
-    favorites: new Set(), baseline: new Set(), cache: new Map(), paired() {}, progress() {} })
-  assert.equal((await wire.receive()).version, 1)
+  const client = sync({ socket, root, artwork, signal: AbortSignal.timeout(5000), code: '12345678',
+    favorites: new Set(), baseline: new Set(), cache: new Map(), progress() {} })
+  assert.deepEqual(await wire.receive(), { version: 2, code: '12345678' })
   const [result] = await Promise.all([client, handler(wire, phone)])
   return result
 }

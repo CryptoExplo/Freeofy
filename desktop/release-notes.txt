@@ -1,3 +1,5 @@
-Previous is now beside Play in the mini-player. CSV albums use disc and track numbers and the original playlist positions. Android imports hide filename hashes. Update Android to 0.1.19 and choose Phone sync → Sync now to refresh existing titles and album order without copying your music again.
+Songs you add to the queue play first in shuffle mode. Albums and sidebar playlists show the first available song cover. Use + beside the playing song to choose a playlist or Favorites.
+
+Sync now disconnects and forgets the pairing after each transfer. Update Android to 0.1.20 or reopen the updated iPhone web app. Use a fresh code each time.
 
 Mac builds are experimental on Apple silicon and Intel.

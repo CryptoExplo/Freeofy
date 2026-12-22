@@ -12,7 +12,7 @@ const summary = 'Release summary.\n\nSource and checksums.'
 function releases() {
   const desktop = {
     tag_name: 'desktop-v' + readFeed(feed, 'win32').version,
-    assets: ['linux', 'win32'].map(platform => {
+    assets: ['linux', 'win32', 'darwin-arm64', 'darwin-x64'].map(platform => {
       const { url, sha256, size } = readFeed(feed, platform)
       return { name: url.split('/').pop(), state: 'uploaded', size, browser_download_url: url, digest: 'sha256:' + sha256 }
     }),
@@ -23,7 +23,7 @@ function releases() {
   return [desktop, android]
 }
 
-test('signing a new desktop feed refreshes the two README buttons and portable links together', () => {
+test('signing a new desktop feed refreshes the README buttons and portable links together', () => {
   const current = read('README.md')
   assert.equal(readmeFor(current.replaceAll(/desktop-v\d+\.\d+\.\d+/g, 'desktop-v0.0.0'), feed), current)
   for (const name of ['android', 'linux']) {
@@ -44,6 +44,9 @@ test('only verified releases get buttons, preserving notes, Android summary and 
   assert.match(android.body, /latest\/download\/Freeofy\.apk/)
   assert.match(desktop.body, /download-windows\.svg/)
   assert.match(desktop.body, /download-linux\.svg/)
+  assert.match(desktop.body, /download-mac-arm64\.svg.*Freeofy-macOS-arm64\.dmg/)
+  assert.match(desktop.body, /download-mac-intel\.svg.*Freeofy-macOS-x64\.dmg/)
+  assert.match(desktop.body, /download-ios\.svg.*cryptoexplo\.github\.io\/Freeofy\//)
   assert.equal(draft.body, summary)
   assert.equal(preview.body, summary)
   assert.deepEqual(releaseChanges(all, android.tag_name, feed), [])

@@ -69,24 +69,23 @@ The ordinary search box filters your current list on this computer. **Search You
 
 Only save media you have permission to download. Each save handles one video, even if its link includes a playlist. Some videos require verification or lack a compatible format. If a public video stops working, check **Settings → Updates**. Freeofy updates its tools with the app.
 
-## Automatic phone sync
+## One-time phone sync
 
-Use [Freeofy for Android](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk) 0.1.15 or newer for QR pairing and list imports. Manual pairing, media and favorites still work with 0.1.14. You can use YouTube downloads on the desktop independently.
+Use [Freeofy for Android](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk) 0.1.20 and Desktop 0.7.2 or newer. Both apps discard previous pairings.
 
-1. Choose a library on each device. Use a private Wi-Fi or Ethernet network with direct access between devices. If already paired, open **Phone sync → Sync now** after updating both apps.
+1. Choose a library on each device. Use a private Wi-Fi or Ethernet network with direct access between devices.
 2. On the computer choose **Phone sync → Show QR code**. On Android select **Settings → Scan desktop QR code**, allow camera and local network access when prompted and scan your computer’s screen. Review the transfer and select **Start sync**. Invitations expire after five minutes. QR discovery needs UDP port 39522 on the computer.
    - To pair manually, select **Settings → Pair desktop** on Android. Enter the phone’s IPv4 address and eight-digit code in **Phone sync**. Compare the four fingerprint groups before choosing **Matches** and **Start sync**.
-3. Keep Freeofy visible on Android and running on the computer. After the initial merge, the computer checks on launch and about every 45 seconds while idle. **Sync now** checks immediately. If the phone address changes, update it there. Allow local TCP port 39521 if a firewall blocks the connection. Guest Wi-Fi can isolate devices.
-4. Each desktop can pair with one phone. To link a second computer, scan that computer’s QR code or choose **Pair another desktop** on Android. Both computers can exchange files and favorites through the phone.
-5. To disconnect, use **Forget phone** on desktop and **Unlink desktop** or **Unlink both desktops** on Android. Switching to another library suspends sync. Pairing from a different phone library replaces the old pairings. On Linux without a secure keyring, pair again after restarting the desktop app.
+3. Keep both apps visible. Allow local TCP port 39521 if a firewall blocks the connection. Guest Wi-Fi can isolate devices.
+4. Both sides disconnect and forget the pairing when finished. To end early, cancel the transfer or tap **Stop sync** on Android. Use a fresh code every time.
 
-Sync copies missing files both ways and merges favorites. Later favorite changes propagate in either direction. Files with identical SHA-256 hashes share one transfer. Nothing is deleted and a file removed from just one library may be copied back. Finished transfers survive interruptions. The next check retries incomplete files from the start. Keep space for temporary files. Supported extensions are MP3, M4A, AAC, FLAC, OGG, Opus, WAV, MP4, WebM and M4V, up to 16 GiB per file. Use **Rescan folder** on Android after changes made outside Freeofy.
+Sync copies missing files both ways and combines favorites. Remove a favorite from both libraries to keep it removed. Files with identical SHA-256 hashes share one transfer. Nothing is deleted and a file removed from just one library may be copied back. Finished transfers survive interruptions. A fresh sync retries incomplete files from the start. Keep space for temporary files. Supported extensions are MP3, M4A, AAC, FLAC, OGG, Opus, WAV, MP4, WebM and M4V, up to 16 GiB per file. Use **Rescan folder** on Android after changes made outside Freeofy.
 
 Desktop imports Android playlists and albums containing available media in the selected folder, including custom, CSV and YouTube albums. Song order and repeated playlist entries are preserved. A check updates existing imports even when no files need copying. Changes to desktop lists stay on that computer. If you edit a playlist on both devices, the next sync keeps your desktop copy and imports the changed phone playlist separately. Deleting a list on the phone leaves the imported copy on desktop.
 
-Android 0.1.18 and Desktop 0.6.1 or newer also sync downloaded thumbnails and custom song artwork from the phone. Choose **Sync now** to fill in missing covers or pick up changes made with **Choose artwork**. Freeofy stores the images in the desktop profile and leaves the original media files unchanged. Songs without saved artwork still use embedded covers or the media icon.
+Desktop also imports downloaded thumbnails and custom song artwork from the phone. Start a new sync to fill in missing covers or pick up changes made with **Choose artwork**. Freeofy stores the images in the desktop profile and leaves the original media files unchanged. Songs without saved artwork still use embedded covers or the media icon.
 
-Synced copies keep unique filenames on disk. Freeofy hides the sync suffix in the player. Choose **Sync now** to recover missing titles and artists for existing copies. Android 0.1.19 also sends separate album titles for songs sharing the same recording. They still play the same audio. Keep independent backups.
+Synced copies keep unique filenames on disk. Freeofy hides the sync suffix in the player. Start a new sync to recover missing titles and artists for existing copies. Android 0.1.19 also sends separate album titles for songs sharing the same recording. They still play the same audio. Keep independent backups.
 
 **Previous** and **Next** are visible in the mini-player by default. Starting an album turns off shuffle. CSV albums use disc and track numbers first, then the positions in a complete source playlist or the file order. Freeofy checks saved imports for recoverable positions on upgrade. For albums from Android, update both apps and sync again.
 

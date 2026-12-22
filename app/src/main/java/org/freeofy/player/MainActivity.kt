@@ -76,29 +76,33 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
     val scope = rememberCoroutineScope()
     val look = LocalLook.current
     val root = prefs[folderKey]
-    val desktopCount = if (prefs[syncRoot] == root) prefs[syncPeers].orEmpty().size else 0
     var invitation by remember(root) { mutableStateOf<PairCode?>(null) }
     var syncStatus by remember(root) { mutableStateOf("") }
-    val syncOn = root != null && (desktopCount > 0 || invitation != null)
-    LaunchedEffect(desktopCount) {
-        // Wait for DataStore to acknowledge the pairing before clearing the invitation.
-        if (desktopCount > 0) invitation = null
+    LaunchedEffect(ctx) {
+        // Discard legacy automatic pairings, even if no library is selected.
+        ctx.settings.edit { it.remove(syncPeers); it.remove(syncRoot) }
     }
-    LaunchedEffect(invitation) {
+    LaunchedEffect(invitation, root) {
         val code = invitation ?: return@LaunchedEffect
-        delay(300000)
-        if (invitation === code) invitation = null
-    }
-    LaunchedEffect(syncOn, root) {
-        if (!syncOn) return@LaunchedEffect
+        if (root == null) return@LaunchedEffect
         ctx.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val sync = PhoneSync(ctx.applicationContext, root, { invitation }) { syncStatus = it }
+            if (invitation !== code) return@repeatOnLifecycle
+            val sync = PhoneSync(ctx.applicationContext, root, code) {
+                if (invitation === code) syncStatus = it
+            }
             val worker = launch(Dispatchers.IO) {
                 try { sync.run() }
                 catch (e: CancellationException) { throw e }
                 catch (_: Exception) { syncStatus = "Sync unavailable. Check local network permission and restart pairing." }
             }
-            try { worker.join() } finally { worker.cancel(); sync.close() }
+            try { worker.join() } finally {
+                worker.cancel()
+                sync.close()
+                if (invitation === code) {
+                    if (!isActive) syncStatus = "Disconnected."
+                    invitation = null
+                }
+            }
         }
     }
     val largeImport = prefs[largeImportKey] == true
@@ -208,7 +212,7 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
             cameraPermission.launch(android.Manifest.permission.CAMERA)
             return
         }
-        if (root != null && desktopCount < MAX_DESKTOPS) {
+        if (root != null) {
             syncStatus = "Starting pairing…"
             invitation = newPairCode()
         }
@@ -611,25 +615,13 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                         TextButton({ export.launch("Freeofy.json") }) { Text("Back up albums, playlists and favorites") }
                         TextButton({ restore.launch(arrayOf("*/*")) }) { Text("Restore JSON backup") }
                         Text("Desktop sync", color = Accent)
-                        Text("Automatically copy media and sync favorites both ways while Freeofy is open on this Wi-Fi. Desktop also imports your playlists and albums. Files are never deleted.", color = Muted)
-                        if (syncOn) {
-                            Text(syncStatus)
-                            if (desktopCount > 0) Text("Paired computers · $desktopCount", color = Muted)
-                        }
+                        Text("Copy missing files and merge favorites once. Desktop imports playlists and albums. Both devices disconnect and forget the pairing after sync.", color = Muted)
+                        if (syncStatus.isNotBlank()) Text(syncStatus)
                         if (invitation != null) {
-                            TextButton({ invitation = null }) { Text("Stop pairing") }
+                            TextButton({ invitation = null; syncStatus = "Disconnected." }) { Text("Stop sync") }
                         } else {
-                            if (desktopCount < MAX_DESKTOPS) {
-                                TextButton({ startPairing(true) }) { Text("Scan desktop QR code") }
-                                TextButton({ startPairing(false) }) {
-                                    Text(if (desktopCount == 0) "Pair desktop" else "Pair another desktop")
-                                }
-                            }
-                            if (desktopCount > 0) TextButton({
-                                work { ctx.settings.edit { it.remove(syncPeers); it.remove(syncRoot) } }
-                            }) {
-                                Text(if (desktopCount == 1) "Unlink desktop" else "Unlink both desktops")
-                            }
+                            TextButton({ startPairing(true) }) { Text("Scan desktop QR code") }
+                            TextButton({ startPairing(false) }) { Text("Pair desktop") }
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -664,8 +656,14 @@ fun Home(ctx: MainActivity, player: Player?, shared: String?, prefs: Preferences
                 position = 1 + (entries.filter { it.playlist == list.id }.maxOfOrNull { it.position } ?: -1)))
         } }, onAlbum = { albumSong = selected.id; dialog = "Add to album" }, onQueue = { next ->
             files[selected.asset]?.takeIf { it.present }?.let { file ->
-                if (player != null) player.addMediaItem(if (next) (player.currentMediaItemIndex + 1).coerceAtMost(player.mediaItemCount)
-                    else player.mediaItemCount, selected.media(file))
+                if (player != null) {
+                    var at = player.mediaItemCount
+                    if (next || player.shuffleModeEnabled) {
+                        at = (player.currentMediaItemIndex + 1).coerceAtMost(player.mediaItemCount)
+                        while (!next && at < player.mediaItemCount && player.getMediaItemAt(at).queued) at++
+                    }
+                    player.addMediaItem(at, selected.media(file, queued = true))
+                }
             }
         })
     fun closeAlbumDialog() { albumSong = null; dialog = "" }

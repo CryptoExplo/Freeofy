@@ -2,7 +2,7 @@
 // Common to the installed web app and Electron. No TURN server, cloud file
 // storage or relay. PeerServer only exchanges connection setup messages.
 globalThis.phoneLink = (() => {
-  const prefix = 'freeofy-v1-'
+  const prefix = 'freeofy-v2-'
   const random = () => crypto.getRandomValues(new Uint32Array(3))
     .reduce((s, n) => s + String(n % 10000).padStart(4, '0'), '')
   const valid = s => /^\d{12}$/.test(s)
@@ -36,6 +36,7 @@ globalThis.phoneLink = (() => {
       if (ended) return
       ended = true
       clearTimeout(timer)
+      conn?.close()
       peer.destroy()
       closed(reason)
     }

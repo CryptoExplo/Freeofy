@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="330" height="64" viewBox="0 0 330 64" role="img" aria-labelledby="label">
+  <title id="label">Download for Mac Intel</title>
+  <rect width="330" height="64" rx="15" fill="#105cdc"/>
+  <g transform="translate(10 8)">
+    <rect width="48" height="48" rx="13" fill="#187bff"/>
+    <path fill="white" d="M12,14Q12,11 15,11H36L32,17H19V21H30L26,27H19V35L12,39Z"/>
+  </g>
+  <text x="71" y="39" font-family="Segoe UI,Arial,sans-serif" font-size="18" font-weight="bold" fill="white">Download for Mac Intel</text>
+  <path d="M297 21v16m-7-7 7 7 7-7m-17 8v5h20v-5" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

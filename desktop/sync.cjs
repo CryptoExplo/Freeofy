@@ -4,7 +4,7 @@ const path = require('node:path')
 const tls = require('node:tls')
 const { isIPv4 } = require('node:net')
 const { once } = require('node:events')
-const { createHash, randomBytes } = require('node:crypto')
+const { createHash } = require('node:crypto')
 const { listMedia } = require('./library.cjs')
 const { fileStamp } = require('./covers.cjs')
 const { extensions, stageFile, publish } = require('./media-files.cjs')
@@ -174,9 +174,9 @@ function resolveCollections(data, local, pin) {
   return { playlists: resolve(data.playlists), albums: resolve(data.albums) }
 }
 
-async function sync({ socket, root, token, code, pin, signal, cache, artwork, favorites, baseline, progress, approve, paired }) {
+async function sync({ socket, root, code, pin, signal, cache, artwork, favorites, baseline, progress, approve }) {
   const wire = channel(socket)
-  wire.send({ version: 1, token, code })
+  wire.send({ version: 2, code })
   const { items, collections, covers } = await wire.receive()
   if (!Array.isArray(items) || items.length > 50000) throw Error('Invalid library')
   const remote = new Map()
@@ -184,7 +184,6 @@ async function sync({ socket, root, token, code, pin, signal, cache, artwork, fa
     validate(item)
     remote.set(item.hash, item)
   }
-  await paired()
   progress('Comparing libraries…')
   const ping = setInterval(() => wire.send({ op: 'ping' }), 25000)
   let local, downloads, uploads
@@ -246,8 +245,7 @@ async function connectPhone(options) {
       throw Error('Phone fingerprint did not match.')
     }
     signal.throwIfAborted()
-    const token = options.token || randomBytes(32).toString('hex')
-    return await sync({ ...options, socket, token, pin: fingerprint, paired: () => options.paired({ host, pin: fingerprint, token }) })
+    return await sync({ ...options, socket, pin: fingerprint })
   } finally { socket.destroy() }
 }
 

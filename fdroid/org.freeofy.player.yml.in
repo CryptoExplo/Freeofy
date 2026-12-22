@@ -11,14 +11,14 @@ RepoType: git
 Repo: https://github.com/CryptoExplo/Freeofy.git
 
 Builds:
-  - versionName: 0.1.19
-    versionCode: 21
-    commit: v0.1.19
+  - versionName: 0.1.20
+    versionCode: 22
+    commit: v0.1.20
     subdir: app
     gradle:
       - yes
 
 AutoUpdateMode: None
 UpdateCheckMode: None
-CurrentVersion: 0.1.19
-CurrentVersionCode: 21
+CurrentVersion: 0.1.20
+CurrentVersionCode: 22

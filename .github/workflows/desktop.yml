@@ -220,7 +220,7 @@ jobs:
             echo
             echo "YouTube tools are included. Search sends your words or video link to YouTube. Saves go into Audio or Video in your library folder. Only save media you have permission to download."
             echo
-            echo "For phone playlists and albums use Android 0.1.15 or newer. Choose **Phone sync → Show QR code** and scan it from Android Settings. Already paired? Choose **Sync now**."
+            echo "Use Android 0.1.20 or newer. Choose **Phone sync → Show QR code** and scan it from Android Settings. Each sync uses a new code."
             echo
             echo "The separate Freeofy-Tool-Sources.zip contains sources for the bundled yt-dlp and FFmpeg (LGPLv3) tools and FFmpeg build scripts. You do not need it to run Freeofy."
             echo

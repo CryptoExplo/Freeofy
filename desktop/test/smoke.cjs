@@ -9,15 +9,19 @@ const { setTimeout: delay } = require('node:timers/promises')
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'freeofy-test-'))
 app.setPath('userData', temp)
+for (const name of ['phone.json', 'phone.json.tmp']) fs.writeFileSync(path.join(temp, name), 'legacy')
 const main = process.env.FREEOFY_TEST_APP || path.resolve(__dirname, '../main.cjs')
 const modules = path.dirname(main)
 // Simulate the paired phone's cover response while exercising the packaged
 // cache, protocol handler and UI with a real JPEG and unchanged audio.
+let phoneCover = 'A & B.wav'
 require(path.join(modules, 'sync.cjs')).connectPhone = async ({ root, artwork, signal, progress }) => {
-  const id = 'A & B.wav'
+  const id = phoneCover
   const stamp = require(path.join(modules, 'covers.cjs')).fileStamp(fs.statSync(path.join(root, id)))
-  const image = require('electron').nativeImage.createFromBitmap(Buffer.alloc(16, 255), { width: 2, height: 2 }).toJPEG(88)
-  const hash = 'a'.repeat(64)
+  const size = id === 'A & B.wav' ? 2 : 3
+  const pixels = Buffer.alloc(size * size * 4, 255)
+  const image = require('electron').nativeImage.createFromBitmap(pixels, { width: size, height: size }).toJPEG(88)
+  const hash = (id === 'A & B.wav' ? 'a' : 'b').repeat(64)
   const replies = [{ [hash]: hash }, { size: image.length }]
   const wire = { send() {}, receive: () => replies.shift(), read: () => image }
   const coverCount = await artwork.receive(root, new Map([[hash, { id, stamp }]]), wire, signal, progress)
@@ -180,11 +184,33 @@ app.on('browser-window-created', (_, window) => {
       assert.equal(await merge(), true)
       assert.equal(await merge(), false)
       assert.equal(await run('state.playlists.length === 2 && state.albums.length === 1'), true)
-      await run('$("shuffle").click(); navigate("Album", state.albums[0]); $("playAll").click()')
+      await run('tracks[1].album = "Tagged"; navigate("Albums")')
+      const album = '$("results").firstChild'
+      const tagged = '$("results").lastChild'
+      await waitFor(`${album}.querySelector("img")?.naturalWidth === 2 && !${tagged}.querySelector("img")`)
+      assert.ok(await run(`${tagged}.querySelector(".artwork path").getAttribute("d") === icons.disc`))
+      // A later sync supplies the opening song's artwork while Albums is open.
+      phoneCover = 'Second.wav'
+      await run('transfer({mode:"phone",host:"192.168.1.5",code:"12345678"})')
+      await waitFor(`${album}.querySelector("img")?.naturalWidth === 3 && ${tagged}.querySelector("img")?.naturalWidth === 3`)
+      await capture('albums')
+      await run('tracks[1].album = ""; $("shuffle").click(); $("results").firstChild.click(); $("playAll").click()')
       assert.deepEqual(await run('queue.map(t => t.title)'), ['Intro', 'A & B', 'Reprise'])
       assert.ok(await run('!$("shuffle").classList.contains("on")'))
       await run('$("shuffle").click(); $("next").click(); $("prev").click()')
       assert.equal(await run('current.title'), 'Intro')
+      await waitFor('$("lists").lastChild.querySelector("img")?.naturalWidth === 3')
+      for (const name of ['phone.json', 'phone.json.tmp']) assert.ok(!fs.existsSync(path.join(temp, name)))
+      await run('$("saveTrack").click(); dialog.querySelectorAll("button")[2].click()')
+      assert.equal(await run('state.playlists[0].tracks.at(-1)'), 'Second.wav')
+      await run('$("saveTrack").click(); dialog.querySelector("button").click()')
+      assert.ok(await run('favorites.has(current.id)'))
+      await run('for (const i of [1,2]) { trackMenu(queue[i], i); dialog.querySelector("button").click() }')
+      await run('$("next").click()')
+      assert.equal(await run('position'), 3)
+      await run('media.onended()')
+      assert.equal(await run('position'), 4)
+      assert.equal(await run('requested.size'), 0)
       await run('media.pause(); $("shuffle").click()')
       await run('state.playlists[1].edited = true')
       phone.playlists[0].revision = '2'

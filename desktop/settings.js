@@ -147,7 +147,7 @@ function drawSettings() {
   about.append(version, action('library', 'Read the license', freeofy.license),
     action('source', 'Source code on GitHub', freeofy.source),
     el('p', 'Freeofy starts empty. No account, ads or analytics. Searching and saving send requests to YouTube and its media hosts. Only save media you’re authorized to download.'),
-    el('p', 'Removing playlists leaves files intact. Clearing the application profile removes local edits, pairings, settings and queues. Your library folder and exported backups remain.'))
+    el('p', 'Removing playlists leaves files intact. Clearing the application profile removes local edits, settings and queues. Your library folder and exported backups remain.'))
   container.append(action('palette', 'Appearance & layout', () => navigate('Appearance & layout'), 'appearance'), library)
   if (key) {
     library.append(action('refresh', 'Rescan folder', () => openFolder(false)),
@@ -155,12 +155,7 @@ function drawSettings() {
       action('download', 'Back up albums, playlists and favorites', exportLibrary, 'backup'),
       action('restore', 'Restore JSON backup', () => $('restore').click(), 'restoreJson'))
     const sync = panel('Phone sync', 'phone')
-    const status = el('p')
-    freeofy.phoneState().then(saved => {
-      status.textContent = saved.error || (saved.other ? 'Paired with another library.' :
-        saved.host ? [saved.host, saved.auto ? 'Automatic sync on' : 'Paired', phoneStatus].filter(Boolean).join(' · ') :
-          'Pair by QR code or enter the address and code from Android Settings.')
-    })
+    const status = el('p', phoneStatus || 'Use a new QR code or manual code for each sync. Both devices disconnect when finished.')
     sync.append(status, el('p', 'Copy media and sync favorites both ways on your local network. This computer also imports Android playlists and albums. Sync never deletes files.'),
       action('phone', 'Phone sync', () => $('phone').click(), 'syncSettings'))
     container.append(sync)

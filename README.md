@@ -6,15 +6,19 @@
 
 ## Download Freeofy
 
-**iPhone & iPad** · [Open Freeofy in Safari](https://cryptoexplo.github.io/Freeofy/) and choose **Share → Add to Home Screen**. Open the new icon before importing music. [Download Later and computer sync](web/README.md)
-
-**macOS · Experimental** · [Apple silicon (arm64)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.1/Freeofy-macOS-arm64.dmg) · [Intel (x64)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.1/Freeofy-macOS-x64.dmg) · [Mac installation and updates](desktop/README.md#macos)
-
-> I don’t own a MacBook or another Mac, so I haven’t tested these builds myself. Some features may not work as expected. If you run into a problem, please [report it to me on GitHub](https://github.com/CryptoExplo/Freeofy/issues/new?title=%5BmacOS%5D%20). Include your macOS version, Mac chip and what happened.
-
 | [![Download for Android](docs/download-android.svg)](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk) | [![Download for Windows](docs/download-windows.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.1/Freeofy-Setup.exe) | [![Download for Linux](docs/download-linux.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.1/Freeofy.AppImage) |
 | :---: | :---: | :---: |
 | **Android 8+** · APK | **Windows 10 or 11** · x64 | **Linux** · x86-64 |
+
+| [![Download for Mac ARM64](docs/download-mac-arm64.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.1/Freeofy-macOS-arm64.dmg) | [![Download for Mac Intel](docs/download-mac-intel.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.1/Freeofy-macOS-x64.dmg) | [![Install on iOS](docs/download-ios.svg)](https://cryptoexplo.github.io/Freeofy/) |
+| :---: | :---: | :---: |
+| **Mac** · Apple silicon | **Mac** · Intel | **iPhone & iPad** · Safari |
+
+**iPhone & iPad** · In Safari choose **Share → Add to Home Screen**. Open the new icon before importing music. [Download Later and computer sync](web/README.md)
+
+**macOS · Experimental** · [Mac installation and updates](desktop/README.md#macos)
+
+> I don’t own a MacBook or another Mac, so I haven’t tested these builds myself. Some features may not work as expected. If you run into a problem, please [report it to me on GitHub](https://github.com/CryptoExplo/Freeofy/issues/new?title=%5BmacOS%5D%20). Include your macOS version, Mac chip and what happened.
 
 - **Android** — Open [Freeofy.apk](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk) and confirm installation. Keep the existing public app installed when upgrading.
 - **Windows** — Run [Freeofy-Setup.exe](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.1/Freeofy-Setup.exe). Setup installs and opens Freeofy. Windows may show an unknown publisher warning because the installer has no Windows code signature.
@@ -76,7 +80,7 @@ Select the title at the bottom to open **Now Playing**. **Queue** shows what pla
 <summary>Queue, repeat and video controls</summary>
 
 - **Shuffle** mixes the order. **Repeat** plays the queue again. On Android, tap Repeat twice to loop one song and a third time to turn it off.
-- Pick a song in **Queue** to jump to it. Open the three dots beside a song and choose **Add to queue** to put it last.
+- Pick a song in **Queue** to jump to it. Open the three dots beside a song and choose **Add to queue** to put it last. With shuffle on, requests play in the order you add them before random playback resumes.
 - **Android** also offers **Play next**. In **Queue**, use the dots to move or remove a song. Freeofy remembers your queue and where you stopped.
 - **Android audio** can keep playing in the background. Choose **Full screen** for video. Video pauses when you leave the app.
 - **Windows and Linux** have **Play all**, volume and mute controls. Press **Space** to play or pause. Press **Esc** to hide a video and click its picture at the bottom left to bring it back.
@@ -88,7 +92,7 @@ Select the title at the bottom to open **Now Playing**. **Queue** shows what pla
 ![On Android, use the circled plus for a favorite and vertical dots for options. On a computer, use the heart and horizontal dots.](docs/guide/song-menu.svg)
 
 - **Favorite a song** with the circled **+** in Android’s **Now Playing** or the heart beside a song on a computer.
-- **Save a mix** with the **three dots** beside a song. Pick a playlist or create one.
+- **Save a mix** with the **three dots** beside a song. Pick a playlist or create one. On desktop, use **+** beside the playing song to choose Favorites or a playlist. Albums and sidebar playlists use the first available song cover.
 - **Group songs** with **Library → Albums → New album** on Android. Computers read album names from your files.
 
 <details>
@@ -98,7 +102,7 @@ Select the title at the bottom to open **Now Playing**. **Queue** shows what pla
 - **Android** lets you open a playlist, tap **+** to add several tracks or **Edit** to change their order. **Edit → M3U8** saves a playlist for other players. Save it in your library folder.
 - **Android song details** live under the three dots. Change the title or artist, **Choose artwork** or **Add to album**. Use **Save edits** for title and artist changes.
 - **Android albums** can also come from YouTube or a playlist import. Edit custom and imported CSV albums to rename, reorder or remove songs. In a YouTube album, you can rearrange songs you added yourself. [Album guide](docs/android.md#albums)
-- **Imported album order** follows disc and track numbers, then source playlist positions or file order. Update Android and desktop, then choose **Phone sync → Sync now** on the computer to refresh song titles and album order.
+- **Imported album order** follows disc and track numbers, then source playlist positions or file order. Update Android and desktop, then choose **Phone sync → Show QR code** on the computer to refresh song titles and album order.
 
 </details>
 
@@ -179,13 +183,12 @@ Choose a folder on each device and connect both to your home Wi-Fi.
 **Sync never deletes files.** A song you delete on just one device can come back.
 
 <details>
-<summary>Automatic sync and manual pairing</summary>
+<summary>One-time sync and manual pairing</summary>
 
-- The computer checks automatically while both apps are open. Choose **Phone sync → Sync now** to check immediately.
-- **Missing song covers?** Update to Android 0.1.18 and Desktop 0.6.1 or newer. Choose **Sync now** to bring over saved thumbnails and custom artwork, even for songs already on the computer.
-- Missing files copy both ways. Changes to favorites travel both ways too. The computer receives Android playlists and albums in order. Edits to lists on the computer stay there.
-- A phone can pair with **two computers**. Scan each computer’s code. Without a camera, choose **Settings → Pair desktop** and follow the [manual pairing instructions](desktop/README.md#automatic-phone-sync).
-- To stop, **Unlink desktop** on Android and **Forget phone** on the computer. Existing copies stay put. [Connection help](docs/android.md#pair-your-phone-with-windows-and-linux)
+- Use Android 0.1.20 and Desktop 0.7.2 or newer. Both apps clear old pairings. After each sync they disconnect and forget the connection. Use a fresh code next time.
+- Missing files copy both ways. Favorites are combined. Unfavorite a song on both devices to keep it off the list. Desktop also imports Android covers, playlists and albums. Desktop list edits stay there.
+- Without a camera, choose **Settings → Pair desktop** and follow the [manual pairing instructions](desktop/README.md#one-time-phone-sync).
+- To stop early, choose **Stop sync** on Android or cancel on the computer. Completed copies stay put. [Connection help](docs/android.md#pair-your-phone-with-windows-and-linux)
 
 </details>
 
@@ -259,7 +262,7 @@ python tools/verify_sources.py
 
 The current local Windows workspace also has an untracked project-local toolchain. Use `. .\.tools\env.ps1` in PowerShell before the commands above to select it for the current shell. Add `--offline` after populating the Gradle cache. The checked-in wrapper JAR SHA-256 is `55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c`. Compare it with [Gradle's published digest](https://services.gradle.org/distributions/gradle-9.4.1-wrapper.jar.sha256). The dependency lock covers the release runtime classpath. Repeat the graph audit when updating dependencies.
 
-Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.19, code 21. The public APK is signed separately. No signing key is part of the source tree for distribution.
+Install app/build/outputs/apk/debug/app-debug.apk with adb. Its application ID ends in .debug. The unsigned release at app/build/outputs/apk/release/app-release-unsigned.apk uses org.freeofy.player, version 0.1.20, code 22. The public APK is signed separately. No signing key is part of the source tree for distribution.
 
 </details>
 

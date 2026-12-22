@@ -142,3 +142,8 @@ dialog.review button.primary { background: var(--blue) }
   .chips button span { white-space: normal }
 }
 @media (max-height: 700px) { nav button,#views button { padding-block: 5px } }
+#lists .artwork { width: 32px }
+#lists button { padding-block: 5px }
+#saveTrack, #queueButton { flex: none; padding: 5px }
+#current { gap: 6px }
+#details { min-width: 0; flex: 1 }
