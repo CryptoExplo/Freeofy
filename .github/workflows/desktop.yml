@@ -8,6 +8,10 @@ on:
         description: Existing unpublished desktop-vX.Y.Z tag
         required: true
         type: string
+      alternate_intel:
+        description: Use macOS 26 for Intel when macOS 15 runners are unavailable
+        type: boolean
+        default: false
       cross_arm64:
         description: Build both Mac images on Intel when Apple silicon runners are unavailable
         type: boolean
@@ -129,7 +133,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(inputs.cross_arm64 && '["macos-15-intel"]' || inputs.tag && '["macos-26","macos-15-intel"]' || '["macos-15","macos-15-intel"]') }}
+        runner: >-
+          ${{ fromJSON(
+            inputs.cross_arm64 && inputs.alternate_intel && '["macos-26-intel"]' ||
+            inputs.cross_arm64 && '["macos-15-intel"]' ||
+            inputs.alternate_intel && '["macos-26","macos-26-intel"]' ||
+            inputs.tag && '["macos-26","macos-15-intel"]' ||
+            '["macos-15","macos-15-intel"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
