@@ -87,9 +87,56 @@ const artURLs = new Map()
 // values varies across WebKit builds. Commit the index only after all parts.
 const partSize = 2 ** 20
 const rangeFor = id => IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER])
+// Safari can report video/mp4 or video/webm for an audio-only file.
+// Read metadata without interrupting the player or starting playback.
+async function checkVideo(meta, blob) {
+  const probe = el('video')
+  const url = URL.createObjectURL(blob)
+  let timer
+  try {
+    const loaded = await new Promise(resolve => {
+      timer = setTimeout(() => resolve(false), 5000)
+      probe.onloadedmetadata = () => resolve(true)
+      probe.onerror = () => resolve(false)
+      probe.preload = 'metadata'
+      probe.muted = true
+      probe.playsInline = true
+      probe.src = url
+      probe.load()
+    })
+    if (!loaded) return null
+    if (probe.videoTracks?.length || probe.videoWidth || probe.videoHeight) return { videoChecked:true }
+    if (probe.audioTracks ? !probe.audioTracks.length : !(probe.duration > 0)) return null
+    return { videoChecked:true, video:false, type:meta.type.replace(/^video\//i, 'audio/') }
+  } finally {
+    clearTimeout(timer)
+    probe.onloadedmetadata = probe.onerror = null
+    probe.removeAttribute('src')
+    probe.load()
+    URL.revokeObjectURL(url)
+  }
+}
+async function repairVideos() {
+  for (const t of library.filter(t => t.video && !t.videoChecked)) {
+    try {
+      const changes = await checkVideo(t, await fileFor(t))
+      if (!changes) continue
+      // A user can remove or favorite a track while its bytes are being read.
+      await dbWork(true, tracks => {
+        const req = tracks.get(t.id)
+        req.onsuccess = () => {
+          if (req.result?.storage === t.storage) tracks.put({ ...req.result, ...changes }, t.id)
+        }
+      })
+      Object.assign(t, changes)
+      if (!t.video && screenName === 'Library') render()
+    } catch { /* Leave unreadable entries intact. */ }
+  }
+}
 async function storeFile(meta, blob) {
   if (library.some(t => t.id === meta.id)) return
   if (!blob.size) throw Error('Empty file')
+  if (meta.video) Object.assign(meta, await checkVideo(meta, blob))
   if (meta.art) meta.art = { type: meta.art.type, bytes:await meta.art.arrayBuffer() }
   meta.added = Date.now()
   meta.size = blob.size
@@ -404,6 +451,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     library = await dbWork(false, tracks => tracks.getAll())
     library.sort((a,b) => b.added - a.added)
     render()
+    repairVideos()
     if ('serviceWorker' in navigator) await navigator.serviceWorker.register('./worker.js')
   } catch { toast('Check storage and reconnect to enable offline use.') }
 })

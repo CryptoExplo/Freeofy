@@ -51,17 +51,19 @@ async function scan(root, known = new Set()) {
     for (const track of pending) {
       try {
         const { common, format } = await parseFile(path.join(root, track.id), { skipCovers: true })
+        // MP4, WebM and Ogg can contain just audio even with a video extension.
+        // Keep the filename fallback when the parser could not identify streams.
+        if (track.video && format.hasAudio && format.hasVideo === false) {
+          track.video = false
+          track.type = track.type.replace('video/', 'audio/')
+        }
         track.title = common.title || track.title
         track.artist = common.artist || ''
         track.album = common.album || ''
-        track.albumArtist = common.albumartist || ''
-        track.number = common.track.no || 0
-        track.disc = common.disk.no || 0
+        track.albumArtist = common.albumArtist || ''
+        track.number = common.trackNumber || 0
+        track.disc = common.discNumber || 0
         track.duration = format.duration || 0
-        if (track.type === 'video/webm' && format.hasVideo === false) {
-          track.video = false
-          track.type = 'audio/webm'
-        }
       } catch { /* Untagged or unrecognized files may still play. */ }
     }
   }

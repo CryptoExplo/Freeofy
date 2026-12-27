@@ -151,10 +151,17 @@ async function test() {
   assert.equal(await phone('fileFor(library[0]).then(f=>f.size)'),wav.length)
   await disconnected()
   clearInterval(routing)
+  // Simulate an earlier import with a video MIME label and no video stream.
+  await phone(`dbWork(true, tracks => tracks.put({ ...library[0], video:true,
+    type:'video/mp4', favorite:true }, library[0].id))`)
   await delay(120)
   server.close()
   await mobile.loadURL(url)
   await wait(phone,'library.length === 3 && !!document.querySelector(".tile")')
+  await wait(phone,'library[0].videoChecked && !library[0].video')
+  assert.equal(await phone('library[0].type'), 'audio/mp4')
+  assert.equal(await phone('library[0].favorite'), true)
+  assert.equal(await phone(`dbWork(false, tracks => tracks.get(library[0].id)).then(t => t.video)`), false)
   await phone('play(library[0],library)')
   await wait(phone,'!media.paused && media.duration === 10')
   await capture('home')
