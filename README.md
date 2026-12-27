@@ -10,13 +10,13 @@
 | :---: | :---: | :---: |
 | **Android 8+** · APK | **Windows 10 or 11** · x64 | **Linux** · x86-64 |
 
-| [![Download for Mac ARM64](docs/download-mac-arm64.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.1/Freeofy-macOS-arm64.dmg) | [![Download for Mac Intel](docs/download-mac-intel.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.1/Freeofy-macOS-x64.dmg) | [![Install on iOS](docs/download-ios.svg)](https://cryptoexplo.github.io/Freeofy/) |
+| [![Download for Mac ARM64](docs/download-mac-arm64.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.3/Freeofy-macOS-arm64.dmg) | [![Download for Mac Intel](docs/download-mac-intel.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.3/Freeofy-macOS-x64.dmg) | [![Install on iOS](docs/download-ios.svg)](https://cryptoexplo.github.io/Freeofy/) |
 | :---: | :---: | :---: |
 | **Mac** · Apple silicon | **Mac** · Intel | **iPhone & iPad** · Safari |
 
 **iPhone & iPad** · In Safari choose **Share → Add to Home Screen**. Open the new icon before importing music. [Download Later and computer sync](web/README.md)
 
-**macOS · Experimental** · The buttons above still download **0.7.1** while GitHub Mac builds are pending. This version retains pairings. Use **Phone sync → Forget phone** to remove a saved phone. One-time sync and in-app update checks require the new Mac release. [Mac installation and updates](desktop/README.md#macos)
+**macOS · Experimental** · [Mac installation and updates](desktop/README.md#macos)
 
 > I don’t own a MacBook or another Mac, so I haven’t tested these builds myself. Some features may not work as expected. If you run into a problem, please [report it to me on GitHub](https://github.com/CryptoExplo/Freeofy/issues/new?title=%5BmacOS%5D%20). Include your macOS version, Mac chip and what happened.
 
