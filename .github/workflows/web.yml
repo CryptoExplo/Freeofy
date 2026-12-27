@@ -31,6 +31,7 @@ jobs:
         run: |
           npm ci --prefix desktop --ignore-scripts
           python3 web/build.py
+          node --test web/test/*.test.cjs
           for file in dist/web/*.js; do node --check "$file"; done
           python3 desktop/build.py --runtime linux
           unzip -q .tools/electron-*-linux-x64.zip -d "$RUNNER_TEMP/runtime"

@@ -90,6 +90,9 @@ const rangeFor = id => IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER])
 // Safari can report video/mp4 or video/webm for an audio-only file.
 // Read metadata without interrupting the player or starting playback.
 async function checkVideo(meta, blob) {
+  const audioOnly = { videoChecked:true, video:false, type:meta.type.replace(/^video\//i, 'audio/') }
+  const video = await containerVideo(blob)
+  if (video !== null) return video ? { videoChecked:true } : audioOnly
   const probe = el('video')
   const url = URL.createObjectURL(blob)
   let timer
@@ -107,7 +110,7 @@ async function checkVideo(meta, blob) {
     if (!loaded) return null
     if (probe.videoTracks?.length || probe.videoWidth || probe.videoHeight) return { videoChecked:true }
     if (probe.audioTracks ? !probe.audioTracks.length : !(probe.duration > 0)) return null
-    return { videoChecked:true, video:false, type:meta.type.replace(/^video\//i, 'audio/') }
+    return audioOnly
   } finally {
     clearTimeout(timer)
     probe.onloadedmetadata = probe.onerror = null
