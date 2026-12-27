@@ -92,6 +92,7 @@ object Backup {
                 val base = match ?: Track(id, row.getBoolean("video"), row.getString("title"),
                     row.getString("artist"), row.optString("album"))
                 val track = base.copy(asset = fileId,
+                    video = indexed[fileId]?.firstOrNull()?.video ?: base.video,
                     source = base.source ?: if (row.optBoolean("youtubeAlbum") && fileId != null) "${YT_ALBUM}restored/$id" else null,
                     album = base.album.ifBlank { row.optString("album") },
                     albumArtist = base.albumArtist ?: row.optString("albumArtist").ifBlank { null },

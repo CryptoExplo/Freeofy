@@ -80,8 +80,9 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
         try {
             meta.setDataSource(ctx, uri)
             fun tag(key: Int) = meta.extractMetadata(key).orEmpty().trim()
-            val video = tag(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"
-            require(video || tag(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes")
+            val reportedVideo = tag(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"
+            require(reportedVideo || tag(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes")
+            val video = reportedVideo && Containers.hasVideo(ctx, uri) != false
             val title = tag(MediaMetadataRetriever.METADATA_KEY_TITLE).ifEmpty {
                 path.substringAfterLast('/').substringBeforeLast('.').replace('_', ' ')
             }
@@ -104,7 +105,7 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
         val known = dao.allAssets()
         val byUri = known.associateBy { it.uri }
         val byHash = known.groupBy { it.hash }
-        val restored = if (known.any { it.uri.isEmpty() }) dao.allTracks().groupBy { it.asset } else emptyMap()
+        val videos = dao.videoAssets().toSet()
         val seen = mutableSetOf<String>()
         val excluded = dao.unfinished().mapNotNull { it.provisional }.toSet()
         var failed = 0
@@ -116,13 +117,18 @@ class Library(private val ctx: Context, private val db: Store = Store.get(ctx)) 
                     ?: byHash[hash]?.singleOrNull()?.takeIf { it.id !in seen && (it.root != root ||
                         DocumentFile.fromSingleUri(ctx, it.uri.toUri())?.exists() == false) }
                 if (previous != null) {
-                    val verified = if (previous.uri.isEmpty()) {
-                        val (detected, fileAsset) = read(file.uri, path, root, hash, file.length())
-                        require(restored[previous.id].orEmpty().all { it.video == detected.video })
-                        fileAsset.copy(id = previous.id)
-                    } else previous
-                    dao.put(verified.copy(root = root, uri = uri, path = path, present = true,
-                        owned = previous.owned && previous.uri == uri))
+                    // Repair stale flags in place, including multiple backup rows
+                    // sharing one file. A failed probe must not hide a known file.
+                    val restored = if (previous.uri.isEmpty())
+                        read(file.uri, path, root, hash, file.length()) else null
+                    val video = restored?.first?.video ?: if (previous.id in videos)
+                        Containers.hasVideo(ctx, file.uri) else null
+                    val verified = restored?.second?.copy(id = previous.id) ?: previous
+                    db.runInTransaction {
+                        dao.put(verified.copy(root = root, uri = uri, path = path, present = true,
+                            owned = previous.owned && previous.uri == uri))
+                        if (video != null && (restored != null || !video)) dao.correctMediaType(previous.id, video)
+                    }
                     seen += previous.id
                 } else {
                     val (track, asset) = read(file.uri, path, root, hash, file.length())

@@ -86,6 +86,9 @@ data class AlbumPosition(val album: String, val position: Int)
     @Query("SELECT * FROM Asset WHERE id=:id") fun asset(id: String): Asset?
     @Query("SELECT * FROM Asset") fun allAssets(): List<Asset>
     @Query("SELECT * FROM Track") fun allTracks(): List<Track>
+    @Query("SELECT DISTINCT asset FROM Track WHERE video=1 AND asset IS NOT NULL") fun videoAssets(): List<String>
+    @Query("UPDATE Track SET video=:video WHERE asset=:asset AND video!=:video")
+    fun correctMediaType(asset: String, video: Boolean)
     @Query("SELECT * FROM Transfer WHERE id=:id") fun job(id: String): Transfer?
     @Query("""SELECT * FROM Asset WHERE root=:root AND youtube=:videoId AND format IN ('m4a','webm')
         AND owned=1 AND present=1 AND duration>0 AND size>0 ORDER BY rowid DESC LIMIT 1""")

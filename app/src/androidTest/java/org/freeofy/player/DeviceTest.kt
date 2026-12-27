@@ -160,7 +160,7 @@ class DeviceTest {
         val tree = root()
         val tone = dao.allTracks().first { it.title == "Freeofy Loop" }
         val old = dao.asset(tone.asset!!)!!
-        val track = tone.copy(id = uuid(), editTitle = "My loop", editArtist = "Local edit")
+        val track = tone.copy(id = uuid(), video = true, editTitle = "My loop", editArtist = "Local edit")
         val list = Playlist(title = "Offline")
         val occurrences = (0..1).map { Entry(playlist = list.id, track = track.id, position = it) }
         val memory = Room.inMemoryDatabaseBuilder(ctx, Store::class.java).build()
@@ -177,8 +177,12 @@ class DeviceTest {
             Assert.assertFalse(missing.present)
             Assert.assertEquals("", missing.uri)
             Library(ctx, memory).scan(tree)
+            Assert.assertFalse(d.track(track.id)!!.video)
+            d.put(d.track(track.id)!!.copy(video = true))
+            Library(ctx, memory).scan(tree)
             Backup.restore(ctx, Uri.fromFile(json), memory)
             val linked = d.track(track.id)!!
+            Assert.assertFalse(linked.video)
             Assert.assertEquals("My loop", linked.name)
             Assert.assertEquals("Local edit", linked.by)
             val asset = d.asset(linked.asset!!)!!

@@ -1,0 +1,1 @@
+Audio-only files marked as videos now appear in Audio. Choose Settings > Rescan folder to fix older imports. Your files, playlists and favorites stay in place.

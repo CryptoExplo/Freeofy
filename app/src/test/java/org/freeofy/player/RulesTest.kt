@@ -9,6 +9,15 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 class RulesTest {
+    @Test fun distinguishAudioFromVideoStreams() {
+        assertEquals(false, Containers.videoFromTracks(listOf("audio/opus", "image/jpeg")))
+        assertEquals(false, Containers.videoFromTracks(listOf("audio/mp4a-latm")))
+        assertEquals(true, Containers.videoFromTracks(listOf("audio/opus", "video/x-vnd.on2.vp9")))
+        assertEquals(true, Containers.videoFromTracks(listOf("video/avc")))
+        assertNull(Containers.videoFromTracks(listOf("audio/opus", null)))
+        assertNull(Containers.videoFromTracks(emptyList()))
+    }
+
     @Test fun updateRules() {
         assertTrue(newerRelease("0.1.10", "0.1.9"))
         assertFalse(newerRelease("0.1.16", "0.1.16"))

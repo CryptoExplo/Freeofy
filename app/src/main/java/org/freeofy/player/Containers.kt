@@ -11,6 +11,25 @@ import java.io.File
 import java.nio.ByteBuffer
 
 object Containers {
+    // A provider or retriever can label an audio container as video. Only
+    // override that label when the extractor identifies the actual streams.
+    internal fun videoFromTracks(types: List<String?>): Boolean? = when {
+        types.any { it?.startsWith("video/") == true } -> true
+        types.any { it.isNullOrBlank() } -> null
+        types.any { it?.startsWith("audio/") == true } -> false
+        else -> null
+    }
+
+    fun hasVideo(context: Context, uri: Uri): Boolean? {
+        val ex = MediaExtractor()
+        return try {
+            ex.setDataSource(context, uri, null)
+            videoFromTracks(List(ex.trackCount) { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME) })
+        } catch (_: java.io.IOException) { null }
+          catch (_: RuntimeException) { null }
+        finally { ex.release() }
+    }
+
     private fun format(ex: MediaExtractor, mime: String) = (0 until ex.trackCount)
         .firstOrNull { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == mime }
         ?: throw Failure(Problem.FORMAT)
