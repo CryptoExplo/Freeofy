@@ -13,7 +13,7 @@ from web_assets import shared_files, MODULES
 
 OUT = ROOT / "dist/web"
 OUT.mkdir(parents=True, exist_ok=True)
-files = {name: HERE / name for name in ["index.html", "app.webmanifest", "app.js", "sync.js", "streams.js", "style.css",
+files = {name: HERE / name for name in ["index.html", "app.webmanifest", "app.js", "sync.js", "music.js", "streams.js", "style.css",
                                         "icon-180.png", "icon-192.png", "icon-512.png"]}
 files.update(shared_files())
 files["jsQR.js"] = MODULES / "jsqr/dist/jsQR.js"

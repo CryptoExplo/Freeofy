@@ -61,20 +61,26 @@ function toast(text) {
   toastTimer = setTimeout(() => { o.hidden = true }, 4500)
 }
 const database = new Promise((resolve, reject) => {
-  const req = indexedDB.open('freeofy-ios', 1)
+  const req = indexedDB.open('freeofy-ios', 2)
   req.onupgradeneeded = () => {
-    for (const name of ['tracks','files']) req.result.createObjectStore(name)
+    for (const name of ['tracks','files','collections']) {
+      if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name)
+    }
   }
-  req.onsuccess = () => resolve(req.result)
+  req.onblocked = () => toast('Close other Freeofy windows to finish updating.')
+  req.onsuccess = () => {
+    req.result.onversionchange = () => req.result.close()
+    resolve(req.result)
+  }
   req.onerror = () => reject(req.error)
 })
 async function dbWork(write, work) {
   const db = await database
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(['tracks','files'], write ? 'readwrite' : 'readonly')
+    const tx = db.transaction(['tracks','files','collections'], write ? 'readwrite' : 'readonly')
     tx.onabort = () => reject(tx.error || Error('Storage unavailable'))
     let result
-    try { result = work(tx.objectStore('tracks'), tx.objectStore('files')) }
+    try { result = work(tx.objectStore('tracks'), tx.objectStore('files'), tx.objectStore('collections')) }
     catch (err) { tx.abort(); reject(err); return }
     tx.oncomplete = () => resolve(result?.result)
   })
@@ -82,6 +88,8 @@ async function dbWork(write, work) {
 const lists = JSON.parse(localStorage.getItem('freeofy.lists') || '[]')
 const saveLists = () => localStorage.setItem('freeofy.lists', JSON.stringify(lists))
 let library = [], screenName = 'Home', filter = 'All', selectedList, current, order = [], audioURL, revision = 0
+let position = -1
+const collections = new Map()
 const artURLs = new Map()
 // Keep binary data out of the metadata index. IndexedDB support for Blob
 // values varies across WebKit builds. Commit the index only after all parts.
@@ -140,7 +148,9 @@ async function storeFile(meta, blob) {
   if (library.some(t => t.id === meta.id)) return
   if (!blob.size) throw Error('Empty file')
   if (meta.video) Object.assign(meta, await checkVideo(meta, blob))
-  if (meta.art) meta.art = { type: meta.art.type, bytes:await meta.art.arrayBuffer() }
+  // Keep new covers out of tracks.getAll() so a large library can open on a phone.
+  const artwork = meta.art && await meta.art.arrayBuffer()
+  if (artwork) meta.art = { type:meta.art.type }
   meta.added = Date.now()
   meta.size = blob.size
   meta.parts = Math.ceil(blob.size / partSize)
@@ -150,7 +160,10 @@ async function storeFile(meta, blob) {
       const bytes = await blob.slice(i * partSize, (i + 1) * partSize).arrayBuffer()
       await dbWork(true, (tracks, files) => {
         files.put(bytes, [meta.storage, i])
-        if (i === meta.parts - 1) tracks.put(meta, meta.id)
+        if (i === meta.parts - 1) {
+          if (artwork) files.put(artwork, [meta.storage, Number.MAX_SAFE_INTEGER])
+          tracks.put(meta, meta.id)
+        }
       })
     }
   } catch (err) {
@@ -176,13 +189,27 @@ async function toggle(t) {
   render()
   player()
 }
+async function artworkURL(t) {
+  if (!artURLs.has(t.id)) {
+    const bytes = t.art.bytes || await dbWork(false, (_, files) => files.get([t.storage, Number.MAX_SAFE_INTEGER]))
+    if (!bytes) return
+    if (!artURLs.has(t.id)) {
+      if (artURLs.size >= 120) {
+        const oldest = artURLs.keys().next().value
+        URL.revokeObjectURL(artURLs.get(oldest))
+        artURLs.delete(oldest)
+      }
+      artURLs.set(t.id, URL.createObjectURL(new Blob([bytes], { type:t.art.type })))
+    }
+  }
+  return artURLs.get(t.id)
+}
 function cover(t, n = 0) {
   const box = el('span', null, 'cover c' + (t ? t.title.length % 5 + 1 : n))
   if (t?.art) {
-    if (!artURLs.has(t.id)) artURLs.set(t.id, URL.createObjectURL(new Blob([t.art.bytes], { type:t.art.type })))
     const img = el('img')
     img.alt = ''
-    img.src = artURLs.get(t.id)
+    artworkURL(t).then(url => { if (url) img.src = url }).catch(() => {})
     box.append(img)
   } else if (!t && n === 0) box.append(icon('heart'))
   return box
@@ -235,6 +262,7 @@ function options(t) {
   buttons.push(btn('Remove from this device', () => modal('Remove this copy?', el('p', 'Your computer keeps the original file.'), btn('Remove', async () => {
     await dbWork(true, (tracks, files) => { tracks.delete(t.id); files.delete(rangeFor(t.storage)) })
     library = library.filter(x => x !== t)
+    position -= order.slice(0, position).filter(x => x === t).length
     order = order.filter(x => x !== t)
     if (current === t) {
       revision++
@@ -261,9 +289,10 @@ function tracksView(items, container = page) {
   if (!items.length) return container.append(el('p','No tracks here yet.'))
   let shown = 0
   function more() {
-    for (const t of items.slice(shown, shown + 80)) {
-      const b = btn(t.title, () => play(t, items), 'copy')
-      b.append(el('strong',t.title), el('small',t.artist || (t.video ? 'Video' : 'Audio')))
+    for (let slot = shown; slot < Math.min(shown + 80, items.length); slot++) {
+      const t = items[slot]
+      const b = btn(t.title, () => play(t, items, slot), 'copy')
+      b.replaceChildren(el('strong',t.title), el('small',t.artist || (t.video ? 'Video' : 'Audio')))
       container.append(group('row', cover(t), b, heart(t), btn('Options', () => options(t), '', 'more')))
     }
     shown += 80
@@ -300,6 +329,29 @@ function home() {
   shelf('Recently added', library)
   shelf('Your favorites', library.filter(t => t.favorite))
 }
+function libraryGroups(tab) {
+  const playlists = tab === 'Playlists'
+  const groups = playlists ? [...lists] : []
+  const available = new Set(library.filter(t => !t.video).map(t => t.id))
+  const grouped = new Set()
+  for (const data of collections.values()) {
+    for (const list of playlists ? data.playlists : data.albums) {
+      const ids = list.ids.map(i => data.songs[i]).filter(id => available.has(id))
+      if (!playlists) for (const id of ids) grouped.add(id)
+      groups.push({ name:list.name, ids })
+    }
+  }
+  if (!playlists) {
+    // Direct copies can have album tags without a matching desktop album.
+    const tagged = new Map()
+    for (const t of library) if (t.album && !grouped.has(t.id)) {
+      if (!tagged.has(t.album)) tagged.set(t.album, { name:t.album, ids:[] })
+      tagged.get(t.album).ids.push(t.id)
+    }
+    groups.push(...tagged.values())
+  }
+  return groups
+}
 function browse() {
   if (selectedList) {
     const all = new Map(library.map(t => [t.id,t]))
@@ -310,17 +362,16 @@ function browse() {
     return
   }
   if (filter === 'Playlists' || filter === 'Albums') {
-    const albums = new Map()
-    for (const t of library) if (t.album) {
-      if (!albums.has(t.album)) albums.set(t.album, { name: t.album, ids: [] })
-      albums.get(t.album).ids.push(t.id)
-    }
-    const groups = filter === 'Albums' ? [...albums.values()] : lists
+    const groups = libraryGroups(filter)
     page.append(el('h2',filter))
-    for (const list of groups) page.append(btn(list.name + ' · ' + list.ids.length, () => go('Library',filter,list), 'wide pill'))
+    for (const list of groups) page.append(btn(list.name + ' · ' + list.ids.length, () => go('Library',filter,list), 'wide pill clip'))
     if (filter === 'Playlists') page.append(btn('New playlist', () => newList(), 'primary wide'))
     else if (!groups.length) page.append(el('p', 'Sync tracks with album tags to see albums here.'))
     return
+  }
+  if (filter === 'All') {
+    const count = library.filter(t => !t.video).length
+    page.append(el('h2', count + (count === 1 ? ' song' : ' songs')))
   }
   const items = library.filter(t => filter === 'All' || (filter === 'Music' && !t.video) ||
     (filter === 'Videos' && t.video) || (filter === 'Favorites' && t.favorite))
@@ -379,7 +430,9 @@ function heart(t) {
 }
 function showPlaying() { $('playing').hidden = false }
 function change(step) {
-  if (order.length) play(order[(order.indexOf(current) + order.length + step) % order.length], order)
+  if (!order.length) return
+  const next = (position + order.length + step) % order.length
+  play(order[next], order, next)
 }
 function player() {
   const mini = $('mini')
@@ -406,7 +459,7 @@ function player() {
     playBtn, next(), btn('Track options', () => options(current), '', 'more'))
   time()
 }
-async function play(t, items) {
+async function play(t, items, slot = items.indexOf(t)) {
   const rev = ++revision
   const blob = await fileFor(t).catch(() => { toast('Missing file data. Import this track again.') })
   if (!blob || rev !== revision) return
@@ -414,14 +467,17 @@ async function play(t, items) {
   media = t.video ? $('media') : audio
   current = t
   order = items.slice()
+  position = slot
   if (audioURL) URL.revokeObjectURL(audioURL)
   media.src = audioURL = URL.createObjectURL(blob)
   if (t.video) showPlaying()
   player()
   media.play().catch(() => { if (rev === revision) toast('Tap play to start, or check this file’s format.') })
   if ('mediaSession' in navigator && window.MediaMetadata) {
+    const artwork = t.art && await artworkURL(t).catch(() => null)
+    if (rev !== revision) return
     navigator.mediaSession.metadata = new MediaMetadata({ title:t.title, artist:t.artist || '', album:t.album || '',
-      artwork:t.art ? [{ src:artURLs.get(t.id), type:t.art.type }] : [] })
+      artwork:artwork ? [{ src:artwork, type:t.art.type }] : [] })
   }
 }
 function clock(value) {
@@ -441,7 +497,7 @@ $('down').onclick = () => { $('playing').hidden = true }
 for (const element of [audio,$('media')]) {
   element.onplay = element.onpause = player
   element.ontimeupdate = time
-  element.onended = () => { if (order.indexOf(current) < order.length - 1) change(1) }
+  element.onended = () => { if (position < order.length - 1) change(1) }
 }
 if ('mediaSession' in navigator) {
   for (const [action, fn] of Object.entries({ nexttrack: () => change(1), previoustrack: () => change(-1),
@@ -452,6 +508,7 @@ if ('mediaSession' in navigator) {
 window.addEventListener('DOMContentLoaded', async () => {
   try {
     library = await dbWork(false, tracks => tracks.getAll())
+    for (const data of await dbWork(false, (_, __, groups) => groups.getAll())) collections.set(data.source, data)
     library.sort((a,b) => b.added - a.added)
     render()
     repairVideos()

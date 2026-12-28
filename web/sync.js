@@ -4,6 +4,7 @@ const limit = 512 * 1024 ** 2
 let pending = JSON.parse(localStorage.getItem('freeofy.queue') || '[]')
 let stopLink, sendMessage, active, receiving, codeCheck, paired = false, timeout, message = ''
 let catalog = [], listing = false, searchKind = 'name', videoMode = false
+let holdRequests = false
 const persist = () => localStorage.setItem('freeofy.queue', JSON.stringify(pending))
 function forgetSaved(id) {
   pending = pending.filter(job => job.saved !== id)
@@ -59,7 +60,10 @@ function refreshSync() {
   if (screenName === 'Settings' || screenName === 'Downloads') render()
 }
 function downloadsPage() {
-  page.append(el('h1','Downloads'), btn(paired ? 'Connected · Browse computer' : 'Connect computer', () => go('Settings'),'wide pill'))
+  page.append(el('h1','Downloads'))
+  musicStatus()
+  if (music) return
+  page.append(btn(paired ? 'Connected · Browse computer' : 'Connect computer', () => go('Settings'),'wide pill'))
   if (!pending.length) page.append(el('p','Queue a song by name or paste a YouTube link.'))
   page.append(btn('New request', () => go('Search'),'link wide'))
   for (const job of pending) {
@@ -108,8 +112,8 @@ function write(value) {
   sendMessage(value).catch(() => session?.('Connection lost.'))
 }
 function pump() {
-  if (!paired || active || listing) return
-  active = pending.find(j => !j.saved && !j.error && !j.items)
+  if (!paired || active || listing || music) return
+  active = pending.find(j => (!holdRequests || j.copy) && !j.saved && !j.error && !j.items)
   if (!active) return
   message = active.copy ? 'Preparing transfer…' : active.id ? 'Saving on computer…' : 'Finding recordings…'
   resetTimeout()
@@ -117,16 +121,24 @@ function pump() {
   write(active.copy ? { kind: 'copy', number: active.number } : active.id ?
     { kind:'save', id:active.id, video:active.video } : { kind:'search', query:active.query })
 }
-function finish(job, error) {
+function finish(job, error, storageFailed = false) {
   if (job !== active) return
   clearTimeout(timeout)
   if (error) job.error = error
   receiving = null
   active = null
+  if (music) {
+    if (error) {
+      music.failed++
+      music.error = error
+      if (storageFailed) return stopLink(error)
+    } else music.saved++
+    return nextSong()
+  }
   persist()
   refreshSync()
   pump()
-  if (!active && !listing && !pending.some(j => j.items)) stopLink?.('Finished. Disconnected.')
+  if (!active && !listing && (holdRequests || !pending.some(j => j.items))) stopLink?.('Finished. Disconnected.')
   else if (!active && !listing) idle()
 }
 function listComputer(start = 0) {
@@ -137,6 +149,7 @@ function listComputer(start = 0) {
   refreshSync()
 }
 function enqueueCopies(items) {
+  if (music) return
   let count = 0
   for (const t of items) {
     if (pending.length >= 200) break
@@ -153,14 +166,16 @@ function receive(msg) {
   if (!msg) throw Error()
   if (msg.kind === 'approved' && codeCheck && !paired) {
     paired = true
+    musicSupported = msg.music === true
     codeCheck = ''
     idle()
-    if (pending.some(j => !j.saved && !j.error)) go('Downloads')
+    if (!holdRequests && pending.some(j => !j.saved && !j.error)) go('Downloads')
     else refreshSync()
     pump()
     return
   }
   if (!paired) throw Error()
+  if (music && !music.ready) return receiveMusic(msg)
   if (listing && msg.kind === 'list') {
     if (msg.start !== catalog.length || !Array.isArray(msg.items) || msg.items.length > 16 ||
         msg.total > 50000 || msg.total < msg.start || (!msg.items.length && msg.start < msg.total)) throw Error()
@@ -192,6 +207,8 @@ function receive(msg) {
     return finish(active)
   }
   if (msg.kind === 'start' && !receiving) {
+    if (music && (msg.video !== false || !/^audio\//.test(msg.type) || msg.number !== active.number ||
+        active.expected !== 'desktop:' + msg.trackKey + '/' + msg.bytes)) throw Error()
     if (!Number.isSafeInteger(msg.bytes) || msg.bytes < 1 || msg.bytes > limit ||
         !Number.isSafeInteger(msg.art) || msg.art < 0 || msg.art > 2097152 ||
         (msg.art && !/^image\/(webp|png|jpeg)$/.test(msg.artType)) ||
@@ -213,7 +230,8 @@ function receive(msg) {
       r.percent = percent
       message = 'Receiving ' + percent + '%'
       resetTimeout()
-      if (screenName === 'Downloads') render()
+      if (music) updateMusic()
+      else if (screenName === 'Downloads') render()
     }
     return
   }
@@ -223,13 +241,14 @@ function receive(msg) {
   const job = active
   const blob = new Blob(r.chunks)
   const id = job.copy ? 'desktop:' + r.info.trackKey + '/' + bytes : 'yt:' + job.id + '/' + job.video
-  const meta = { id, title, artist, name, album, video, favorite, type, art:art ? blob.slice(0,art,artType) : null }
+  const meta = { id, title, artist, name, album, video, favorite, type, trackKey:r.info.trackKey,
+    art:art ? blob.slice(0,art,artType) : null }
   storeFile(meta, blob.slice(art, r.total, type)).then(() => {
     job.saved = id
     job.title = title
     finish(job)
     if (screenName === 'Home' || screenName === 'Library') render()
-  }, () => finish(job, 'Could not save. Check free space.'))
+  }, () => finish(job, 'Could not save. Check free space.', true))
 }
 function join(value) {
   const code = value.replace(/\s/g,'')
@@ -246,9 +265,10 @@ function join(value) {
       }, receive,
       closed: reason => {
         clearTimeout(timeout)
+        if (music) endMusic(reason)
         codeCheck = null
         stopLink = sendMessage = active = receiving = null
-        paired = listing = false
+        paired = listing = musicSupported = holdRequests = false
         catalog = []
         // Desktop index positions only make sense during the approved session.
         pending = pending.filter(j => !j.copy || j.saved)
@@ -295,19 +315,34 @@ function settingsPage() {
   if (stopLink) {
     if (codeCheck) page.append(el('p','Compare these groups on your computer. Approve only if both screens match.'), el('h2',codeCheck))
     else page.append(el('p',paired ? 'Connected until this batch finishes. Keep both apps open.' : 'Connecting…'))
-    page.append(btn('Disconnect', () => stopLink(), 'pill'))
+    if (!paired) page.append(btn('Disconnect', () => stopLink(), 'pill'))
   } else {
     const input = field('12-digit connection code')
     input.inputMode = 'numeric'
     input.maxLength = 16
-    page.append(el('p','On Windows, Mac or Linux, choose a library folder and open iPhone & iPad → Create connection code. Use the same Wi-Fi.'),
-      btn('Scan desktop code',scan,'primary wide'), input, btn('Connect',() => join(input.value),'pill wide'),
-      el('p','PeerJS helps the devices connect over the internet. Your files travel directly. Approving starts queued requests. You disconnect when the batch finishes.'))
+    page.append(el('p','On your computer, choose a library folder and open iPhone & iPad → Create connection code. Connect on the same Wi-Fi, then choose Sync all music here.'))
+    if (pending.some(j => !j.saved && !j.error)) {
+      const pause = el('input')
+      pause.type = 'checkbox'
+      pause.checked = holdRequests
+      pause.onchange = () => { holdRequests = pause.checked }
+      const label = el('label')
+      label.append(pause, ' Leave queued requests for later')
+      page.append(label, el('p','Otherwise approval starts your queued downloads.'))
+    }
+    page.append(btn('Scan desktop code',scan,'primary wide'), input, btn('Connect',() => join(input.value),'pill wide'),
+      el('p','PeerJS helps the devices connect over the internet. Your files travel directly. You disconnect when the batch finishes.'))
   }
-  if (paired) {
-    const b = btn(listing ? 'Reading library…' : 'Browse computer', () => listComputer(), 'primary wide')
+  if (music || !stopLink) musicStatus()
+  if (paired && !music) {
+    if (musicSupported) {
+      const all = btn('Sync all music',syncMusic,'primary wide')
+      all.disabled = !!active || listing
+      page.append(all, el('p','Copy all songs, playlists and albums. Skip videos and songs already saved from this folder.'))
+    } else page.append(el('p','Update Freeofy Desktop to 0.7.4 or later to sync all music, playlists and albums.'))
+    const b = btn(listing ? 'Reading library…' : 'Browse computer', () => listComputer(), 'pill wide')
     b.disabled = !!active || listing
-    page.append(b)
+    page.append(b, btn('Disconnect', () => stopLink(), 'link wide'))
     if (catalog.length && !listing) {
       const input = field('Filter computer tracks')
       const content = group('')
@@ -324,7 +359,7 @@ function settingsPage() {
     }
   }
   const size = library.reduce((n,t) => n+t.size,0)
-  const storage = el('p',library.length + ' tracks · ' + (size/1048576).toFixed(1) + ' MB stored')
+  const storage = el('p',library.length + (library.length === 1 ? ' track' : ' tracks') + ' · ' + (size/1048576).toFixed(1) + ' MB stored')
   navigator.storage?.estimate?.().then(s => {
     if (s.quota) storage.append(' · ' + ((s.quota-s.usage)/1073741824).toFixed(1) + ' GB available to this site')
   }).catch(() => {})

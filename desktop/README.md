@@ -12,7 +12,7 @@ The Mac builds have local ad-hoc signatures and no Apple notarization. Gatekeepe
 
 ## iPhone and iPad
 
-Choose a folder and open **iPhone & iPad**. Use **Create connection code** and follow the [phone guide](../web/README.md) to copy files and process Download Later requests. **Phone sync** remains the separate Android connection.
+Choose a folder and open **iPhone & iPad → Create connection code**. Follow the [phone guide](../web/README.md) to pair and approve the connection. On the phone, choose **Settings → Sync all music** to copy your songs, playlists and albums without videos. Keep both apps open. If interrupted, use a new code and repeat to copy the missing songs. **Phone sync** is the separate Android connection.
 
 ## Install once
 

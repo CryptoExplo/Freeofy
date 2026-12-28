@@ -50,7 +50,9 @@ async function scan(root, known = new Set()) {
   async function readTags() {
     for (const track of pending) {
       try {
-        const { common, format } = await parseFile(path.join(root, track.id), { skipCovers: true })
+        const file = path.join(root, track.id)
+        track.bytes = (await fs.stat(file)).size
+        const { common, format } = await parseFile(file, { skipCovers: true })
         // MP4, WebM and Ogg can contain just audio even with a video extension.
         // Keep the filename fallback when the parser could not identify streams.
         if (track.video && format.hasAudio && format.hasVideo === false) {

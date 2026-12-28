@@ -1,5 +1,5 @@
-Audio-only WebM, MP4, M4V and OGV files now appear in Audio. Reopen Freeofy or rescan your library to correct existing imports. Files, favorites and playlists stay in place.
+Copy your whole music library to iPhone or iPad. Open iPhone & iPad, connect the updated phone app and choose Sync all music on the phone. Songs, playlists and albums copy in one batch. Videos stay on the computer.
 
-The library also reads track numbers, disc numbers, album artists and durations correctly again.
+Keep both apps open. If the connection drops, reconnect and choose Sync all music again to skip songs already saved.
 
 Mac builds are experimental on Apple silicon and Intel.

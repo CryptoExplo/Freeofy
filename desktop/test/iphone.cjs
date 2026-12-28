@@ -88,6 +88,7 @@ async function test() {
   }
   assert.equal(await phone('library.length + pending.length'),0)
   await capture('empty')
+  assert.equal(await phone('go("Library"); page.querySelector("h2").textContent'),'0 songs')
   await phone('go("Search")')
   await capture('search')
   const input = value => phone('page.querySelector("input").value=' + JSON.stringify(value) + ';page.querySelector(".primary").click()')
@@ -150,22 +151,86 @@ async function test() {
   await wait(phone,'library.length === 3')
   assert.equal(await phone('fileFor(library[0]).then(f=>f.size)'),wav.length)
   await disconnected()
+  // A full request history must not limit a music sync. Include repeated
+  // entries across message boundaries, one unreadable song and a video.
+  for (let i = 0; i < 205; i++) fs.writeFileSync(path.join(folder, 'Song ' + i + '.wav'), wav.subarray(0, 844))
+  fs.writeFileSync(path.join(folder, 'Clip.mp4'), 'video')
+  fs.writeFileSync(path.join(folder, 'Broken.wav'), '')
+  await pc('openFolder(false)')
+  await pc(`
+    state.playlists = [{ name:'Mix', tracks:['Song 2.wav','Clip.mp4','Local.wav','Song 2.wav','Broken.wav'] },
+      { name:'Long', tracks:Array(1025).fill('Song 3.wav') }, { name:'Empty', tracks:[] }]
+    state.albums = [{ name:'Custom', tracks:['Song 4.wav','Clip.mp4','Local.wav'] }]
+    for (const i of [6,7]) Object.assign(index.get('Song ' + i + '.wav'), { album:'Tagged', number:8-i })
+    favorites.add('Song 2.wav')
+    save()
+  `)
+  await phone(`
+    lists.push({ name:'Mix', ids:[library[0].id] })
+    saveLists()
+    while (pending.length < 199) pending.push({ query:'Old', error:'Unavailable' })
+    pending.push({ id:'1234567890B', video:true, query:'Next time' })
+    persist()
+  `)
+  async function allMusic() {
+    await phone('go("Settings"); page.querySelector("input[type=checkbox]").click()')
+    await connect()
+    await wait(phone,'paired && musicSupported')
+    await capture('connected')
+    await phone(`page.querySelector('[aria-label="Sync all music"]').click()`)
+    await disconnected()
+  }
+  await allMusic()
+  assert.equal(await phone('library.length'),208)
+  assert.equal(await phone('library.some(t => t.video)'),false)
+  assert.equal(await phone('pending.length'),200)
+  assert.equal(await phone('!!pending.at(-1).saved'),false)
+  assert.match(await phone('musicResult.detail'), /205 copied · 3 already saved · 1 failed/)
+  assert.equal(await phone('library.find(t=>t.title==="Song 2").favorite'),true)
+  const titles = (tab, i) => phone(`libraryGroups("${tab}")[${i}].ids.map(id=>library.find(t=>t.id===id).title)`)
+  assert.deepEqual(await titles('Playlists',0),['Local'])
+  assert.deepEqual(await titles('Playlists',1),['Song 2','Local','Song 2'])
+  assert.equal(await phone('libraryGroups("Playlists")[2].ids.length'),1025)
+  assert.deepEqual(await titles('Playlists',3),[])
+  assert.deepEqual(await titles('Albums',0),['Song 4','Local'])
+  assert.deepEqual(await titles('Albums',1),['Song 7','Song 6'])
+  // Reconnect after fixing the unreadable file. Refresh just the desktop
+  // lists, retaining the same-named phone playlist and already saved files.
+  fs.writeFileSync(path.join(folder,'Broken.wav'),wav)
+  await pc('openFolder(false)')
+  await pc('state.playlists[0].tracks.push("Song 1.wav")')
+  await allMusic()
+  assert.match(await phone('musicResult.detail'), /1 copied · 208 already saved/)
+  assert.equal(await phone('go("Library"); page.querySelector("h2").textContent'),'209 songs')
+  await capture('library')
+  assert.equal(await phone('libraryGroups("Playlists").length'),4)
+  assert.deepEqual(await titles('Playlists',1),['Song 2','Local','Song 2','Broken','Song 1'])
+  assert.equal(await phone('libraryGroups("Albums").length'),2)
   clearInterval(routing)
+  await phone(`storeFile({ id:'local-video', title:'Movie', name:'Movie.mp4', type:'video/mp4', video:true,
+    art:new Blob(['cover'],{type:'image/jpeg'}) }, new Blob(['clip']))`)
+  assert.equal(await phone('go("Library"); page.querySelector("h2").textContent'),'209 songs')
+  assert.equal(await phone('library.length'),210)
+  assert.equal(await phone('!!library[0].art.bytes'),false)
+  assert.equal(await phone('fileFor(library[0]).then(f=>f.text())'),'clip')
+  assert.match(await phone('artworkURL(library[0])'), /^blob:/)
   // Simulate an earlier import with a video MIME label and no video stream.
-  await phone(`dbWork(true, tracks => tracks.put({ ...library[0], video:true,
-    type:'video/mp4', favorite:true }, library[0].id))`)
+  await phone(`dbWork(true, tracks => tracks.put({ ...library[1], video:true,
+    type:'video/mp4', favorite:true }, library[1].id))`)
   await delay(120)
   server.close()
   await mobile.loadURL(url)
-  await wait(phone,'library.length === 3 && !!document.querySelector(".tile")')
-  await wait(phone,'library[0].videoChecked && !library[0].video')
-  assert.equal(await phone('library[0].type'), 'audio/mp4')
-  assert.equal(await phone('library[0].favorite'), true)
-  assert.equal(await phone(`dbWork(false, tracks => tracks.get(library[0].id)).then(t => t.video)`), false)
-  await phone('play(library[0],library)')
+  await wait(phone,'library.length === 210 && !!document.querySelector(".tile")')
+  assert.deepEqual(await titles('Playlists',1),['Song 2','Local','Song 2','Broken','Song 1'])
+  assert.deepEqual(await titles('Albums',1),['Song 7','Song 6'])
+  await wait(phone,'library[1].videoChecked && !library[1].video')
+  assert.equal(await phone('library[1].type'), 'audio/mp4')
+  assert.equal(await phone('library[1].favorite'), true)
+  assert.equal(await phone(`dbWork(false, tracks => tracks.get(library[1].id)).then(t => t.video)`), false)
+  await phone('play(library[1],library)')
   await wait(phone,'!media.paused && media.duration === 10')
   await capture('home')
-  console.log('PASS offline install, queue restart, both request modes, WebRTC, direct copy, disconnect and offline playback')
+  console.log('PASS offline install, queue restart, both request modes, WebRTC, direct copy, full music sync, retry, playlists, albums, disconnect and offline playback')
   app.exit(0)
 }
 app.once('browser-window-created', (_, win) => {
