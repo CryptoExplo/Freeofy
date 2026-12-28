@@ -6,11 +6,11 @@
 
 ## Download Freeofy
 
-| [![Download for Android](docs/download-android.svg)](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk) | [![Download for Windows](docs/download-windows.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.3/Freeofy-Setup.exe) | [![Download for Linux](docs/download-linux.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.3/Freeofy.AppImage) |
+| [![Download for Android](docs/download-android.svg)](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk) | [![Download for Windows](docs/download-windows.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.4/Freeofy-Setup.exe) | [![Download for Linux](docs/download-linux.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.4/Freeofy.AppImage) |
 | :---: | :---: | :---: |
 | **Android 8+** · APK | **Windows 10 or 11** · x64 | **Linux** · x86-64 |
 
-| [![Download for Mac ARM64](docs/download-mac-arm64.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.3/Freeofy-macOS-arm64.dmg) | [![Download for Mac Intel](docs/download-mac-intel.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.3/Freeofy-macOS-x64.dmg) | [![Install on iOS](docs/download-ios.svg)](https://cryptoexplo.github.io/Freeofy/) |
+| [![Download for Mac ARM64](docs/download-mac-arm64.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.4/Freeofy-macOS-arm64.dmg) | [![Download for Mac Intel](docs/download-mac-intel.svg)](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.4/Freeofy-macOS-x64.dmg) | [![Install on iOS](docs/download-ios.svg)](https://cryptoexplo.github.io/Freeofy/) |
 | :---: | :---: | :---: |
 | **Mac** · Apple silicon | **Mac** · Intel | **iPhone & iPad** · Safari |
 
@@ -21,19 +21,19 @@
 > I don’t own a MacBook or another Mac, so I haven’t tested these builds myself. Some features may not work as expected. If you run into a problem, please [report it to me on GitHub](https://github.com/CryptoExplo/Freeofy/issues/new?title=%5BmacOS%5D%20). Include your macOS version, Mac chip and what happened.
 
 - **Android** — Open [Freeofy.apk](https://github.com/CryptoExplo/Freeofy/releases/latest/download/Freeofy.apk) and confirm installation. Keep the existing public app installed when upgrading.
-- **Windows** — Run [Freeofy-Setup.exe](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.3/Freeofy-Setup.exe). Setup installs and opens Freeofy. Windows may show an unknown publisher warning because the installer has no Windows code signature.
-- **Linux** — Keep [Freeofy.AppImage](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.3/Freeofy.AppImage) in a writable folder in your home directory. Allow execution in Properties or run `chmod +x Freeofy.AppImage`, then open the file.
+- **Windows** — Run [Freeofy-Setup.exe](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.4/Freeofy-Setup.exe). Setup installs and opens Freeofy. Windows may show an unknown publisher warning because the installer has no Windows code signature.
+- **Linux** — Keep [Freeofy.AppImage](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.4/Freeofy.AppImage) in a writable folder in your home directory. Allow execution in Properties or run `chmod +x Freeofy.AppImage`, then open the file.
 
 <details>
 <summary>Portable downloads, updates and checksums</summary>
 
-The [Windows ZIP](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.3/Freeofy-Windows-x64.zip) and [Linux tar.gz](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.3/Freeofy-Linux-x64.tar.gz) require manual extraction. For in-place updates, choose the Windows installer or Linux AppImage above.
+The [Windows ZIP](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.4/Freeofy-Windows-x64.zip) and [Linux tar.gz](https://github.com/CryptoExplo/Freeofy/releases/download/desktop-v0.7.4/Freeofy-Linux-x64.tar.gz) require manual extraction. For in-place updates, choose the Windows installer or Linux AppImage above.
 
 Switching from a portable copy? Close it and open the new download under the same account. Check your library, favorites and playlists before retiring old shortcuts or folders. Keep your music and backups separate. Freeofy leaves old portable copies alone.
 
 Open **Settings → Updates** to check for a release or disable daily GitHub checks. Choose **Update now** to download while listening. On Android, tap **Install update** and confirm in the system installer. On desktop, choose **Restart and update**.
 
-[Android release and checksum](https://github.com/CryptoExplo/Freeofy/releases/latest) · [Desktop release and checksums](https://github.com/CryptoExplo/Freeofy/releases/tag/desktop-v0.7.3) · [Desktop recovery](desktop/README.md#updates) · [All releases](https://github.com/CryptoExplo/Freeofy/releases)
+[Android release and checksum](https://github.com/CryptoExplo/Freeofy/releases/latest) · [Desktop release and checksums](https://github.com/CryptoExplo/Freeofy/releases/tag/desktop-v0.7.4) · [Desktop recovery](desktop/README.md#updates) · [All releases](https://github.com/CryptoExplo/Freeofy/releases)
 
 </details>
 
